@@ -6,3 +6,15 @@
 !package-lock.json
 !index.html
 !Dockerfile
+# Keep local credentials and private fixtures out of nested source trees.
+**/.env*
+**/.aws
+**/.git
+**/.codex*
+**/node_modules
+**/credentials
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/*.log
