@@ -4,81 +4,146 @@ import {S3Client,PutObjectCommand,GetObjectCommand} from '@aws-sdk/client-s3'
 import {DynamoDBClient,PutItemCommand,QueryCommand} from '@aws-sdk/client-dynamodb'
 import {SQSClient,ReceiveMessageCommand,DeleteMessageCommand} from '@aws-sdk/client-sqs'
 import {SFNClient,StartExecutionCommand} from '@aws-sdk/client-sfn'
-import {randomUUID,createHash} from 'node:crypto'
-import {gzipSync,gunzipSync} from 'node:zlib'
+import {randomUUID} from 'node:crypto'
+import {encodeSnapshot,decodeSnapshot} from './published.js'
+import {ApiError,requireValue,unavailable} from './errors.js'
 
 const {POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE,EXPIRES}=process.env
 export const hosted=process.env.TRACEBOARD_HOSTED==='1'
-if(hosted&&(![POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE].every(Boolean)||!Number.isFinite(Date.parse(EXPIRES))))throw Error('Incomplete hosted environment')
-const verifier=hosted&&CognitoJwtVerifier.create({userPoolId:POOL,clientId:CLIENT,tokenUse:'id'})
-const config={region:'us-east-1',maxAttempts:2}
-const cognito=new CognitoIdentityProviderClient(config),s3=new S3Client(config),db=new DynamoDBClient(config),sfn=new SFNClient(config),sqs=new SQSClient(config)
+if (hosted && (![POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE].every(Boolean) || !Number.isFinite(Date.parse(EXPIRES)))) throw Error('Incomplete hosted environment')
+const verifier=hosted && CognitoJwtVerifier.create({userPoolId:POOL,clientId:CLIENT,tokenUse:'id'})
+export const hostingRegion=hosted ? (process.env.TRACEBOARD_HOST_REGION || POOL.split('_')[0]) : null
+if(hosted && !POOL.startsWith(hostingRegion+'_'))throw Error('Cognito pool must be in the hosting region')
+const config={region:hostingRegion,maxAttempts:2}
+const cognito=hosted && new CognitoIdentityProviderClient(config)
+const s3=hosted && new S3Client(config), db=hosted && new DynamoDBClient(config)
+const sfn=hosted && new SFNClient(config), sqs=hosted && new SQSClient(config)
 const counts=new Map()
-export function permit(key,max,period=60000){
+export function permit(key,max,period=60000) {
   const now=Date.now()
-  if(!counts.has(key)||counts.get(key).until<=now) counts.set(key,{until:now+period,used:0})
-  return ++counts.get(key).used<=max
+  if (counts.size > 200) for (const [k,v] of counts) if (v.until <= now) counts.delete(k)
+  if (!counts.has(key) || counts.get(key).until <= now) counts.set(key,{until:now+period,used:0})
+  return ++counts.get(key).used <= max
 }
-export function trusted(req,port){
+export function trusted(req,port) {
   const host=req.headers.host
-  return hosted?Date.now()<Date.parse(EXPIRES)&&/^[a-z0-9]+\.cloudfront\.net$/.test(host)&&(!req.headers.origin||req.headers.origin==='https://'+host):
-    ['127.0.0.1:'+port,'localhost:'+port].includes(host)&&(!req.headers.origin||req.headers.origin==='http://'+host)
+  return hosted ? Date.now() < Date.parse(EXPIRES) && /^[a-z0-9]+\.cloudfront\.net$/.test(host) && (!req.headers.origin || req.headers.origin === 'https://'+host) :
+    ['127.0.0.1:'+port,'localhost:'+port].includes(host) && (!req.headers.origin || req.headers.origin === 'http://'+host)
 }
-export async function actor(req){
-  if(!hosted)return 'local'
+export async function actor(req) {
+  if (!hosted) return 'local'
   const token=req.headers.cookie?.match(/(?:^|; *)__Host-trace=([^;]+)/)?.[1]
-  if(!token)return null
-  try{return (await verifier.verify(token)).sub}catch{return null}
+  if (!token) return null
+  try { return (await verifier.verify(token)).sub } catch { return null }
 }
-export async function login(body,res){
+export async function login(body,res) {
   const cookie='; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='
-  if(body.logout){
+  if (body.logout) {
     res.setHeader('Set-Cookie','__Host-trace='+cookie+'0')
     return {}
   }
-  if(!permit('login',10)) throw Error('Too many attempts. Wait one minute.')
-  try{
+  if (!permit('login',10)) throw new ApiError('Too many attempts. Wait one minute.',429,'LOGIN_LIMIT',true)
+  requireValue(typeof body.user === 'string' && body.user.length <= 256 && typeof body.password === 'string' && body.password.length <= 256 &&
+    (!body.session || typeof body.session === 'string' && body.session.length <= 8192),'Invalid sign-in fields.')
+  try {
     const params={ClientId:CLIENT}
-    const data=await cognito.send(body.session?new RespondToAuthChallengeCommand({...params,ChallengeName:'NEW_PASSWORD_REQUIRED',Session:body.session,ChallengeResponses:{USERNAME:body.user,NEW_PASSWORD:body.password}}):
-      new InitiateAuthCommand({...params,AuthFlow:'USER_PASSWORD_AUTH',AuthParameters:{USERNAME:body.user,PASSWORD:body.password}}))
-    if(data.ChallengeName==='NEW_PASSWORD_REQUIRED')return {session:data.Session,user:data.ChallengeParameters.USER_ID_FOR_SRP||body.user}
+    const command=body.session ? new RespondToAuthChallengeCommand({...params,ChallengeName:'NEW_PASSWORD_REQUIRED',Session:body.session,ChallengeResponses:{USERNAME:body.user,NEW_PASSWORD:body.password}}) :
+      new InitiateAuthCommand({...params,AuthFlow:'USER_PASSWORD_AUTH',AuthParameters:{USERNAME:body.user,PASSWORD:body.password}})
+    const data=await cognito.send(command,{abortSignal:AbortSignal.timeout(12_000)})
+    if (data.ChallengeName === 'NEW_PASSWORD_REQUIRED') return {session:data.Session,user:data.ChallengeParameters?.USER_ID_FOR_SRP || body.user}
     const token=data.AuthenticationResult.IdToken
     await verifier.verify(token)
     res.setHeader('Set-Cookie','__Host-trace='+token+cookie+'3500')
     return {success:true}
-  }catch{throw Error('Sign-in failed. Check the invitation and password.')}
+  } catch { throw new ApiError('Sign-in failed. Check the invitation and password.',401,'SIGN_IN') }
 }
-export async function save(user,repo){
-  const id=randomUUID(),key=user+'/'+id+'.json.gz'
-  const bytes=gzipSync(JSON.stringify(repo))
-  const digest=createHash('sha256').update(bytes).digest('hex')
-  await s3.send(new PutObjectCommand({Bucket:BUCKET,Key:key,Body:bytes,ServerSideEncryption:'AES256'}))
-  const input=JSON.stringify({user,id,digest,revision:repo.revision,time:new Date().toISOString()})
-  await sfn.send(new StartExecutionCommand({stateMachineArn:WORKFLOW,name:id,input}))
-  return {id}
+
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+async function request(client,command,signal) {
+  try {
+    return await client.send(command,{abortSignal:AbortSignal.any([AbortSignal.timeout(15_000),...(signal ? [signal] : [])])})
+  } catch { throw unavailable('Private workspace storage is unavailable. Keep a local copy and retry.') }
 }
-export async function history(user){
-  const result=await db.send(new QueryCommand({TableName:TABLE,KeyConditionExpression:'pk = :u',ExpressionAttributeValues:{':u':{S:user}},Limit:20,ScanIndexForward:false}))
-  return {items:result.Items.map(i=>({id:i.id.S,revision:i.revision.S,time:i.sk.S.split('#')[0]}))}
+
+const publications=new Map()
+export async function save(user,repo,notebook,signal) {
+  const {bytes,digest,hasNotebook}=encodeSnapshot(repo,notebook)
+  const identity=user+':'+digest
+  // Coalesce duplicate clicks/network reconnects on exactly the same source +
+  // notebook for a short interval. Only the response is cached, not user data.
+  if (publications.has(identity)) return publications.get(identity)
+  async function publish() {
+    const id=randomUUID(), key=user+'/'+id+'.json.gz'
+    await request(s3,new PutObjectCommand({Bucket:BUCKET,Key:key,Body:bytes,ServerSideEncryption:'AES256',ContentType:'application/gzip'}),signal)
+    const input=JSON.stringify({user,id,digest,revision:repo.revision,time:new Date().toISOString(),commit:repo.commit,hasNotebook})
+    await request(sfn,new StartExecutionCommand({stateMachineArn:WORKFLOW,name:id,input}),signal)
+    return {id,status:'queued'}
+  }
+  const pending=publish()
+  publications.set(identity,pending)
+  try {
+    const result=await pending
+    setTimeout(() => publications.delete(identity),60_000).unref()
+    return result
+  } catch (error) {
+    publications.delete(identity)
+    throw error
+  }
 }
-export async function restore(user,id){
-  if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Invalid snapshot')
-  const item=await s3.send(new GetObjectCommand({Bucket:BUCKET,Key:user+'/'+id+'.json.gz'}))
-  const bytes=await item.Body.transformToByteArray()
-  const hash=createHash('sha256').update(bytes).digest('hex')
-  const result=await db.send(new QueryCommand({TableName:TABLE,KeyConditionExpression:'pk = :u',FilterExpression:'id = :id AND digest = :h',ExpressionAttributeValues:{':u':{S:user},':id':{S:id},':h':{S:hash}}}))
-  if(!result.Count)throw Error('Snapshot unavailable or incomplete')
-  return JSON.parse(gunzipSync(bytes,{maxOutputLength:32000000}))
+
+function publicMetadata(item) {
+  return {id:item.id.S,revision:item.revision.S,time:item.sk.S.split('#')[0],commit:item.commit?.S ?? null,hasNotebook:item.hasNotebook?.BOOL === true}
 }
-export async function consume(){
-  while(Date.now()<Date.parse(EXPIRES)){
-    try{
-      const batch=await sqs.send(new ReceiveMessageCommand({QueueUrl:QUEUE,WaitTimeSeconds:15,MaxNumberOfMessages:5}))
-      for(const m of batch.Messages||[]){
-        const {user,id,digest,revision,time}=JSON.parse(m.Body)
-        await db.send(new PutItemCommand({TableName:TABLE,Item:{pk:{S:user},sk:{S:time+'#'+id},id:{S:id},digest:{S:digest},revision:{S:revision}}}))
-        await sqs.send(new DeleteMessageCommand({QueueUrl:QUEUE,ReceiptHandle:m.ReceiptHandle}))
+export async function history(user,signal) {
+  const result=await request(db,new QueryCommand({
+    TableName:TABLE,KeyConditionExpression:'pk = :u',ExpressionAttributeValues:{':u':{S:user}},
+    Limit:20,ScanIndexForward:false,ConsistentRead:true
+  }),signal)
+  return {items:(result.Items || []).map(publicMetadata)}
+}
+export async function restore(user,id,signal) {
+  requireValue(typeof id === 'string' && uuid.test(id),'Invalid private snapshot ID.')
+  let cursor, metadata
+  do {
+    const result=await request(db,new QueryCommand({
+      TableName:TABLE,KeyConditionExpression:'pk = :u',FilterExpression:'#id = :id',ExpressionAttributeNames:{'#id':'id'},
+      ExpressionAttributeValues:{':u':{S:user},':id':{S:id}},ExclusiveStartKey:cursor,ScanIndexForward:false,ConsistentRead:true
+    }),signal)
+    const item=result.Items?.[0]
+    if (item) { metadata={...publicMetadata(item),digest:item.digest.S}; break }
+    cursor=result.LastEvaluatedKey
+  } while (cursor)
+  if (!metadata) throw new ApiError('Private save not found or still indexing. Refresh history and try again.',404,'SAVE_NOT_READY',true)
+  const item=await request(s3,new GetObjectCommand({Bucket:BUCKET,Key:user+'/'+id+'.json.gz'}),signal)
+  requireValue(item.ContentLength <= 32_000_000,'Private snapshot is too large.',413,'SNAPSHOT_LIMIT')
+  return decodeSnapshot(await item.Body.transformToByteArray(),metadata)
+}
+
+export function publicationItem(message) {
+  const {user,id,digest,revision,time,commit,hasNotebook}=message
+  requireValue(typeof user === 'string' && /^[\w-]{1,128}$/.test(user) && uuid.test(id) && /^[a-f0-9]{64}$/.test(digest) &&
+    /^[a-f0-9]{12}$/.test(revision) && typeof time === 'string' && Number.isFinite(Date.parse(time)) &&
+    (commit == null || /^[a-f0-9]{40}$/.test(commit)) && (hasNotebook == null || typeof hasNotebook === 'boolean'),'Invalid publication metadata.')
+  return {pk:{S:user},sk:{S:time+'#'+id},id:{S:id},digest:{S:digest},revision:{S:revision},
+    ...(commit ? {commit:{S:commit}} : {}),hasNotebook:{BOOL:!!hasNotebook},expires:{N:String(Math.floor(Date.parse(EXPIRES)/1000))}}
+}
+
+export async function consume(signal) {
+  while (hosted && !signal?.aborted && Date.now() < Date.parse(EXPIRES)) {
+    try {
+      const batch=await sqs.send(new ReceiveMessageCommand({QueueUrl:QUEUE,WaitTimeSeconds:15,MaxNumberOfMessages:5}),{abortSignal:signal})
+      for (const m of batch.Messages || []) {
+        if (signal?.aborted) return
+        try {
+          // A retry is idempotent: pk+sk come from the original publication, not processing time.
+          await db.send(new PutItemCommand({TableName:TABLE,Item:publicationItem(JSON.parse(m.Body))}),{abortSignal:signal})
+          await sqs.send(new DeleteMessageCommand({QueueUrl:QUEUE,ReceiptHandle:m.ReceiptHandle}),{abortSignal:signal})
+        } catch { if (!signal?.aborted) console.warn('Snapshot publication deferred') }
       }
-    }catch{console.warn('Snapshot worker retry');await new Promise(resolve=>setTimeout(resolve,5000))}
+    } catch {
+      if (signal?.aborted) return
+      console.warn('Snapshot worker retry')
+      await new Promise(resolve => setTimeout(resolve,5000))
+    }
   }
 }
