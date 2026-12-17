@@ -6,9 +6,12 @@ import {SQSClient,ReceiveMessageCommand,DeleteMessageCommand} from '@aws-sdk/cli
 import {SFNClient,StartExecutionCommand} from '@aws-sdk/client-sfn'
 import {randomUUID} from 'node:crypto'
 import {encodeSnapshot,decodeSnapshot} from './published.js'
+import {governanceEnabled,prepareRetention} from './governance.js'
+import {startRetention,validKey} from './governanceStore.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
 const {POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE,EXPIRES}=process.env
+const publicHost=process.env.TRACEBOARD_PUBLIC_HOST
 export const hosted=process.env.TRACEBOARD_HOSTED==='1'
 if (hosted && (![POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE].every(Boolean) || !Number.isFinite(Date.parse(EXPIRES)))) throw Error('Incomplete hosted environment')
 const verifier=hosted && CognitoJwtVerifier.create({userPoolId:POOL,clientId:CLIENT,tokenUse:'id'})
@@ -27,7 +30,7 @@ export function permit(key,max,period=60000) {
 }
 export function trusted(req,port) {
   const host=req.headers.host
-  return hosted ? Date.now() < Date.parse(EXPIRES) && /^[a-z0-9]+\.cloudfront\.net$/.test(host) && (!req.headers.origin || req.headers.origin === 'https://'+host) :
+  return hosted ? Date.now() < Date.parse(EXPIRES) && host===publicHost && /^[a-z0-9]+\.cloudfront\.net$/.test(host) && (!req.headers.origin || req.headers.origin === 'https://'+host) :
     ['127.0.0.1:'+port,'localhost:'+port].includes(host) && (!req.headers.origin || req.headers.origin === 'http://'+host)
 }
 export async function actor(req) {
@@ -65,7 +68,19 @@ async function request(client,command,signal) {
   } catch { throw unavailable('Private workspace storage is unavailable. Keep a local copy and retry.') }
 }
 
+// Reuse the same region, task credentials, abort handling and sanitized errors.
+// Walkthrough permissions use a separate partition, never the snapshot cache.
+export const grantRequest = (command,signal) => request(db,command,signal)
+
+export const snapshotRequest = (command,signal) => request(s3,command,signal)
+
 const publications=new Map()
+export function resetPublications(user) {
+  for(const id of publications.keys())if(id.startsWith(user+':'))publications.delete(id)
+}
+export function forgetPublication(user,digest) {
+  if(digest)publications.delete(user+':'+digest)
+}
 export async function save(user,repo,notebook,signal) {
   const {bytes,digest,hasNotebook}=encodeSnapshot(repo,notebook)
   const identity=user+':'+digest
@@ -73,20 +88,21 @@ export async function save(user,repo,notebook,signal) {
   // notebook for a short interval. Only the response is cached, not user data.
   if (publications.has(identity)) return publications.get(identity)
   async function publish() {
-    const id=randomUUID(), key=user+'/'+id+'.json.gz'
+    const id=randomUUID(), key=user+'/'+id+'.json.gz',time=new Date().toISOString()
+    const retireAt=governanceEnabled?await prepareRetention(user,id,time,signal):undefined
     await request(s3,new PutObjectCommand({Bucket:BUCKET,Key:key,Body:bytes,ServerSideEncryption:'AES256',ContentType:'application/gzip'}),signal)
-    const input=JSON.stringify({user,id,digest,revision:repo.revision,time:new Date().toISOString(),commit:repo.commit,hasNotebook})
+    const input=JSON.stringify({user,id,digest,revision:repo.revision,time,commit:repo.commit,hasNotebook,retireAt})
     await request(sfn,new StartExecutionCommand({stateMachineArn:WORKFLOW,name:id,input}),signal)
-    return {id,status:'queued'}
+    return {id,status:'queued',...(retireAt?{expiresAt:new Date(retireAt*1000).toISOString()}:{})}
   }
   const pending=publish()
   publications.set(identity,pending)
   try {
     const result=await pending
-    setTimeout(() => publications.delete(identity),60_000).unref()
+    setTimeout(() => {if(publications.get(identity)===pending)publications.delete(identity)},60_000).unref()
     return result
   } catch (error) {
-    publications.delete(identity)
+    if(publications.get(identity)===pending)publications.delete(identity)
     throw error
   }
 }
@@ -94,49 +110,88 @@ export async function save(user,repo,notebook,signal) {
 function publicMetadata(item) {
   return {id:item.id.S,revision:item.revision.S,time:item.sk.S.split('#')[0],commit:item.commit?.S ?? null,hasNotebook:item.hasNotebook?.BOOL === true}
 }
+const visible=(item,user)=>item?.pk?.S===user&&!item.removal&&Number((item.retireAt||item.expires)?.N)*1000>Date.now()
 export async function history(user,signal) {
-  const result=await request(db,new QueryCommand({
-    TableName:TABLE,KeyConditionExpression:'pk = :u',ExpressionAttributeValues:{':u':{S:user}},
-    Limit:20,ScanIndexForward:false,ConsistentRead:true
-  }),signal)
-  return {items:(result.Items || []).map(publicMetadata)}
-}
-export async function restore(user,id,signal) {
-  requireValue(typeof id === 'string' && uuid.test(id),'Invalid private snapshot ID.')
-  let cursor, metadata
-  do {
+  const items=[]
+  let cursor
+  for(let page=0;page<4&&items.length<20;page++) {
     const result=await request(db,new QueryCommand({
-      TableName:TABLE,KeyConditionExpression:'pk = :u',FilterExpression:'#id = :id',ExpressionAttributeNames:{'#id':'id'},
-      ExpressionAttributeValues:{':u':{S:user},':id':{S:id}},ExclusiveStartKey:cursor,ScanIndexForward:false,ConsistentRead:true
+      TableName:TABLE,KeyConditionExpression:'pk = :u',ExpressionAttributeValues:{':u':{S:user}},
+      Limit:20,ExclusiveStartKey:cursor,ScanIndexForward:false,ConsistentRead:true
     }),signal)
-    const item=result.Items?.[0]
-    if (item) { metadata={...publicMetadata(item),digest:item.digest.S}; break }
+    items.push(...(result.Items||[]).filter(row=>visible(row,user)).map(publicMetadata))
     cursor=result.LastEvaluatedKey
-  } while (cursor)
-  if (!metadata) throw new ApiError('Private save not found or still indexing. Refresh history and try again.',404,'SAVE_NOT_READY',true)
+    if(!cursor)break
+  }
+  return {items:items.slice(0,20)}
+}
+export async function restore(user,id,signal,time) {
+  requireValue(typeof id === 'string' && uuid.test(id),'Invalid private snapshot ID.')
+  requireValue(time==null||typeof time==='string'&&validKey(time+'#'+id),'Invalid private save timestamp.')
+  async function lookup(at) {
+    let cursor
+    // Exact lookup for the history UI. Older clients without timestamps get
+    // bounded compatibility paging, never a partition-wide scan.
+    for(let page=0;page<(at?1:4);page++) {
+      const condition=at?{
+        KeyConditionExpression:'pk = :u AND sk = :sort',ExpressionAttributeValues:{':u':{S:user},':sort':{S:at+'#'+id}},Limit:1
+      }:{
+        KeyConditionExpression:'pk = :u',FilterExpression:'#id = :id',ExpressionAttributeNames:{'#id':'id'},
+        ExpressionAttributeValues:{':u':{S:user},':id':{S:id}},Limit:32
+      }
+      const result=await request(db,new QueryCommand({
+        TableName:TABLE,...condition,ExclusiveStartKey:cursor,ScanIndexForward:false,ConsistentRead:true
+      }),signal)
+      const row=result.Items?.[0]
+      if(visible(row,user)&&row.id.S===id&&(!at||row.sk.S===at+'#'+id))return row
+      cursor=result.LastEvaluatedKey
+      if(!cursor)break
+    }
+    throw new ApiError('Private save not found or still indexing. Refresh history and try again.',404,'SAVE_NOT_READY',true)
+  }
+  const row=await lookup(time)
+  const metadata={...publicMetadata(row),digest:row.digest.S}
   const item=await request(s3,new GetObjectCommand({Bucket:BUCKET,Key:user+'/'+id+'.json.gz'}),signal)
-  requireValue(item.ContentLength <= 32_000_000,'Private snapshot is too large.',413,'SNAPSHOT_LIMIT')
-  return decodeSnapshot(await item.Body.transformToByteArray(),metadata)
+  if(!(item.ContentLength<=32_000_000)){
+    item.Body?.destroy?.()
+    throw new ApiError('Private snapshot is too large.',413,'SNAPSHOT_LIMIT')
+  }
+  const repo=decodeSnapshot(await item.Body.transformToByteArray(),metadata)
+  if(governanceEnabled||row.retireAt) {
+    const current=await lookup(metadata.time)
+    requireValue(current.digest.S===metadata.digest,'Private save changed. Reopen it.',409,'STALE_REVISION')
+    // Only the server-side cache sees this deadline; it is not a grant.
+    Object.defineProperty(repo,'privateSave',{value:{id,expiresAt:Number((row.retireAt||row.expires).N)*1000}})
+  }
+  return repo
 }
 
 export function publicationItem(message) {
-  const {user,id,digest,revision,time,commit,hasNotebook}=message
+  const {user,id,digest,revision,time,commit,hasNotebook,retireAt}=message
   requireValue(typeof user === 'string' && /^[\w-]{1,128}$/.test(user) && uuid.test(id) && /^[a-f0-9]{64}$/.test(digest) &&
     /^[a-f0-9]{12}$/.test(revision) && typeof time === 'string' && Number.isFinite(Date.parse(time)) &&
+    (retireAt===undefined||Number.isSafeInteger(retireAt)&&retireAt>0&&retireAt*1000<=Date.parse(EXPIRES)&&validKey(time+'#'+id)) &&
     (commit == null || /^[a-f0-9]{40}$/.test(commit)) && (hasNotebook == null || typeof hasNotebook === 'boolean'),'Invalid publication metadata.')
   return {pk:{S:user},sk:{S:time+'#'+id},id:{S:id},digest:{S:digest},revision:{S:revision},
-    ...(commit ? {commit:{S:commit}} : {}),hasNotebook:{BOOL:!!hasNotebook},expires:{N:String(Math.floor(Date.parse(EXPIRES)/1000))}}
+    ...(retireAt?{retireAt:{N:String(retireAt)}}:{}),...(commit ? {commit:{S:commit}} : {}),hasNotebook:{BOOL:!!hasNotebook},expires:{N:String(Math.floor(Date.parse(EXPIRES)/1000))}}
 }
 
-export async function consume(signal) {
+export async function consume(signal,invalidate) {
+  if(governanceEnabled)startRetention(signal,invalidate)
   while (hosted && !signal?.aborted && Date.now() < Date.parse(EXPIRES)) {
     try {
       const batch=await sqs.send(new ReceiveMessageCommand({QueueUrl:QUEUE,WaitTimeSeconds:15,MaxNumberOfMessages:5}),{abortSignal:signal})
       for (const m of batch.Messages || []) {
-        if (signal?.aborted) return
+        if (signal?.aborted || Date.now()>=Date.parse(EXPIRES)) return
         try {
           // A retry is idempotent: pk+sk come from the original publication, not processing time.
-          await db.send(new PutItemCommand({TableName:TABLE,Item:publicationItem(JSON.parse(m.Body))}),{abortSignal:signal})
+          // A redelivery after deletion must never overwrite a tombstone.
+          try {
+            await db.send(new PutItemCommand({TableName:TABLE,Item:publicationItem(JSON.parse(m.Body)),
+              ConditionExpression:'attribute_not_exists(pk)'}),{abortSignal:signal})
+          }catch(error) {
+            if(error.name!=='ConditionalCheckFailedException')throw error
+          }
           await sqs.send(new DeleteMessageCommand({QueueUrl:QUEUE,ReceiptHandle:m.ReceiptHandle}),{abortSignal:signal})
         } catch { if (!signal?.aborted) console.warn('Snapshot publication deferred') }
       }

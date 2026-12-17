@@ -9,6 +9,7 @@ import {encodeSnapshot,decodeSnapshot,validateNotebook} from '../published.js'
 
 Object.assign(process.env,{
   TRACEBOARD_HOSTED:'1',TRACEBOARD_BEDROCK:'0',AWS_EC2_METADATA_DISABLED:'true',
+  TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_PUBLIC_HOST:'fixture.cloudfront.net',
   POOL:'us-east-1_Example',CLIENT:'fixture',TABLE:'fixture',BUCKET:'fixture',WORKFLOW:'fixture',QUEUE:'fixture',
   EXPIRES:new Date(Date.now()+86_400_000).toISOString()
 })
