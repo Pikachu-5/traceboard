@@ -1,8 +1,12 @@
 # Traceboard live AWS acceptance checklist
 
-Manual handoff only. These checks have not been run against a deployed environment.
+Record results separately for each deployment. A local smoke test alone cannot establish hosted access.
 Use a disposable synthetic repository with no real keys, customer data or private code.
 See [local acceptance results](ACCEPTANCE.md) and the separate [human-review packet](HUMAN-REVIEW.md).
+
+## Optional local browser integration
+
+After building the app, run `node tests/live-bedrock.mjs --approve-synthetic-turn` with authorized local SDK credentials and Edge installed. This opt-in check sends a single paid US Ergo turn using two temporary synthetic files, verifies a Strands plan reaches the browser and exercises Undo. It does not use the open repository as input. The offline suites never run it.
 
 ## Before going live
 
