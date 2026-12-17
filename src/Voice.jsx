@@ -12,12 +12,14 @@ function reviewed(packs,id,line) {
   return packs.some(p=>p.id===id && line>=Math.max(1,p.line-5) && line<Math.max(1,p.line-5)+18)
 }
 
-export default function Voice({repo,id,line,active,selection,note,onCaption,onVoiceTranscript,onVoiceInterrupt,cancelRequest}) {
+export default function Voice({trusted,onStart,onLive,repo,id,line,active,selection,note,onCaption,onVoiceTranscript,onVoiceInterrupt,cancelRequest}) {
   const current=useRef(null), callbacks=useRef(null), transcript=useRef(null)
   const [expanded,expand]=useState(false),[live,setLive]=useState(null),[muted,setMuted]=useState(false)
   const [status,setStatus]=useState(''),[history,remember]=useState([]),[checkpoint,save]=useState(null)
-  const [model,setModel]=useState(false),[resume,setResume]=useState(false),[usage,setUsage]=useState(null)
+  const [preference,setModel]=useState(null),[resume,setResume]=useState(false),[usage,setUsage]=useState(null)
   const [selected,choose]=useState(null), [remaining,setRemaining]=useState(180)
+  const model=preference??true
+  useEffect(()=>onLive(!!live),[live,onLive])
   const focus=id||selection[0]||repo.suggestions?.[0]?.id||repo.nodes[0]?.id
   callbacks.current={onVoiceTranscript,onVoiceInterrupt,active,focus,line,checkpoint,resumeTrace}
   const packs=useMemo(()=>{
@@ -25,7 +27,7 @@ export default function Voice({repo,id,line,active,selection,note,onCaption,onVo
     const all=evidence(repo,focus,line||1,'',selection)
     return all[0]?.id===focus ? all : []
   },[expanded,active,live,repo,focus,line,selection])
-  const approved=packs.filter((p,i)=>i===0||selected?.packs===packs&&selected.ids.includes(p.id))
+  const approved=packs.filter((p,i)=>i===0||(selected?.packs===packs?selected.ids.includes(p.id):trusted))
   const lastQuestion=history.findLast(item=>item.role==='USER')
   const prior=history.slice(-2)
   const canResume=prior.length===2 && prior[0].role==='USER' && prior[1].role==='ASSISTANT' &&
@@ -64,6 +66,7 @@ export default function Voice({repo,id,line,active,selection,note,onCaption,onVo
     const carried=resume&&canResume?prior.map(({role,caption})=>({role,caption})):[]
     const disclose=useModel?' Also share up to '+maxPlans+' spoken questions and these excerpts with '+reviewedModel(repo,'text')+' for paid canvas plans.':' Canvas traces use the index only.'
     if(!confirm('Send microphone audio, '+approved.length+' reviewed excerpt(s)'+(carried.length?' and the last caption pair':'')+' to '+reviewedModel(repo,'voice')+'? Charges apply for up to three minutes including mute.'+disclose))return
+    onStart()
     const session=Symbol()
     const anchor={id:focus,line:line||1}
     const hello={type:'voice.start',consent:true,context,history:carried,snapshotId:repo.snapshotId,revision:repo.revision}
@@ -99,12 +102,13 @@ export default function Voice({repo,id,line,active,selection,note,onCaption,onVo
         const paid=useModel&&requests<maxPlans&&hasReview
         if(paid)requests++
         if(useModel&&!paid)setStatus('Following the source index only. No additional model request.')
-        here.onVoiceTranscript?.(caption,{model:paid,context:paid?context:undefined,anchor:focused,audioReady})
+        const ordered=paid?[...approved].sort((a,b)=>Number(b.id===focused.id)-Number(a.id===focused.id)):null
+        here.onVoiceTranscript?.(caption,{model:paid,context:paid?JSON.stringify(ordered):undefined,anchor:focused,audioReady})
       }
     })
     current.current=voice
     setLive({packs:approved,started:Date.now()})
-    setRemaining(180);setStatus('Connecting microphone…');setUsage(null);setResume(false);setModel(false)
+    setRemaining(180);setStatus('Connecting microphone…');setUsage(null);setResume(false)
     voice.start()
   }
   function resumeTrace() {
@@ -122,7 +126,7 @@ export default function Voice({repo,id,line,active,selection,note,onCaption,onVo
           <button type="button" onClick={()=>current.current?.interrupt()}><VolumeX/>Interrupt</button>
           <button type="button" className="danger" onClick={()=>current.current?.stop()}><Square/>Stop voice</button>
         </div>
-        <small>{muted?'Mic muted. Voice time still counts. ':''}Sonic has {live.packs.map(p=>leaf(p.id)+':'+p.line).join(', ')}. {moved?'Stop and review to share the new focus.':'No other files are shared.'}</small>
+        <small>{muted?'Mic muted. Voice time still counts. ':''}For “this”, Sonic starts with {leaf(live.packs[0].id)}. Name another file if you change focus. Sonic has {live.packs.map(p=>leaf(p.id)+':'+p.line).join(', ')}. {moved?'Stop and review to share the new focus.':'No other files are shared.'}</small>
       </div>:packs.length?<div className="voice-review">
         <p>Microphone and checked excerpts go to {reviewedModel(repo,'voice')}. No recording is saved. Charges apply, including mute. Three minutes per session, three starts per hour on this server.</p>
         {packs.map((p,i)=><div key={p.id}>

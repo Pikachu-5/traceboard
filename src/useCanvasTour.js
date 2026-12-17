@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {lessonCues,narrate} from './lesson.js'
 import {initialCamera} from './board.js'
 import {layerName} from './workspace.js'
 import {actionTargets,blankOverlay,frameTargets,projectAction,validateActionPlan} from './canvasActions.js'
@@ -49,7 +50,7 @@ export function useBoardCamera(svg,raw,pose,dispatch) {
 // The guide never writes to the ink or pin arrays. Its undo stack stores
 // poses and visual overlays only; user edits made during a tour survive.
 export function useCanvasTour({
-  repo,actionPlan,canvas,restored,dispatch,controls,openSource,onCancelPlan,
+  repo,actionPlan,lesson,speaker,canvas,restored,dispatch,controls,openSource,onCancelPlan,
   cursor,inspectorTab,onRestoreView
 }) {
   const [guide,update]=useState(null),[error,warn]=useState('')
@@ -102,7 +103,9 @@ export function useCanvasTour({
       }]
     }
     const targets=[...new Set(plan.actions.flatMap(actionTargets))].slice(0,12)
-    update({plan,index:-1,overlay:blankOverlay(),targets:following?targets:[],playing:true})
+    if(!replay&&lesson)follow(true)
+    const cues=replay?guide.cues:lessonCues(plan.actions,lesson?.steps)
+    update({plan,cues,index:-1,overlay:blankOverlay(),targets:following||lesson?targets:[],playing:true})
   }
   function advance(manual=false) {
     if (!guide||guide.index>=guide.plan.actions.length-1) return
@@ -180,7 +183,7 @@ export function useCanvasTour({
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
   })
-  return {guide,following,free,toggle,undo,stop,advance,resume,error,
+  return {guide,speaker,speechError:()=>warn('Device narration unavailable. Check your installed voices or read the captions.'),following,free,toggle,undo,stop,advance,resume,error,
     dismiss:()=>warn(''),latest,timer,generation}
 }
 
@@ -193,13 +196,18 @@ export function useTourTiming(tour,graph,ready,controls) {
     if (!guide?.playing||!ready) return
     const generationAtStart=generation.current
     const last=guide.index===guide.plan.actions.length-1
-    timer.current=setTimeout(()=>{
-      if (generationAtStart!==generation.current) return
+    const cue=guide.cues[guide.index]
+    let elapsed=false,spoken=!tour.speaker||!cue||guide.immediate
+    function proceed(){
+      if (!elapsed||!spoken||generationAtStart!==generation.current) return
       if (last) latest.current.stop(false)
       else latest.current.advance()
-    },guide.immediate?0:delay(guide.action))
-    return ()=>clearTimeout(timer.current)
-  },[guide,ready])
+    }
+    const cancel=spoken?null:narrate(cue,()=>{spoken=true;proceed()},tour.speechError)
+    const reading=cue?Math.min(8000,1000+cue.length*32):0
+    timer.current=setTimeout(()=>{elapsed=true;proceed()},guide.immediate?0:Math.max(delay(guide.action),reading))
+    return ()=>{clearTimeout(timer.current);cancel?.()}
+  },[guide,ready,tour.speaker])
   useLayoutEffect(()=>{
     if (!guide?.action||!following||!ready||guide.immediate||guide.frozen) return
     const targets=actionTargets(guide.action)

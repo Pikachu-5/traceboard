@@ -48,10 +48,12 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const [selection,setTargets]=useState([]),[edge,setEdge]=useState(null)
   const [board,dispatch]=useReducer(boardReducer,repo,initialView)
   const [question,setQuestion]=useState(repo.ticket?.title?.slice(0,1000)||'')
-  const [request,run]=useState(0),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
+  const [request,run]=useState(null),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
   const [proposal,setProposal]=useState(null),[compare,setCompare]=useState(true)
   const [edit,setEdit]=useState(null),[patch,setPatch]=useState(null)
   const [draft,setDraft]=useState(null),[notesDirty,setNotesDirty]=useState(false)
+  const [speakingFocus,setSpeakingFocus]=useState(null)
+  const [lesson,setLesson]=useState(null),[speaker,setSpeaker]=useState(false)
   const [actionPlan,setActionPlan]=useState(null),[cancelRequest,setCancelRequest]=useState(0)
   const [pendingVoice,setPendingVoice]=useState(null),[memory,setMemory]=useState(null)
   const [agentPeek,setAgentPeek]=useState(null),[insightRuns,setInsightRuns]=useState([])
@@ -115,6 +117,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       navigate(link?.source||paths[0],link?.line||1)
       if(tab==='trace'&&document.querySelector('[data-voice-live="true"]'))cancelPlan()
       else{
+        if(actionPlan)cancelPlan()
         show('')
         questionRef.current?.focus()
       }
@@ -166,10 +169,10 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     navigate(saved.id,saved.line)
     if(saved.tab===''||tabs.some(([name])=>name===saved.tab))show(saved.tab)
   }
-  function trace(text) {
+  function trace(text,typed=false) {
     setActionPlan(null);setPendingVoice(null);setAgentPeek(null)
     if(typeof text==='string')setQuestion(text.slice(0,1000))
-    show('trace');run(v=>v+1)
+    show('trace');run({typed})
   }
   function note(step) {
     navigate(step.id,step.line);setDraft({...step,token:++nonce.current,kind:step.kind||'note'})
@@ -245,19 +248,19 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,open,post,chooseEdge,board,dispatch,selection,plan}} setSelection={select}
-          actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
+          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={speaker&&tab==='trace'&&!covered} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
           inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} insightRuns={insightRuns}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);trace(caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
         <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={()=>show('notes')}/>
-        {tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace()}}>
+        {tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace(undefined,true)}}>
           {(selection.length||id)?<button type="button" className="chip" title="Clear focus" onClick={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}>
             <span>{selection.length>1?selection.length+' files':leaf(id)}</span><X/>
           </button>:null}
           <input aria-label="Ask about this map" ref={questionRef} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}
-            placeholder={id?'What would break if this changed?':'Ask about this map or trace a path…'}/>
+            placeholder={selection.length?'Ask about your selection…':id?'What would break if this changed?':'Ask about this map or trace a path…'}/>
           {supports(repo,'voice')&&<button type="button" title="Review microphone access" aria-label="Review microphone access" onClick={reviewVoice}><Mic/></button>}
-          <button className="primary" title="Investigate in indexed source" aria-label="Investigate map"><Route/><span>Investigate</span></button>
+          <button className="primary" title={supports(repo,'text')?'Ask AI about the map':'Investigate in indexed source'} aria-label="Investigate map"><Route/><span>{supports(repo,'text')?'Ask AI':'Investigate'}</span></button>
         </form>}
       </div>
       <aside hidden={!active} className="inspector" aria-label="Inspector">
@@ -273,7 +276,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
         {tab==='source'&&(id?<Source key={id} {...{repo,id,line,open,trace,note,plan,edge,chooseEdge}}/>:noFile)}
         <div className="pane" hidden={tab!=='trace'}>
           <Investigate {...{repo,id,line,post,open,note,request,question,setQuestion,selection,edge,result,setResult,overlay,setOverlay,plan,refresh,clearSelection}} active={tab==='trace'&&!covered}
-            onPlan={setActionPlan} cancelRequest={cancelRequest} pendingVoice={pendingVoice} memory={memory}
+            setSpeakingFocus={setSpeakingFocus} speaker={speaker} setSpeaker={setSpeaker} onPlan={(plan,steps)=>{setLesson(steps?{plan,steps}:null);setActionPlan(plan)}} cancelRequest={cancelRequest} pendingVoice={pendingVoice} memory={memory}
             onVoiceTranscript={onVoiceTranscript} onVoiceInterrupt={cancelPlan}/>
           {agentPeek&&<section className="panel-body source-peek" aria-label="Source opened by walkthrough">
             <div className="row"><h3>Source reference</h3>

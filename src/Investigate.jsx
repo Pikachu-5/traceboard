@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from 'react'
-import {BookPlus,Eye,EyeOff,Route,Square,WandSparkles,X} from 'lucide-react'
+import {BookPlus,Eye,EyeOff,Route,Square,Volume2,VolumeX,WandSparkles,X} from 'lucide-react'
 import {evidence,sensitive,validateAnswer} from './investigation.js'
 import {reviewedLinks,matchingDecisions,disclosure} from './agentContext.js'
 import {leaf,reviewedModel,supports} from './workspace.js'
@@ -8,8 +8,10 @@ import Voice from './Voice.jsx'
 export default function Investigate({
   repo,id,line,post,open,note,request,active,question,setQuestion,selection,edge,
   result,setResult,overlay,setOverlay,plan,refresh,clearSelection,
-  onPlan,cancelRequest,pendingVoice,memory,onVoiceTranscript,onVoiceInterrupt
+  setSpeakingFocus,speaker,setSpeaker,onPlan,cancelRequest,pendingVoice,memory,onVoiceTranscript,onVoiceInterrupt
 }) {
+  const ai=supports(repo,'text')
+  const [trusted,trust]=useState(false),[voiceLive,setVoiceLive]=useState(false)
   const [packs,review]=useState([])
   const [issue,setIssue]=useState(null),[busy,wait]=useState('')
   const [previous,remember]=useState([]),[shareNotes,chooseNotes]=useState([])
@@ -25,18 +27,20 @@ export default function Investigate({
     const c=controller.current
     if(!c)return
     c.abort()
+    setSpeakingFocus(null)
     controller.current=null
     wait('');setIssue({message:busy==='model'?'Stopped waiting. Any model request already sent may still incur charges.':'Investigation stopped.'})
   }
-  function publish(next) {
+  function publish(next,teach=false) {
     if(result&&result!==next) remember(items=>[result,...items.filter(r=>r!==next&&r!==result)].slice(0,5))
     setResult(next);setOverlay(true)
-    onPlan?.(next.plan?{...next.plan}:null)
+    onPlan?.(next.plan?{...next.plan}:null,teach?next.steps:null)
   }
-  async function run(model=false,voiceTurn=null) {
+  async function run(model=false,voiceTurn=null,excerpts=packs) {
     const query=voiceTurn?.text??question
-    if (!active||model&&(!query.trim()||!voiceTurn&&!packs.length))return
+    if (!active||model&&(!query.trim()||!voiceTurn&&!excerpts.length))return
     controller.current?.abort()
+    setSpeakingFocus(null)
     onPlan?.(null)
     const c=controller.current=new AbortController()
     wait(model?'model':'static');setIssue(null)
@@ -45,13 +49,19 @@ export default function Investigate({
     try {
       let next
       if(model) {
-        const context=voiceTurn?voiceTurn.context:JSON.stringify(packs)
-        const reviewed=voiceTurn?JSON.parse(context):packs
+        const context=voiceTurn?voiceTurn.context:JSON.stringify(excerpts)
+        const reviewed=voiceTurn?JSON.parse(context):excerpts
         if(!Array.isArray(reviewed)||!reviewed.length) throw Error('Choose and review excerpts again before asking the model.')
-        const notes=voiceTurn?[]:decisions.map(disclosure).filter(n=>shareNotes.includes(JSON.stringify(n)))
+        // Cue the cited area as Sonic starts, even when Ergo is still planning.
+        if(voiceTurn?.audioReady){
+          voiceTurn.audioReady(c.signal).then(ready=>{
+            if(ready&&controller.current===c&&!c.signal.aborted)setSpeakingFocus(reviewed[0].id)
+          })
+        }
+        const notes=voiceTurn||excerpts!==packs?[]:decisions.map(disclosure).filter(n=>shareNotes.includes(JSON.stringify(n)))
         const {answer,capabilities,enabled,hosted,hostingRegion,...report}=await post('ask',{
           ...pin,question:query,context,consent:true,requestId:crypto.randomUUID(),
-          linksConsent:!voiceTurn&&links.length>0,
+          linksConsent:!voiceTurn&&reviewedLinks(repo,excerpts).length>0,
           ...(notes.length?{decisions:notes,memoryConsent:true}:{})
         },c.signal)
         next={...report,steps:validateAnswer(answer,reviewed),kind:'Model interpretation',question:query,anchor}
@@ -65,7 +75,7 @@ export default function Investigate({
       if(voiceTurn?.audioReady && !await voiceTurn.audioReady(c.signal))return
       if(!c.signal.aborted&&controller.current===c) {
         if (!next.steps?.length) throw Error('No source anchors found. Select a file or try another question.')
-        publish(next)
+        publish(next,model&&!voiceTurn&&!voiceLive)
         const first=next.steps[0]
         if(!id)open(first.id,first.line,'trace')
         review([])
@@ -73,46 +83,66 @@ export default function Investigate({
     } catch(e) {
       if(!c.signal.aborted)setIssue(e)
     } finally {
-      if(controller.current===c) {controller.current=null;wait('')}
+      if(controller.current===c) {controller.current=null;setSpeakingFocus(null);wait('')}
     }
   }
   // Invalidate the old turn before the next voice/request effect starts.
   // Selection can change even when the cursor remains on the same line.
   useLayoutEffect(()=>()=>controller.current?.abort(),[])
   useLayoutEffect(()=>{if(controller.current)interrupt()},[active,cancelRequest,repo.snapshotId,id,line,selection,edge])
-  useEffect(()=>{if(request)run()},[request])
+  useEffect(()=>{review([]);chooseNotes([])},[id,line,question,selection,active])
+  useEffect(()=>{if(request)request.typed?ask():run()},[request])
   useEffect(()=>{
     if(!active||!pendingVoice?.token||lastVoice.current===pendingVoice.token)return
     lastVoice.current=pendingVoice.token
     run(pendingVoice.model===true,pendingVoice)
   },[pendingVoice?.token])
-  useEffect(()=>{review([]);chooseNotes([])},[id,line,question,selection,active])
-  function reviewText(){
+  function ask(){
+    if(busy)return
+    if(!ai||!question.trim())return run()
+    if(packs.length)return
+    reviewText(trusted)
+  }
+  function reviewText(send=false){
     if(!question.trim()) {setIssue({message:'Type a question before requesting an explanation.'});return}
     if(sensitive(question)){setIssue({message:'Remove possible credentials from your question before sharing it.'});return}
     const start=id?{id,line}:result?.question===question?result.steps?.[0]:null
-    const found=evidence(repo,start?.id,start?.line,question,targets)
+    let found=evidence(repo,start?.id,start?.line,question,targets)
+    if(!found.length&&!start)found=evidence(repo,repo.suggestions?.[0]?.id||repo.nodes[0]?.id,1,question,targets)
+    if(start?.id&&found[0]?.id!==start.id){
+      setIssue({message:'That file could not be shared safely. Select another file or trace locally.'})
+      return
+    }
+    if(send&&found.length)return run(true,null,found)
     chooseNotes([])
     review(found);setIssue(found.length?null:{message:'No shareable excerpts found. Choose another file or run a static investigation.'})
   }
   return <div className="panel-body trace-panel">
-    <h3>Investigate</h3>
+    <div className="row"><h3>Investigate</h3>
+      {ai&&<button type="button" disabled={voiceLive||!window.speechSynthesis} aria-pressed={speaker&&!voiceLive}
+        title="Read typed answers aloud with a device voice" onClick={()=>setSpeaker(!speaker)}>
+        {speaker&&!voiceLive?<Volume2/>:<VolumeX/>} Narrate</button>}
+    </div>
     {selection.length>0&&<div className="selection">
       <div className="row"><strong>{pair?'Selected link':selection.length+' in selection'}</strong><button aria-label="Clear selection" onClick={clearSelection}><X/></button></div>
       {selection.map(path=><button key={path} onClick={()=>open(path,1,'trace')}>{path}</button>)}
     </div>}
-    <form onSubmit={e=>{e.preventDefault();if(!busy)run()}}>
-      <textarea maxLength={1000} rows={3} aria-label="Investigation question" placeholder="How does a request reach this file?" value={question}
+    <form onSubmit={e=>{e.preventDefault();ask()}}>
+      <textarea maxLength={1000} rows={3} aria-label="Investigation question" placeholder={selection.length?'What does this do?':'How does a request reach this file?'} value={question}
         onChange={e=>setQuestion(e.target.value)} disabled={!!busy}
-        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();run()}}}/>
+        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();ask()}}}/>
       <div className="row">
         {busy?<button key="cancel" type="button" className="secondary" onClick={interrupt}><Square/>Stop</button>:
-          <button key="start" type="submit" className="primary"><Route/>Trace in source</button>}
-        {supports(repo,'text')&&<button type="button" disabled={!!busy} onClick={reviewText}><WandSparkles/>Review for AI</button>}
+          ai&&!packs.length?<button key="start" type="submit" className="primary"><WandSparkles/>Ask AI</button>:null}
+        {!busy&&<button type="button" className={ai?'':'primary'} onClick={()=>run()}><Route/>Trace in source</button>}
       </div>
     </form>
     <p role="status">{busy?(busy==='model'?'Waiting for Bedrock…':'Following indexed references…'):
-      'Source tracing uses the index, not a model. '+(!supports(repo,'text')?'Bedrock text is off.':'')}</p>
+      ai?(trusted?'AI enabled for this repo session. Each question can incur charges.':'Enter to review your first AI question. Trace in source uses only the index.'):'Source tracing uses the index. Bedrock text is off.'}</p>
+    {ai&&!busy&&!packs.length&&<div className="row">
+      <button type="button" onClick={()=>reviewText()}>Review for AI</button>
+      {trusted&&<button type="button" onClick={()=>{trust(false);review([])}}>Revoke AI access</button>}
+    </div>}
     {issue&&<div role="alert">{issue.message}
       {(/snapshot|expired|re-import/i.test(issue.message)||issue.status===410)&&<button onClick={refresh}>Reopen source</button>}
     </div>}
@@ -142,12 +172,14 @@ export default function Investigate({
           <pre>{d.why}{d.alternatives?'\nAlternatives: '+d.alternatives:''}</pre>
         </div>
       })}
+      {!trusted&&<p>Enable AI to send this and future typed questions, up to six relevant excerpts per question and their links to US Bedrock while this repo is open. Future excerpts may differ. Revoke anytime.</p>}
       <div className="row">
-        <button className="primary" disabled={!!busy} onClick={()=>run(true)}>Send {packs.length} to Bedrock</button>
+        {!trusted&&<button type="button" className="primary" disabled={!!busy} onClick={()=>{trust(true);run(true)}}>Enable AI & ask</button>}
+        <button type="button" disabled={!!busy} title="Send only this question" onClick={()=>run(true)}>Send {packs.length} to Bedrock</button>
         <button disabled={!!busy} onClick={()=>review([])}>Dismiss</button>
       </div>
     </div>}
-    {supports(repo,'voice')&&<Voice {...{repo,id,line,active,selection,note,onVoiceTranscript,onVoiceInterrupt,cancelRequest}} onCaption={setQuestion}/>}
+    {supports(repo,'voice')&&<Voice trusted={trusted} onLive={setVoiceLive} onStart={()=>{interrupt();onPlan(null)}} {...{repo,id,line,active,selection,note,onVoiceTranscript,onVoiceInterrupt,cancelRequest}} onCaption={setQuestion}/>}
     {result&&<>
       <hr/>
       <header><h3>{result.kind||'Restored walkthrough'}</h3>

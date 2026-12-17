@@ -26,7 +26,7 @@ export function CanvasGuide({tour,ready}) {
   const {guide,following,stop,resume,advance,undo,toggle,error,dismiss}=tour
   if (!guide&&!error) return null
   const last=guide&&guide.index===guide.plan.actions.length-1
-  const caption=describe(guide?.action)
+  const caption=guide?.cues[guide.index]||describe(guide?.action)
   const playback=guide?.playing?'Stop':last?'Replay':'Resume'
   const Icon=guide?.playing?Square:last?RotateCcw:Play
   return <>
@@ -36,7 +36,7 @@ export function CanvasGuide({tour,ready}) {
     {guide&&<div className="guide" role="group" aria-label="Canvas walkthrough">
       <div className="guide-summary">
         <strong aria-label="Action number">{Math.max(0,guide.index+1)} / {guide.plan.actions.length}</strong>
-        <span className="guide-caption" role="status" aria-atomic="true" title={caption}>{caption}</span>
+        <span key={guide.index} className="guide-caption" role="status" aria-atomic="true" title={caption}>{caption}</span>
       </div>
       <div className="guide-actions">
         <button aria-label="Follow AI" aria-pressed={following} onClick={toggle}

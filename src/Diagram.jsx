@@ -4,6 +4,7 @@ import {ArrowUpRight,CornerUpLeft,Download,Hand,Lasso,Maximize,Minus,MousePointe
 import RepoViews from './RepoViews.jsx'
 import {HeatOverlay,InsightPanel,InsightToggle,useInsights} from './Insights.jsx'
 import {layoutView} from './repoViews.js'
+import {frameTargets} from './canvasActions.js'
 import {useBoardCamera,useCanvasTour,useTourTiming} from './useCanvasTour.js'
 import {CanvasGuide,GuideOverlay,traceIndex} from './CanvasGuide.jsx'
 import {download} from './evidence.js'
@@ -131,7 +132,7 @@ const toolset=[
 export default function Diagram({
   shelf,insightRuns,
   repo,cursor,open,post,chooseEdge,board,dispatch,setSelection,selection,steps,proposal,plan,
-  actionPlan,onCancelPlan,onOpenSource=open,onSketch,inspectorTab,onRestoreView
+  actionPlan,lesson,speaker,speakingFocus,onCancelPlan,onOpenSource=open,onSketch,inspectorTab,onRestoreView
 }) {
   const [raw,setRaw]=useState(null),[error,setError]=useState('')
   const [tool,choose]=useState('inspect'),[pin,movePin]=useState(null)
@@ -155,7 +156,7 @@ export default function Diagram({
   const autoCursor=useRef(null),cameras=useRef(new Map()),cursorRestoration=useRef(board.restored)
   const controls=useBoardCamera(ref,raw,view,dispatch),{set}=controls
   const tour=useCanvasTour({
-    repo,actionPlan,canvas,restored:board.restored,dispatch,controls,onCancelPlan,
+    repo,actionPlan,lesson,speaker,canvas,restored:board.restored,dispatch,controls,onCancelPlan,
     cursor,inspectorTab,
     openSource:(id,line)=>{autoCursor.current={id,line};onOpenSource(id,line)},
     onRestoreView:here=>{autoCursor.current=here;onRestoreView?.(here)}
@@ -179,6 +180,12 @@ export default function Diagram({
   const live=useLiveBoard({repo,post,mode,point,graph:ready&&!pin?graph:null,
     onUse:()=>{tour.free();resetGesture();choose('inspect');showSketch(false)}})
   useTourTiming(tour,graph,ready,controls)
+  useEffect(()=>{
+    if(!ready||!speakingFocus||!tour.following)return
+    const pose=frameTargets(graph,[speakingFocus])
+    if(pose)controls.fly(pose)
+    return ()=>controls.freeze(false)
+  },[speakingFocus,ready,tour.following])
   const numbers=useMemo(()=>{
     const ids=new Map()
     if (overlay) overlay.trace.forEach((id,i)=>ids.set(id,i+1))
@@ -465,7 +472,7 @@ export default function Diagram({
       </g>)}
       {links.map(e=><Link key={e.id} edge={e} focus={focus} steps={numbers} select={chooseEdge} proposal={proposal} overlay={overlay}/>)}
       {nodes.map(n=><Box key={n.id} node={n} focus={focus} open={open} expand={expand}
-        selected={selection.includes(n.id)} step={numbers.get(n.id)} proposed={proposal?.id===n.id} overlay={overlay}/>)}
+        selected={speakingFocus===n.id||selection.includes(n.id)} step={numbers.get(n.id)} proposed={proposal?.id===n.id} overlay={overlay}/>)}
       <HeatOverlay state={insights}/>
       <GuideOverlay {...{nodes,overlay}}/>
       {ink.map((m,i)=><Mark key={i} mark={m}/>)}
