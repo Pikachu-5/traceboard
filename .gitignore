@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.aws/
+.env*
+.codex-attachments/
+output/
+.playwright-cli/
+*.log
+cdk.out/
