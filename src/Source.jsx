@@ -1,23 +1,82 @@
-import React,{useEffect,useState,useRef} from 'react'
-import Investigate from './Investigate.jsx'
-import Voice from './Voice.jsx'
-import Patch from './Patch.jsx'
-import {X,Sparkles} from 'lucide-react'
-export default function Source({repo,id,line,open,post}){
+import React,{useEffect,useMemo,useRef,useState} from 'react'
+import {BookPlus,ExternalLink,Route,Waypoints} from 'lucide-react'
+import {leaf,nearby} from './workspace.js'
 
-  const [editing,edit]=useState(false)
-  const code=repo.files[id].split('\n'), ref=useRef(null)
+export function Impact({impact,open}) {
+  return <div className="impact">{[['upstream','Used by'],['downstream','Depends on']].map(([name,label])=>{
+    const hits=impact?.[name]||[]
+    return <details key={name}>
+      <summary>{label} · {hits.length}</summary>
+      {!hits.length&&<p>No paths resolved in this snapshot.</p>}
+      {hits.slice(0,60).map((h,i)=><button key={i} onClick={()=>open(h.id,h.line)}>
+        {h.id}:{h.line}<small>{h.kind==='inferred'?'inferred':h.depth>1?h.depth+' hops':'direct'}</small>
+      </button>)}
+      {hits.length>60&&<small>First 60 shown.</small>}
+    </details>
+  })}</div>
+}
+
+export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdge}) {
+  const anchor=useRef(null),scroll=useRef(null)
+  const code=useMemo(()=>repo.files[id].split('\n'),[repo,id])
+  const [go,setGo]=useState(String(line))
   const file=repo.nodes.find(n=>n.id===id)
-  useEffect(()=>{ref.current?.scrollIntoView({block:'center'})},[id,line])
-  const start=Math.max(0,line-21)
-    const context=id+'\n'+code.slice(start,start+80).map((s,i)=>(i+start+1)+' '+s).join('\n').slice(0,15000)
-
-  return <aside className="source">
-    <header><strong>{id}</strong><button onClick={()=>edit(!editing)}>{editing?'View':'Edit copy'}</button><button title="Close source" onClick={()=>open(null)}><X/></button></header>
-    {editing?<Patch repo={repo} id={id} close={()=>edit(false)}/>:<>
-    <select value="" onChange={e=>open(id,Number(e.target.value))}><option value="" disabled>Jump to symbol ({file.symbols.length})</option>{file.symbols.map((s,i)=><option key={i} value={s.line}>{s.name} · L{s.line}</option>)}</select>
-    <pre>{code.map((s,i)=><div key={i} ref={i+1===line?ref:null} className={i+1===line?'current':''} onClick={()=>open(id,i+1)}><span>{i+1}</span>{s}</div>)}</pre>
-    <section><b><Sparkles/> Amazon Ergo</b>
-    {repo.enabled?<><Voice key={line} excerpt={context}/><Investigate key={line} {...{repo,id,line,open,post}}/></>:<p>Bedrock is off. Source stays local.</p>}</section></>}
-  </aside>
+  const impact=useMemo(()=>nearby(repo,id),[repo,id])
+  const calls=repo.calls?.filter(c=>c.source===id)||[]
+  const unresolved=repo.unresolved?.filter(c=>c.id===id)||[]
+  const start=Math.max(0,line-100),end=Math.min(code.length,start+250)
+  const pinnedURL=/^[a-f0-9]{40}$/i.test(repo.commit)&&/^[\w-]+\/[\w.-]+$/.test(repo.name)
+    ? 'https://github.com/'+repo.name+'/blob/'+repo.commit+'/'+id.split('/').map(encodeURIComponent).join('/')+'#L'+line : null
+  useEffect(()=>{
+    setGo(String(line))
+    if (anchor.current) scroll.current.scrollTop=anchor.current.offsetTop-scroll.current.clientHeight/3
+  },[id,line])
+  return <div className="source-view">
+    <div className="inset">
+      <header><h3 title={id}>{leaf(id)}</h3>{pinnedURL&&<a href={pinnedURL} target="_blank" rel="noopener noreferrer">GitHub <ExternalLink/></a>}</header>
+      <small>{[file.language||file.ext,file.role,file.package!=='.'&&file.package,code.length+' lines'].filter(Boolean).join(' · ')}</small>
+      {edge?.source===id&&<div className="connection">
+        <strong>{edge.kind==='inferred'?'Inferred connection':'Source reference'} · L{edge.line}</strong>
+        <button onClick={()=>open(edge.target)}><Waypoints/>{edge.target}</button>
+        <button onClick={()=>trace('Why does '+leaf(id)+' reference '+leaf(edge.target)+'?')}>Investigate this link</button>
+      </div>}
+      <div className="fields">
+        <select value="" aria-label="Jump to symbol" onChange={e=>open(id,Number(e.target.value))} disabled={!file.symbols.length}>
+          <option value="" disabled>{file.symbols.length?'Jump to symbol ('+file.symbols.length+')':'No symbols found'}</option>
+          {file.symbols.map((s,i)=><option key={i} value={s.line}>{s.name} · L{s.line}</option>)}
+        </select>
+        <form onSubmit={e=>{e.preventDefault();open(id,Number(go))}}>
+          <input type="number" min={1} max={code.length} aria-label="Line number" required value={go} onChange={e=>setGo(e.target.value)}/>
+          <button>Go</button>
+        </form>
+      </div>
+    </div>
+    <div className="source-code" ref={scroll} tabIndex={0} role="region" aria-label="Source lines">
+      {start>0&&<button className="more" onClick={()=>open(id,Math.max(1,start-100))}>Earlier lines</button>}
+      {code.slice(start,end).map((s,i)=>{
+        const n=start+i+1
+        return <div key={n} ref={n===line?anchor:null} className={n===line?'current':''} onClick={()=>{
+          if (!window.getSelection()?.toString()) open(id,n)
+        }}>
+          <button aria-label={'Select line '+n} aria-current={n===line?'location':undefined} tabIndex={n===line?0:-1}
+            onClick={e=>{e.stopPropagation();open(id,n)}}>{n}</button>{s}
+        </div>
+      })}
+      {end<code.length&&<button className="more" onClick={()=>open(id,Math.min(code.length,end+100))}>Later lines</button>}
+    </div>
+    <div className="source-foot inset">
+      <div className="row">
+        <button className="primary" onClick={()=>trace()}><Route/>Investigate</button>
+        <button onClick={plan}>What if?</button>
+        <button onClick={()=>note({id,line,caption:''})}><BookPlus/>Note</button>
+      </div>
+      <Impact {...{impact,open}}/>
+      {!!calls.length&&<details><summary>Inferred calls · {calls.length}</summary>
+        {calls.slice(0,40).map((c,i)=><button key={i} onClick={()=>chooseEdge(c)}>L{c.line} · {c.symbol} → {c.target}</button>)}
+      </details>}
+      {!!unresolved.length&&<details><summary>Unresolved · {unresolved.length}</summary>
+        {unresolved.slice(0,40).map((r,i)=><button key={i} onClick={()=>open(r.id,r.line)}>L{r.line} · {r.spec}</button>)}
+      </details>}
+    </div>
+  </div>
 }

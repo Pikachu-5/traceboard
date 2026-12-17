@@ -1,36 +1,68 @@
-import React,{useState} from 'react'
-import {Sparkles} from 'lucide-react'
+import React,{useState,useEffect,useRef} from 'react'
+import {WandSparkles} from 'lucide-react'
+import {corners,frame} from './board.js'
+import {leaf,reviewedModel} from './workspace.js'
 
-export default function Sketch({ink,nodes,post,open}){
-  const [result,set]=useState(null),[busy,wait]=useState(false)
-  async function recognize(){
-    if(!confirm('Send your visible diagram labels and ink to Nova 2 Lite for interpretation in the US? This is a paid request.'))return
-    const canvas=document.createElement('canvas')
-    canvas.width=1024;canvas.height=768
-    const ctx=canvas.getContext('2d')
-    ctx.fillStyle='white';ctx.fillRect(0,0,1024,768)
-    const strokes=ink.map(s=>s.split(' ').map(pair=>pair.split(',').map(Number)))
-    const bounds=strokes.flat().concat(nodes.flatMap(({position:p})=>[[p.x,p.y],[p.x+210,p.y+80]]))
-    const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1])
-    const minX=Math.min(...xs),minY=Math.min(...ys)
-    const scale=Math.min(984/(Math.max(...xs)-minX),728/(Math.max(...ys)-minY))
-    ctx.translate(20,20);ctx.scale(scale,scale);ctx.translate(-minX,-minY)
-    ctx.font='18px sans-serif';ctx.fillStyle='#212131';ctx.lineWidth=2
-    nodes.forEach(({id,position:{x,y}},i)=>{
-      ctx.strokeRect(x,y,nodes[i].width,nodes[i].height)
-      ctx.fillText(i+' '+id.split('/').pop(),x+8,y+33,nodes[i].width-16)
-    })
-    ctx.strokeStyle='#ef6740';ctx.lineWidth=4
-    for(const stroke of strokes){
-      ctx.beginPath();stroke.forEach(([x,y])=>ctx.lineTo(x,y));ctx.stroke()
+// Render a separate, inspectable image. Source excerpts, questions and hidden layers never enter it.
+function render(canvas,graph,marks) {
+  const ctx=canvas.getContext('2d')
+  const bounds=frame(graph,marks),scale=Math.min(984/bounds.width,728/bounds.height)
+  ctx.resetTransform();ctx.fillStyle='white';ctx.fillRect(0,0,1024,768)
+  ctx.translate(20,20);ctx.scale(scale,scale);ctx.translate(-bounds.x,-bounds.y)
+  ctx.strokeStyle='#606276';ctx.lineWidth=2
+  for(const e of graph.links) for(const s of e.sections||[]) {
+    ctx.beginPath()
+    for(const p of [s.startPoint,...s.bendPoints||[],s.endPoint])ctx.lineTo(p.x+e.offset.x,p.y+e.offset.y)
+    ctx.stroke()
+  }
+  ctx.font='18px sans-serif';ctx.lineWidth=2
+  graph.nodes.forEach((n,i)=>{
+    ctx.fillStyle='white';ctx.fillRect(n.x,n.y,n.width,n.height)
+    ctx.strokeRect(n.x,n.y,n.width,n.height)
+    ctx.fillStyle='#212131';ctx.fillText(i+' '+leaf(n.id),n.x+8,n.y+33,n.width-16)
+  })
+  ctx.strokeStyle=ctx.fillStyle='#d94413';ctx.lineWidth=4
+  for(const mark of marks){
+    const points=mark.type==='box'?corners(mark.points):mark.points
+    ctx.beginPath();points.forEach(([x,y])=>ctx.lineTo(x,y))
+    if(mark.type==='box')ctx.closePath()
+    if(mark.type==='label')ctx.fillText(mark.text,...points[0])
+    if(mark.type==='arrow'){
+      const [ax,ay]=points[0],[x,y]=points.at(-1),angle=Math.atan2(y-ay,x-ax)
+      for (const d of [-0.5,0.5]) {
+        ctx.moveTo(x,y);ctx.lineTo(x-14*Math.cos(angle+d),y-14*Math.sin(angle+d))
+      }
     }
+    ctx.stroke()
+  }
+}
+
+export default function Sketch({repo,marks,graph,post,open,close}) {
+  const [result,set]=useState(null),[busy,wait]=useState(false)
+  const canvas=useRef(null),request=useRef(null)
+  useEffect(()=>{
+    render(canvas.current,graph,marks)
+    set(null);wait(false)
+    return ()=>request.current?.abort()
+  },[graph,marks])
+  async function recognize(){
+    const c=request.current=new AbortController()
     wait(true)
     try{
-      const {caption,index}=await post('sketch',{image:canvas.toDataURL().split(',')[1]})
-      set({caption,id:nodes[index]?.id})
-    }catch(e){set({caption:e.message})}finally{wait(false)}
+      const image=canvas.current.toDataURL().split(',')[1]
+      const {caption,index}=await post('sketch',{image,count:graph.nodes.length,consent:true},c.signal)
+      if(!c.signal.aborted)set({caption,id:graph.nodes[index]?.id})
+    }catch(e){if(!c.signal.aborted)set({caption:e.message})}
+    finally{if(!c.signal.aborted)wait(false)}
   }
-  return <div className="sketch"><button onClick={recognize} disabled={busy}><Sparkles/>{busy?'Reading…':'Interpret ink'}</button>
-    {result&&<><p>{result.caption}</p>{result.id&&<button onClick={()=>open(result.id)}>Focus {result.id}</button>}<button onClick={()=>set(null)}>Dismiss</button></>}
+  return <div className="sketch">
+    <strong>Review your sketch</strong>
+    <canvas width="1024" height="768" ref={canvas} aria-label="Diagram image for Bedrock"/>
+    <p>Only this image goes to {reviewedModel(repo,'sketch')}. Check the labels and ink first. Charges apply.</p>
+    {result&&<><p>{result.caption}</p>{result.id&&<button onClick={()=>{open(result.id);close()}}>Focus {result.id}</button>}</>}
+    <div className="row">
+      <button className="primary" onClick={recognize} disabled={busy}><WandSparkles/>{busy?'Interpreting…':'Send to Bedrock'}</button>
+      <button onClick={close}>{busy?'Stop':'Dismiss'}</button>
+    </div>
   </div>
 }
