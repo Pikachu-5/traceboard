@@ -46,6 +46,14 @@ An investigation produces a sequence of checked actions. The canvas can focus, h
 
 The index groups files using [repository signals](src/repositoryProfile.js). It can fall back to folders or pick an example as the starting point. Select a file to redirect the tour. Static links and reading order do not establish runtime behavior.
 
+### Teach from the board
+
+With Bedrock enabled, draw a box around a file or circle its center. Ask **“What does this do?”** and press Enter. The selection anchors the question. A detected shape needs no image upload.
+
+- **Enable AI & ask** authorizes typed questions for the open repository session. Future questions can send different excerpts and links. Use **Review for AI** for a preview or **Revoke AI access** to return to per-question approval.
+- **Narrate** reads the explanation with an installed device voice. The board waits for each spoken cue before moving on. Stop, replay, or undo the walkthrough from the map.
+- **Trace in source** follows indexed references without making a model call. Use this to check the path independently.
+
 ### Optional model assistance
 
 With an authorized server-side AWS SDK session, set `TRACEBOARD_BEDROCK=1` before starting the server. Model calls cost money. Review the selected data before sending it to US Bedrock. Keep credentials out of the repository and browser.
@@ -54,7 +62,7 @@ With an authorized server-side AWS SDK session, set `TRACEBOARD_BEDROCK=1` befor
 | --- | --- |
 | Amazon Ergo 1.0 | A question and reviewed excerpts. One [Strands graph](docs/STRANDS.md) turn validates citations and canvas actions and can schedule up to six local reads. Patch proposals require separate review. |
 | Nova 2 Lite | A preview of selected ink and numbered boxes. You can correct the suggested target before tracing it. |
-| Nova 2.5 Sonic | Microphone audio and reviewed source. Final captions can guide the map. Sending voice questions to Ergo requires a separate opt-in. See [voice controls](docs/VOICE.md). |
+| Nova 2.5 Sonic | Microphone audio and reviewed source. Final captions can guide the map. The microphone review lets you disable the first three paid Ergo plans before starting. See [voice controls](docs/VOICE.md). |
 
 Direct model calls have been tested separately. The local browser suites simulate provider replies and microphone input. A live conversation with synchronized canvas actions still needs end-to-end verification.
 

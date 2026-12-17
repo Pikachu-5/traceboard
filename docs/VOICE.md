@@ -11,6 +11,20 @@ local WebSocket, captions, interruption, release, opted-in model plan and
 sketch correction. It does **not** verify microphone quality, measured user
 latency, AWS permissions, pricing or response quality.
 
+## Typed lessons
+
+Draw around a node, check the selected file and enter a question. The first
+review shows the exact source excerpts. Choose the single send button for
+one request or **Enable AI & ask** to authorize future typed questions for
+the open repository. Each can send up to six fresh excerpts and their links
+to US Bedrock. Decision notes still require individual selection. Review
+again to exclude excerpts from one turn. Revoke access to restore the prompt.
+
+**Narrate** uses a local browser speech voice. It reads cited explanations
+as the tour reaches each target. If a voice is unavailable, the captions
+remain visible. Starting the mic stops the typed tour. Voice, interpretation
+of ink images and patches have their own send controls.
+
 ## How to use the connected version
 
 1. Use HTTPS or localhost. In a Bedrock-enabled workspace, select a file
@@ -20,9 +34,12 @@ latency, AWS permissions, pricing or response quality.
 2. Start voice and confirm the paid data transfer. Ask “Show me how this
    request flows.” Sonic receives audio and the reviewed source; it answers
    from this context, not from arbitrary files that happen to be open later.
-   Final user captions trigger indexed investigation by default. With a
-   separate opt-in, up to three questions per session can also go to Ergo
-   with only those approved excerpts. After that, navigation uses the
+   The review preselects up to three paid Ergo
+   plans if available. Uncheck the option for indexed tracing. Review the
+   selected files before starting. When typed AI is enabled, nearby excerpts
+   are preselected too. Start with the circled file and say “What does this
+   do?” Name another file if you change focus during the session. After
+   three paid plans, navigation uses the
    source index. Model output never starts a new model call on its own.
 3. Speak over a response, press **Interrupt**, or pause the canvas. Queued
    audio and stale work are discarded. **Resume trace** reissues the saved
