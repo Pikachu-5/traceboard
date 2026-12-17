@@ -1,6 +1,9 @@
 const ignore=new Set(['with','what','from','where','when','this','that','into','which','does','have','should','will','would','could','about','between','their','there','after','before','using','change','file','show','your','the','and','for','why','how','are','can'])
 export function rank(repo,question){
   const terms=[...new Set(question.toLowerCase().match(/[\w]{3,}/g)||[])].filter(t=>!ignore.has(t)).slice(0,10)
+  // Voice excerpt reviews start with an empty question. There is nothing
+  // to rank, so don't lowercase the full repository before opening them.
+  if(!terms.length)return []
   const scores=repo.nodes.map(n=>{
     const path=n.id.toLowerCase(),text=repo.files[n.id].toLowerCase()
     let score=0,line=1,best=0

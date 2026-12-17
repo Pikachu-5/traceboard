@@ -4,36 +4,51 @@ export const emptyCanvas = () => ({layer:layerName(),marks:[],pins:[]})
 export const initBoard = canvas => ({past:[],canvas:canvas||emptyCanvas(),future:[]})
 export const clamp = n => Math.round(Math.max(-50000, Math.min(50000, n))*10)/10
 export const center = n => [n.x+n.width/2,n.y+n.height/2]
+export const initialCamera = (view='architecture') => ({view,x:0,y:0,k:1})
+export const onLayer = (canvas,item) => item.layer===canvas.layer &&
+  (item.view||'architecture')===(canvas.camera?.view||'architecture')
+
+// Reversing ink/pins on the visible layer must not also undo a pan, zoom
+// or fit. Cross-layer history still opens the layer containing the edit.
+function replayCanvas(current,saved) {
+  return onLayer(current,{layer:saved.layer,view:saved.camera?.view})
+    ? {...current,marks:saved.marks,pins:saved.pins} : saved
+}
 
 export function boardReducer(state, action) {
   const {canvas,past,future}=state
-  if (action.type==='restore') return initBoard(action.canvas)
-  if (action.type==='layer') return {...state,canvas:{...canvas,layer:action.layer}}
+  if (action.type==='restore') return {...initBoard(action.canvas),restored:(state.restored||0)+1}
+  // Moving a camera or changing views never enters the human undo stack.
+  if (action.type==='layer') return {...state,canvas:{...canvas,layer:action.layer,
+    camera:action.camera||initialCamera(canvas.camera?.view)}}
+  if (action.type==='camera') return {...state,canvas:{...canvas,camera:action.camera}}
+  const position={layer:canvas.layer,...(canvas.camera?.view&&canvas.camera.view!=='architecture'
+    ? {view:canvas.camera.view} : {})}
   if (action.type==='undo') {
     if (!past.length) return state
-    return {past:past.slice(0,-1),canvas:past.at(-1),future:[canvas,...future]}
+    return {...state,past:past.slice(0,-1),canvas:replayCanvas(canvas,past.at(-1)),future:[canvas,...future]}
   }
   if (action.type==='redo') {
     if (!future.length) return state
-    return {past:[...past,canvas],canvas:future[0],future:future.slice(1)}
+    return {...state,past:[...past,canvas],canvas:replayCanvas(canvas,future[0]),future:future.slice(1)}
   }
   let next
   if (action.type==='mark') {
     if (canvas.marks.length>=100) return state
-    next={...canvas,marks:[...canvas.marks,{...action.mark,layer:canvas.layer}]}
+    next={...canvas,marks:[...canvas.marks,{...action.mark,...position}]}
   } else if (action.type==='pin') {
-    const remaining=canvas.pins.filter(p=>p.layer!==canvas.layer||p.id!==action.id)
+    const remaining=canvas.pins.filter(p=>!onLayer(canvas,p)||p.id!==action.id)
     if (remaining.length>=64) return state
-    const pins=[...remaining,{layer:canvas.layer,id:action.id,x:clamp(action.x),y:clamp(action.y)}]
+    const pins=[...remaining,{...position,id:action.id,x:clamp(action.x),y:clamp(action.y)}]
     // Anchored ink follows the box in the same transaction, including during undo/redo.
-    const marks=canvas.marks.map(mark=>mark.anchor===action.id && mark.layer===canvas.layer
+    const marks=canvas.marks.map(mark=>mark.anchor===action.id && onLayer(canvas,mark)
       ? {...mark,points:mark.points.map(([x,y])=>[clamp(x+action.dx),clamp(y+action.dy)])} : mark)
     next={...canvas,pins,marks}
   } else if (action.type==='reset') {
-    const outside = item=>item.layer!==canvas.layer
+    const outside = item=>!onLayer(canvas,item)
     next={...canvas,pins:canvas.pins.filter(outside),marks:canvas.marks.filter(outside)}
   } else return state
-  return {past:[...past.slice(-49),canvas],canvas:next,future:[]}
+  return {...state,past:[...past.slice(-49),canvas],canvas:next,future:[]}
 }
 
 function contains(poly,[x,y]) {
@@ -71,7 +86,7 @@ export function recognizeSelection(nodes, links, points, type) {
     add(boxAt(nodes,poly.at(-1)))
   }
   // If the user circles a wire rather than either endpoint, capture its cited source.
-  let edge=null
+  const choices=[]
   if (!found.size && loop) {
     const avg=poly.reduce(([x,y],p)=>[x+p[0]/poly.length,y+p[1]/poly.length],[0,0])
     const radius=Math.max(8,Math.min(50,Math.hypot(...poly[0].map((p,i)=>p-avg[i]))/2))
@@ -82,12 +97,13 @@ export function recognizeSelection(nodes, links, points, type) {
         return pts.some((p,i)=>contains(poly,p)||(i>0&&near(avg,pts[i-1],p,radius)))
       })
       if (hit) {
-        if(!edge)edge=e
+        choices.push(e)
         found.add(e.source);found.add(e.target)
       }
     }
   }
-  return {targets:[...found].slice(0,12),edge,truncated:found.size>12}
+  // Overlapping routes must be disambiguated before a question gets a target.
+  return {targets:[...found].slice(0,12),edge:choices.length===1?choices[0]:null,choices,truncated:found.size>12}
 }
 
 // ELK routes remain authoritative for untouched nodes. A manual placement only

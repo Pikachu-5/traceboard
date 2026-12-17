@@ -16,9 +16,11 @@ const decoder = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true})
 function reason(id, size) {
   if (!id || id.length>1024 || /[\\:\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(id) ||
     id.split('/').some(part=>!part||part.length>255)) return 'Unsafe path'
-  if (privatePath.test(id)||generated.test(id)) return 'Private or generated'
+  // Three exact declarative paths only. Do not expose arbitrary hidden files.
+  const declaration = ['.github/CODEOWNERS','CODEOWNERS','docs/CODEOWNERS'].includes(id)
+  if ((!declaration&&privatePath.test(id))||generated.test(id)) return 'Private or generated'
   if (size > 180000) return 'Over 180 KB'
-  if (!textFile.test(id)&&!special.test(id)) return 'Unsupported format'
+  if (!declaration&&!textFile.test(id)&&!special.test(id)) return 'Unsupported format'
 }
 
 export function previewFolder(list) {

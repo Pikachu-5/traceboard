@@ -1,3 +1,5 @@
+import {canvasViews,validateActionPlan} from './canvasActions.js'
+
 // Schema boundary shared by local bookmarks, JSON downloads and hosted snapshots.
 // Always rebuild from known fields: a notebook must never serialize repo.files,
 // auth/snapshot handles, run payloads, or unreviewed model output.
@@ -45,7 +47,17 @@ function verifySource(repo,data,legacyTrace = false) {
     'Source digest mismatch. Reopen the original snapshot first.')
 }
 
-export function cleanBrief(value = {}) {
+function reference(repo,ref) {
+  check(validateAnchor(repo,ref),'A saved reference is not on this revision.')
+  const hash=repo.nodes.find(node=>node.id===ref.id).hash
+  check(typeof hash==='string' && sha256.test(hash) && (ref.hash===undefined || ref.hash===hash),
+    'The referenced file changed. Reopen the original snapshot.')
+  return {id:ref.id,line:ref.line,hash}
+}
+const timestamp = time => typeof time==='string' && Number.isFinite(Date.parse(time)) &&
+  new Date(time).toISOString()===time
+
+export function cleanBrief(value = {},repo) {
   check(object(value),'Invalid decision record.')
   const brief = {}
   for(const key of Object.keys(briefFields)) {
@@ -57,7 +69,43 @@ export function cleanBrief(value = {}) {
   brief.confirmed = value.confirmed === true
   check(!brief.confirmed || brief.author.trim() && brief.title.trim() && brief.why.trim(),
     'Add the author, decision and rationale before confirming.')
+  if(value.references!=null) {
+    check(Array.isArray(value.references) && value.references.length<=12,'Choose up to 12 decision references.')
+    brief.references=value.references.map(ref=>{
+      // With no repo this is a historical record for display only. Do not rebind it.
+      if(repo) return reference(repo,ref)
+      check(hasText(ref?.id,1024) && Number.isSafeInteger(ref.line) && ref.line>0 &&
+        typeof ref.hash==='string' && sha256.test(ref.hash),'Invalid historical reference.')
+      return {id:ref.id,line:ref.line,hash:ref.hash}
+    })
+  }
+  if(brief.confirmed && value.confirmedAt!=null) {
+    check(timestamp(value.confirmedAt),'Invalid decision date.')
+    brief.confirmedAt=value.confirmedAt
+  }
   return brief
+}
+
+// Session records are opt-in. Keep reviewed summaries, anchors and replay
+// commands separate from raw messages, audio, provider payloads and source.
+export function cleanSession(repo,session) {
+  check(object(session) && session.version===1 && Array.isArray(session.entries) && session.entries.length<=12 &&
+    Array.isArray(session.decisions) && session.decisions.length<=12,'Expected up to 12 saved investigations and decisions.')
+  const decisions=session.decisions.map(value=>{
+    const brief=cleanBrief(value,repo)
+    check(brief.confirmed,'Only confirmed decisions may enter project memory.')
+    return brief
+  })
+  const entries=session.entries.map(entry=>{
+    check(entry?.reviewed===true && timestamp(entry.time) && hasText(entry.summary,1200) &&
+      isText(entry.question,1000) && ['static','model','manual'].includes(entry.origin) &&
+      Array.isArray(entry.references) && entry.references.length<=12,'Review the saved investigation and summary.')
+    const references=entry.references.map(ref=>reference(repo,ref))
+    const out={time:entry.time,reviewed:true,origin:entry.origin,question:entry.question,summary:entry.summary,references}
+    if(entry.plan!=null) out.plan=validateActionPlan(repo,entry.plan)
+    return out
+  })
+  return {version:1,entries,decisions,...(session.cursor ? {cursor:reference(repo,session.cursor)} : {})}
 }
 
 function chapter(repo,s) {
@@ -82,22 +130,34 @@ function cleanCanvas(repo,canvas) {
     return JSON.stringify(pair)
   }
   const coord = n => Number.isFinite(n) && Math.abs(n) <= 50000
+  const view = value => {
+    if(value===undefined) return {}
+    check(canvasViews.includes(value),'Unknown saved board view.')
+    return {view:value}
+  }
   check(Array.isArray(canvas?.marks) && canvas.marks.length <= 100 &&
     Array.isArray(canvas.pins) && canvas.pins.length <= 64,'Expected up to 100 marks and 64 pins.')
   const marks = canvas.marks.map(m=>{
     check(['pen','box','arrow','label'].includes(m?.type) && Array.isArray(m.points) &&
       m.points.length >= (m.type === 'box' || m.type === 'arrow' ? 2 : 1) && m.points.length <= 512 &&
       m.points.every(p=>Array.isArray(p) && p.length === 2 && p.every(coord)) &&
-      (m.text === undefined || isText(m.text,100)) && (m.anchor == null || ownFile(repo,m.anchor)),
+      (m.type==='label' ? hasText(m.text,100) : m.text === undefined || isText(m.text,100)) && (m.anchor == null || ownFile(repo,m.anchor)),
       'Invalid drawing coordinates, label or anchor.')
-    return {type:m.type,points:m.points.map(([x,y])=>[x,y]),layer:layer(m.layer),
+    return {type:m.type,points:m.points.map(([x,y])=>[x,y]),layer:layer(m.layer),...view(m.view),
       ...(m.text !== undefined ? {text:m.text} : {}),...(m.anchor ? {anchor:m.anchor} : {})}
   })
   const pins = canvas.pins.map(p=>{
     check(ownFile(repo,p?.id) && coord(p.x) && coord(p.y),'Invalid file pin.')
-    return {id:p.id,x:p.x,y:p.y,layer:layer(p.layer)}
+    return {id:p.id,x:p.x,y:p.y,layer:layer(p.layer),...view(p.view)}
   })
-  return {layer:layer(canvas.layer),marks,pins}
+  const out={layer:layer(canvas.layer),marks,pins}
+  if(canvas.camera!=null) {
+    const {view,x,y,k}=canvas.camera
+    check(canvasViews.includes(view) && [x,y,k].every(Number.isFinite) && Math.abs(x)<=200000 &&
+      Math.abs(y)<=200000 && k>=.001 && k<=16,'Invalid saved camera.')
+    out.camera={view,x,y,k}
+  }
+  return out
 }
 
 function cleanProposal(repo,p) {
@@ -128,7 +188,7 @@ export function cleanContext(repo,value = {}) {
   if(value.proposal != null) context.proposal = cleanProposal(repo,value.proposal)
   if(value.investigation != null) {
     const {question,steps} = value.investigation
-    check(isText(question,1000) && Array.isArray(steps) && steps.length <= 12,'Invalid investigation.')
+    check(isText(question,1000) && Array.isArray(steps) && steps.length > 0 && steps.length <= 12,'Invalid investigation. Include at least one cited step.')
     context.investigation = {question,steps:steps.map(s=>{
       check(validateAnchor(repo,s) && ['static','hypothesis'].includes(s.label) && isText(s.caption,1200),
         'Invalid investigation evidence.')
@@ -159,11 +219,14 @@ export function parseHandoff(repo,data) {
   check(Array.isArray(data.steps) && data.steps.length <= 100,'Expected up to 100 chapters.')
   const steps = data.steps.map(s=>chapter(repo,s))
   const legacy = data.version === 1
-  const brief = cleanBrief(legacy ? {} : data.brief)
+  const brief = cleanBrief(legacy ? {} : data.brief,repo)
   const context = cleanContext(repo,legacy ? {} : data.context)
-  check(steps.length || !legacy && (Object.keys(context).length || Object.keys(briefFields).some(k=>brief[k].trim())),
+  const session = !legacy && data.session!=null ? cleanSession(repo,data.session) : null
+  check(steps.length || !legacy && (Object.keys(context).length || Object.keys(briefFields).some(k=>brief[k].trim()) ||
+    session?.entries.length || session?.decisions.length || session?.cursor),
     'Add a chapter, a decision or a board snapshot first.')
   const out = {type:'handoff',version:2,...identity(repo),steps,brief}
+  if(session) out.session=session
   if(Object.keys(context).length) out.context = context
   if(!legacy && data.parent != null) {
     check(hasText(data.parent,200),'Invalid fork reference.')
@@ -213,6 +276,14 @@ export function trace(repo,data) {
   check(['external','simulated','predicted','instrumented'].includes(mode),'Invalid trace origin mode.')
   check(data.redacted == null || typeof data.redacted === 'boolean','Invalid trace redaction state.')
   const last = new Map(), offsets = new Map(), seen = new Set(), spans = new Set()
+  // Repeated events can cite the same large source thousands of times. Count
+  // real source lines once per referenced file, not once per trace event.
+  const indexed=new Set(repo.nodes.map(n=>n.id)), lineCounts=new Map()
+  function mapped({id,line}) {
+    if (!indexed.has(id) || !ownFile(repo,id) || !Number.isSafeInteger(line) || line<1) return false
+    if (!lineCounts.has(id)) lineCounts.set(id,repo.files[id].split('\n').length)
+    return line<=lineCounts.get(id)
+  }
   let gap = false
   const events = data.events.map(e=>{
     check(eventFields.every(k=>hasText(e?.[k],300)) && !seen.has(e.eventId) &&
@@ -233,7 +304,7 @@ export function trace(repo,data) {
     const fields = Object.fromEntries(eventFields.map(k=>[k,e[k]]))
     return {...fields,span:e.span ?? null,parent:e.parent ?? null,offsetMs:e.offsetMs ?? null,
       sequence:e.sequence,summary:e.summary,id:hasText(e.id,1024) ? e.id : null,
-      line:Number.isSafeInteger(e.line) && e.line >= 1 ? e.line : null,mapped:validateAnchor(repo,e),missingBefore}
+      line:Number.isSafeInteger(e.line) && e.line >= 1 ? e.line : null,mapped:mapped(e),missingBefore}
   })
   for(const event of events) {
     event.missingParent = Boolean(event.parent && (event.parent === event.span || !spans.has(event.parent)))
@@ -277,11 +348,30 @@ export function compare(a,b) {
       x.mapped !== y.mapped || x.missingBefore !== y.missingBefore || x.missingParent !== y.missingParent)
 }
 
-export function download(name,text) {
+// Never upload the artifact or filename to authorize a client-side export.
+// Keep local downloads synchronous; hosted approval must precede Blob creation.
+export function download(name,text,repo,kind) {
+  if(repo?.hosted&&repo.capabilities?.governance) {
+    return fetch('/api/governance',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({op:'export-artifact',kind,approved:true})})
+      .then(async response=>{
+        const data=await response.json()
+        if(!response.ok||data?.receipt?.state!=='prepared'||data.receipt.action!=='export-'+kind) {
+          if(data?.login)window.dispatchEvent(new Event('login'))
+          window.alert(data?.error||'Export was not authorized. Sign in or check your workspace policy.')
+          return false
+        }
+        return download(name,text)
+      }).catch(()=>{
+        window.alert('Download not started. Could not confirm workspace access. Try again.')
+        return false
+      })
+  }
   const url = URL.createObjectURL(new Blob([text],{type:name.endsWith('.json') ? 'application/json' : 'text/plain'}))
   const a = document.createElement('a')
   a.href = url
   a.download = name
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
+  return true
 }

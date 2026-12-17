@@ -98,6 +98,17 @@ test('lasso selects boxes and resolves the correct cited edge when only a wire i
   assert.deepEqual(selected.targets,['left','right'])
 })
 
+test('a mark touching adjacent wires returns choices without guessing from drawing order',()=>{
+  const edge=(target,y)=>({source:'input',target,line:y,offset:{x:0,y:0},
+    sections:[{startPoint:{x:0,y},endPoint:{x:100,y}}]})
+  const first=edge('one',1),second=edge('two',4),other=edge('far',40)
+  for(const wires of [[first,other,second],[second,first,other]]) {
+    const selected=recognizeSelection([],wires,[[40,-5],[60,12]],'box')
+    assert.equal(selected.edge,null)
+    assert.deepEqual(selected.choices.map(e=>e.target).sort(),['one','two'])
+  }
+})
+
 test('pinning a node reroutes incident links and the fit frame includes moved nodes and marks',async()=>{
   const graph=await layout(repo)
   const pin={id:'src/orders.js',x:5000,y:4000}
