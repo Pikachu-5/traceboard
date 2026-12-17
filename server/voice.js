@@ -1,4 +1,5 @@
 import {actor,trusted,permit} from './cloud.js'
+import {enabled,sensitive,modelConfig,models} from './bedrock.js'
 import {WebSocketServer} from 'ws'
 import {BedrockRuntimeClient,InvokeModelWithBidirectionalStreamCommand} from '@aws-sdk/client-bedrock-runtime'
 import {randomUUID} from 'node:crypto'
@@ -19,43 +20,80 @@ export function startEvents(context,promptName,contentName){
     }}}
   ]
 }
-export function connectVoice(server,port){
-  const ws=new WebSocketServer({noServer:true,maxPayload:20000})
-  server.on('upgrade',async(req,socket,head)=>{
-    socket.on('error',()=>socket.destroy())
-    if(req.url!=='/voice'||!req.headers.origin||!trusted(req,port)||!await actor(req)||ws.clients.size||!permit('voice',3,3600000)) return socket.destroy()
-    ws.handleUpgrade(req,socket,head,client=>ws.emit('connection',client))
+export function endEvents(promptName,contentName) {
+  return [{contentEnd:{promptName,contentName}},{promptEnd:{promptName}},{sessionEnd:{}}]
+}
+
+export function connectVoice(server,port) {
+  if (!enabled) return
+  const ws = new WebSocketServer({noServer:true,maxPayload:20_000,perMessageDeflate:false})
+  server.on('upgrade',async(req,socket,head) => {
+    socket.on('error',() => socket.destroy())
+    if (req.url !== '/voice' || !req.headers.origin || !trusted(req,port) || !await actor(req) ||
+      ws.clients.size || !permit('voice',3,3_600_000)) return socket.destroy()
+    ws.handleUpgrade(req,socket,head,client => ws.emit('connection',client))
   })
-  ws.on('connection',socket=>{
-    const controller=new AbortController()
-    const timer=setTimeout(()=>socket.close(1000,'Session limit reached'),180000)
-    const promptName=randomUUID(),contentName=randomUUID()
-    const stream=new PassThrough({objectMode:true,highWaterMark:40})
-    const send=event=>stream.write({chunk:{bytes:Buffer.from(JSON.stringify({event}))}})
-    const client=new BedrockRuntimeClient({region:'us-east-1',maxAttempts:1})
-    socket.on('close',()=>{clearTimeout(timer);controller.abort();stream.destroy();client.destroy()})
-    socket.on('error',()=>socket.terminate())
-    let started=false,total=0
-    socket.on('message',async(buf,binary)=>{
-      if(started){
-        if(!binary||buf.length%2||(total+=buf.length)>5760000||stream.writableNeedDrain) return socket.close(1008,'Audio limit')
+  ws.on('connection',socket => {
+    const controller = new AbortController()
+    const promptName = randomUUID(), contentName = randomUUID()
+    const stream = new PassThrough({objectMode:true,highWaterMark:40})
+    const client = new BedrockRuntimeClient(modelConfig)
+    let started=false,ending=false,total=0,closed=false
+    let timer=setTimeout(() => close(1008,'No source received.'),10_000)
+    function cleanup() {
+      if (closed) return
+      closed=true
+      clearTimeout(timer); controller.abort(); stream.destroy(); client.destroy()
+    }
+    function close(code,reason) {
+      cleanup()
+      socket.close(code,reason)
+    }
+    const send = event => stream.write({chunk:{bytes:Buffer.from(JSON.stringify({event}))}})
+    socket.on('close',cleanup)
+    socket.on('error',() => { cleanup(); socket.terminate() })
+    stream.on('error',() => close(1011,'Audio input unavailable.'))
+    socket.on('message',async(buf,binary) => {
+      if (closed || ending) return
+      if (started) {
+        if (!binary && buf.toString() === 'STOP') {
+          ending=true
+          for (const event of endEvents(promptName,contentName)) send(event)
+          stream.end()
+          clearTimeout(timer)
+          timer=setTimeout(() => close(1000,'Voice stopped.'),2000)
+          return
+        }
+        if (!binary || !buf.length || buf.length%2 || (total+=buf.length)>5_760_000 || stream.writableNeedDrain)
+          return close(1008,'Audio limit reached.')
         send({audioInput:{promptName,contentName,content:buf.toString('base64')}})
         return
       }
-      if(binary||buf.length>16000)return socket.close(1008,'Invalid source')
+      const context=buf.toString()
+      if (binary || !context.trim() || buf.length > 16_000 || sensitive(context)) return close(1008,'Invalid or sensitive source excerpt.')
       started=true
-      for(const event of startEvents(buf.toString(),promptName,contentName))send(event)
-      try{
-        const res=await client.send(new InvokeModelWithBidirectionalStreamCommand({modelId:'amazon.nova-2-5-sonic',body:stream}),{abortSignal:controller.signal})
-        for await(const frame of res.body){
-          if(!frame.chunk) throw Error('Stream error')
+      clearTimeout(timer)
+      timer=setTimeout(() => close(1000,'Session limit reached.'),180_000)
+      for (const event of startEvents(context,promptName,contentName)) send(event)
+      try {
+        const res=await client.send(new InvokeModelWithBidirectionalStreamCommand({modelId:models.voice,body:stream}),{abortSignal:controller.signal})
+        let speculative=false
+        for await (const frame of res.body) {
+          if (closed || socket.readyState !== 1) break
+          if (!frame.chunk) throw Error('Stream error')
+          if (socket.bufferedAmount > 1_000_000) return close(1008,'Audio connection too slow.')
           const e=JSON.parse(Buffer.from(frame.chunk.bytes).toString()).event
-          if(e.audioOutput) socket.send(Buffer.from(e.audioOutput.content,'base64'))
-          if(e.textOutput) socket.send(JSON.stringify({caption:e.textOutput.content}))
-          if(e.contentEnd?.stopReason==='INTERRUPTED') socket.send(JSON.stringify({interrupt:true}))
+          if (e.contentStart) {
+            const fields = e.contentStart.additionalModelFields
+            speculative = !!fields && JSON.parse(fields).generationStage === 'SPECULATIVE'
+          }
+          if (e.audioOutput) socket.send(Buffer.from(e.audioOutput.content,'base64'))
+          // A speculative transcript is not necessarily what was spoken after barge-in.
+          if (e.textOutput && !speculative) socket.send(JSON.stringify({caption:e.textOutput.content.slice(0,2000)}))
+          if (e.contentEnd?.stopReason === 'INTERRUPTED') socket.send(JSON.stringify({interrupt:true}))
         }
-        socket.close()
-      }catch{socket.close(1011,'Sonic unavailable. Check Bedrock access.')}
+        if (!closed) close(1000,'Voice stopped.')
+      } catch { if (!closed) close(1011,'Sonic unavailable. Check Bedrock access.') }
     })
   })
 }
