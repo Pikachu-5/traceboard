@@ -1,6 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Download,Square,WandSparkles} from 'lucide-react'
 import {download} from './evidence.js'
+import Experiment from './Experiment.jsx'
+import {applyPatch,createTwoFilesPatch} from 'diff'
 import {sensitive} from './investigation.js'
 import {bytes,digest,editPreview,reviewedModel,suggestedTests,supports} from './workspace.js'
 
@@ -50,7 +52,7 @@ function ModelPatch({repo,id,post,initial,onCandidate}) {
   </details>
 }
 
-export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,current,begin,close,handoff}) {
+export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,current,begin,close,handoff,note}) {
   const id=edit?.id||patch?.id,source=repo.files[id]
   const liveCopy=useRef(null)
   liveCopy.current=edit
@@ -75,12 +77,21 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
   const matching=patch?.diff===diff&&patch?.id===id
   const candidate=edit?.candidate
   function change(text,generated=null){setPatch(null);setEdit({id,text,candidate:generated})}
+  function rollbackDiff() {
+    try {
+      const undo=createTwoFilesPatch('a/'+id,'b/'+id,preview.after,source,'proposal',repo.revision,{context:3,timeout:350})
+      if(!undo || applyPatch(preview.after,undo)!==source) throw Error()
+      download('traceboard-'+repo.revision+'-reverse.patch',undo,repo,'reverse')
+    } catch {
+      setHashError('Could not build a clean reverse diff. Keep the pinned original instead.')
+    }
+  }
   function discard() {
     if(dirty&&!confirm('Discard this proposed diff? The indexed snapshot is unchanged.')) return
     setEdit(null);setPatch(null);close()
   }
   return <div className="panel-body patch">
-    <header><h3>{edit?'Edit a copy':'Restored diff'}</h3><small className="warning">Not run</small></header>
+    <header><h3>{edit?'Edit a copy':'Restored diff'}</h3><small className="warning">Proposal only</small></header>
     <strong>{id}</strong>
     <p>Base <code>{repo.commit?.slice(0,12)||repo.revision}</code>. {edit?'Only the preview changes.':'Review only. Nothing has been applied.'}</p>
     {current&&current!==id&&<button className="secondary" onClick={()=>begin(current)}>Edit {current} instead</button>}
@@ -107,13 +118,18 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
       {diff.length>125000&&<p>Too large for a handoff. Export the patch separately.</p>}
     </>}
     <h3>Verification</h3>
-    <p>Repository execution is disabled. {tests.length?'Suggested tests: '+tests.join(', '):'No tests selected.'}</p>
+    <p>{tests.length?'Suggested tests: '+tests.join(', '):'No tests selected.'}</p>
     {p?.scenario&&<p>{p.scenario}</p>}
+    {p?.invariant&&<p>Expected: {p.invariant}</p>}
+    {edit&&diff&&matching&&<Experiment key={JSON.stringify([repo.snapshotId,patch.hash,p?.scenario,p?.invariant,p?.tests])}
+      {...{repo,id,patch,post,note}} after={preview.after} proposal={p}/>}
+    {!edit&&<p>Imported patches are read-only. Review and edit the original source before testing.</p>}
+    {edit&&diff&&<button className="secondary" onClick={rollbackDiff}><Download/>Export reverse diff</button>}
     <p>Rollback: {candidate?.rollback||p?.rollback||'Discard this copy, or restore the pinned base before retesting elsewhere.'}</p>
     <div className="row">
       <button className="danger" onClick={discard}>Discard</button>
       <button onClick={handoff}>Handoff</button>
-      <button className="primary" disabled={!diff} onClick={()=>download('traceboard-'+repo.revision+'.patch',diff)}><Download/>Export patch</button>
+      <button className="primary" disabled={!diff} onClick={()=>download('traceboard-'+repo.revision+'.patch',diff,repo,'patch')}><Download/>Export patch</button>
     </div>
   </div>
 }
