@@ -48,7 +48,7 @@ test('Strands dispatches six conditional reads in order with one exact paid payl
   const [cmd]=sdk.mock.calls[0].arguments
   assert(cmd instanceof ConverseCommand)
   assert.equal(cmd.input.modelId,models.text)
-  assert.deepEqual(cmd.input.inferenceConfig,{maxTokens:3600})
+  assert.deepEqual(cmd.input.inferenceConfig,{maxTokens:8192})
   assert.deepEqual(JSON.parse(cmd.input.messages[0].content[0].text),{question:body.question,context:[pack],links:[],decisions})
   assert.equal(result.provenance.orchestration,'strands-graph')
   assert.equal(result.budget.modelCalls,1)
@@ -62,7 +62,7 @@ test('Strands dispatches six conditional reads in order with one exact paid payl
   const [run]=runs
   assert.equal(run.config.maxConcurrency,2)
   assert.equal(run.config.maxSteps,9)
-  assert.equal(run.config.timeout,20_000)
+  assert.equal(run.config.timeout,48_000)
   assert.equal(run.result.status,Status.COMPLETED)
   assert.deepEqual(run.ids.slice(0,3),['plan','ground','index'])
   assert.deepEqual(run.ids.slice(3).sort(),tools.map((_,i)=>'read-'+(i+1)))
@@ -114,7 +114,7 @@ test('no provider on missing consent, exhausted budget or pre-abort; cancellatio
 test('a graph deadline or failure after a paid send releases no partial answer and never falls back to a second send',async t=>{
   const deadline=new AbortController()
   const timeout=AbortSignal.timeout
-  t.mock.method(AbortSignal,'timeout',ms=>ms===20_000?deadline.signal:timeout(ms))
+  t.mock.method(AbortSignal,'timeout',ms=>ms===48_000?deadline.signal:timeout(ms))
   const sdk=mock(t,async (_cmd,{abortSignal})=>{
     deadline.abort()
     abortSignal.throwIfAborted()

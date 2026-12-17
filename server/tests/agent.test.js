@@ -96,7 +96,12 @@ test('action, source, evidence and tool permission boundaries are validated atom
   sdk.mock.mockImplementation(async()=>result({steps:[steps[0]],actions:[{type:'openSource',id:'E1',line:20}]}))
   await assert.rejects(ask({...approved,context:JSON.stringify(evidence(repo,'large.js',1,''))},repo),rejected)
   sdk.mock.mockImplementation(async()=>result({steps,actions},{stopReason:'max_tokens'}))
-  await assert.rejects(ask(approved,repo),rejected)
+  await assert.rejects(ask(approved,repo),e=>e.code==='MODEL_OUTPUT_LIMIT')
+  for(const [stopReason,code] of [['guardrail_intervened','MODEL_FILTERED'],['content_filtered','MODEL_FILTERED'],
+    ['model_context_window_exceeded','MODEL_CONTEXT_LIMIT'],['tool_use','INVALID_MODEL_OUTPUT']]){
+    sdk.mock.mockImplementation(async()=>result({steps,actions},{stopReason}))
+    await assert.rejects(ask(approved,repo),e=>e.code===code)
+  }
   sdk.mock.mockImplementation(async()=>result({steps}))
   assert.equal((await ask(approved,repo)).provenance.actions,'citations')
 })
@@ -134,7 +139,7 @@ test('HTTP retry is actor/snapshot scoped, rejects stale pins and never invokes 
   const sdk=mock(t,async (cmd,{abortSignal})=>{
     assert(cmd instanceof ConverseCommand)
     assert.equal(cmd.input.modelId,models.text)
-    assert(cmd.input.inferenceConfig.maxTokens<=3600)
+    assert(cmd.input.inferenceConfig.maxTokens<=8192)
     assert(!abortSignal.aborted)
     return result({steps,actions,tools})
   })

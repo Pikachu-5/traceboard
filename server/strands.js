@@ -3,7 +3,7 @@ import {createReader,TOOL_LIMIT} from './agentPlans.js'
 import {investigate} from './investigate.js'
 import {ApiError,unavailable} from './errors.js'
 
-const TURN_MS=20_000
+const TURN_MS=48_000
 const READ_CONCURRENCY=2
 const interrupted=()=>unavailable('The investigation could not be completed. No actions were applied.')
 
