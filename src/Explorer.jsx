@@ -41,7 +41,11 @@ function Coverage({repo,open}) {
       {['text','patch','sketch','voice'].map(feature=><p key={feature}>
         <strong>{feature}</strong> · {repo.capabilities?.[feature]?'Configured: '+repo.capabilities.models?.[feature]:'Off'}
       </p>)}
-      <p>Configuration is not an access check. Each model action needs approval and can incur charges. No isolated runner is connected.</p>
+      <p>Configuration is not an access check. Each model action needs approval and can incur charges.</p>
+      <p>{repo.capabilities?.runner ? 'Local Docker experiments are configured. Review checks the Linux engine and pinned image.' :
+        'Local Docker experiments are off.'}{' '}
+        {repo.capabilities?.fixtureRunner ? 'Restricted fixture experiments are configured for your account.' :
+          'Restricted fixture experiments are off for this account.'}</p>
     </details>
     <p>Dashed links are inferred. Static imports and references are not runtime events. Other languages may only have symbol or text coverage.</p>
     {!!repo.packages?.length&&<details><summary>Packages · {repo.packages.length}</summary>

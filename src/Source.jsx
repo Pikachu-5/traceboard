@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {BookPlus,ExternalLink,Route,Waypoints} from 'lucide-react'
+import {sourceLink} from './sourceLinks.js'
 import {leaf,nearby} from './workspace.js'
 
 export function Impact({impact,open}) {
@@ -25,15 +26,14 @@ export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdg
   const calls=repo.calls?.filter(c=>c.source===id)||[]
   const unresolved=repo.unresolved?.filter(c=>c.id===id)||[]
   const start=Math.max(0,line-100),end=Math.min(code.length,start+250)
-  const pinnedURL=/^[a-f0-9]{40}$/i.test(repo.commit)&&/^[\w-]+\/[\w.-]+$/.test(repo.name)
-    ? 'https://github.com/'+repo.name+'/blob/'+repo.commit+'/'+id.split('/').map(encodeURIComponent).join('/')+'#L'+line : null
+  const pinned=sourceLink(repo,id,line)
   useEffect(()=>{
     setGo(String(line))
     if (anchor.current) scroll.current.scrollTop=anchor.current.offsetTop-scroll.current.clientHeight/3
   },[id,line])
   return <div className="source-view">
     <div className="inset">
-      <header><h3 title={id}>{leaf(id)}</h3>{pinnedURL&&<a href={pinnedURL} target="_blank" rel="noopener noreferrer">GitHub <ExternalLink/></a>}</header>
+      <header><h3 title={id}>{leaf(id)}</h3>{pinned&&<a href={pinned.url} target="_blank" rel="noopener noreferrer">{pinned.label} <ExternalLink/></a>}</header>
       <small>{[file.language||file.ext,file.role,file.package!=='.'&&file.package,code.length+' lines'].filter(Boolean).join(' · ')}</small>
       {edge?.source===id&&<div className="connection">
         <strong>{edge.kind==='inferred'?'Inferred connection':'Source reference'} · L{edge.line}</strong>

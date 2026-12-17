@@ -1,0 +1,62 @@
+dialog.welcome-guide {
+  box-sizing:border-box;
+  width:min(760px,calc(100% - 28px));
+  max-height:calc(100dvh - 28px);
+  padding:0;
+  border:1px solid #d9c9ef;
+  border-radius:16px;
+  background:var(--paper);
+  color:var(--ink);
+  overflow:auto;
+}
+.welcome-guide::backdrop {background:#2f1748a6}
+.welcome-guide .guide-head,.welcome-guide .guide-foot {
+  display:flex;align-items:center;gap:12px;justify-content:space-between;
+  padding:12px 20px;
+}
+.welcome-guide .guide-head {background:var(--soft);border-bottom:1px solid var(--line)}
+.welcome-guide .guide-head span {display:flex;align-items:center;gap:8px;font-weight:680}
+.welcome-guide .guide-head span svg {color:var(--accent)}
+.welcome-guide .guide-head button {padding:6px;min-width:34px;min-height:34px;justify-content:center}
+.welcome-guide .guide-body {padding:26px 20px;display:grid;grid-template-columns:1fr 1.22fr;gap:24px;align-items:center}
+.welcome-guide .guide-copy {min-width:0}
+.welcome-guide h2 {font-size:clamp(25px,4vw,38px);line-height:1.09;letter-spacing:-.026em;text-wrap:balance}
+.welcome-guide h2:focus {outline:none}
+.welcome-guide h2+p {margin-top:10px;font-size:14px;max-width:38ch}
+.welcome-guide .guide-control {display:grid;gap:1px;margin-top:17px;color:var(--muted)}
+.welcome-guide .guide-control strong {color:#552b92}
+.welcome-guide .guide-foot {border-top:1px solid var(--line);flex-wrap:wrap}
+.welcome-guide .guide-position {font-variant-numeric:tabular-nums;white-space:nowrap}
+.welcome-guide .guide-buttons {display:flex;gap:8px;margin-left:auto}
+.welcome-guide .guide-foot button {min-height:39px}
+.welcome-guide .guide-skip {color:#593887;background:none;border:0;padding:6px 2px}
+.welcome-guide .guide-skip:hover {background:none;text-decoration:underline;text-underline-offset:3px}
+.welcome-guide svg.welcome-map {display:block;width:100%;height:auto;max-height:238px}
+.welcome-map text {font:600 11px "Segoe UI",system-ui,sans-serif;fill:#5a4770}
+.welcome-map .map-paper {fill:#faf7ff;stroke:#e4d8f4}
+.welcome-map .map-divider {stroke:#e4d8f4}
+.welcome-map .map-dot {fill:#aa8bcf}
+.welcome-map .map-picked {fill:#eee3fb}
+.welcome-map .map-selected {fill:#4b2874}
+.welcome-map .guide-open rect,.welcome-map .guide-link rect,.welcome-map .guide-ask rect {fill:#fff;stroke:#d5c3e9}
+.welcome-map .guide-ask path,.welcome-map .map-wire,.welcome-map .map-arrow {stroke:#b196d1;stroke-width:1.5px;fill:none}
+.welcome-map .is-current rect {fill:#e9d9ff;stroke:#794eb7;stroke-width:1.4px}
+.welcome-map .is-current text {fill:#3f2165}
+.welcome-map .is-current .map-wire,.welcome-map .is-current .map-arrow {stroke:#6a39af;stroke-width:2.5px}
+.top button.welcome-help {width:37px;justify-content:center;padding:0;flex:0 0 37px}
+.welcome button.welcome-help {justify-content:center;min-width:37px;min-height:37px}
+@media(max-width:560px){
+  .welcome-guide .guide-head,.welcome-guide .guide-foot {padding:10px 13px;gap:9px}
+  .welcome-guide .guide-body {grid-template-columns:1fr;gap:14px;padding:17px 14px}
+  .welcome-guide h2+p {margin-top:7px}
+  .welcome-guide .guide-control {margin-top:11px}
+  .welcome-guide svg.welcome-map {max-height:170px}
+  .welcome-guide .guide-buttons {gap:5px}
+  .welcome-guide .guide-buttons button {padding:6px 8px}
+  .welcome-guide .guide-buttons svg {display:none}
+  .top button.welcome-help {width:34px;flex-basis:34px}
+}
+@media(max-width:360px){
+  .top button.welcome-help {width:32px;flex-basis:32px}
+  .welcome-guide .guide-position {order:3;margin-left:auto}
+}

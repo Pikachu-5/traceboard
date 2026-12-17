@@ -1,16 +1,22 @@
+import {RemotePicker,ZipPicker,SyncWatch} from './SourcePickers.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {Check,FolderOpen,GitBranch,LoaderCircle,Workflow,X} from 'lucide-react'
-import {previewFolder,folderOf} from './workspace.js'
+import {Check,FolderOpen,LoaderCircle,Workflow,X} from 'lucide-react'
+import {folderOf} from './workspace.js'
+import {inventoryFolder,reviewPage} from './inventory.js'
+import Governance from './Governance.jsx'
 
 function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
   const [path,setPath]=useState(''), [excluded,setExcluded]=useState(new Set())
-  const [filter,search]=useState('')
+  const [filter,search]=useState(''),[page,setPage]=useState(0)
+  const needle=filter.toLowerCase()
   const groups=useMemo(()=>[...new Set(preview.items.map(i=>folderOf(i.id)))],[preview])
-  const inPath=preview.items.filter(i=>!path||folderOf(i.id)===path)
-  const selected=inPath.filter(i=>!excluded.has(i.id))
-  const size=selected.reduce((s,i)=>s+i.file.size,0)
+  const inPath=useMemo(()=>path?preview.items.filter(i=>folderOf(i.id)===path):preview.items,[preview,path])
+  const selected=useMemo(()=>inPath.filter(i=>!excluded.has(i.id)),[inPath,excluded])
+  const size=useMemo(()=>selected.reduce((s,i)=>s+i.file.size,0),[selected])
+  const declarations=useMemo(()=>selected.filter(i=>i.id.endsWith('CODEOWNERS')),[selected])
   const tooLarge=size>8e6||selected.length>1500
-  const matches=inPath.filter(i=>i.id.toLowerCase().includes(filter.toLowerCase()))
+  const matches=useMemo(()=>needle?inPath.filter(i=>i.id.toLowerCase().includes(needle)):inPath,[inPath,needle])
+  const shown=reviewPage(matches,page)
   function toggle(items,include) {
     const next=new Set(excluded)
     items.forEach(i=>include?next.delete(i.id):next.add(i.id))
@@ -20,21 +26,31 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
     <header><b><FolderOpen/>{preview.name}</b><button disabled={busy} onClick={clear}>Change folder</button></header>
     <p>{preview.items.length} of {preview.total} files supported. {preview.reasons.map(([why,count])=>why+': '+count).join(' · ')}</p>
     <div className="fields">
-      <select aria-label="Folder scope" value={path} onChange={e=>setPath(e.target.value)}>
+      {groups.length<=200?<select aria-label="Folder scope" value={path} onChange={e=>{setPath(e.target.value);setPage(0)}}>
         <option value="">All folders</option>{groups.map(g=><option key={g}>{g}</option>)}
-      </select>
-      <input aria-label="Filter file list" value={filter} onChange={e=>search(e.target.value)} placeholder="Filter files"/>
+      </select>:<>
+        <input aria-label="Folder scope" placeholder="Top folder (exact name)" list="folder-groups" value={path}
+          onChange={e=>{setPath(e.target.value);setPage(0)}}/>
+        <datalist id="folder-groups">{groups.filter(g=>g.startsWith(path)).slice(0,200).map(g=><option key={g} value={g}/>)}</datalist>
+      </>}
+      <input aria-label="Filter file list" value={filter} onChange={e=>{search(e.target.value);setPage(0)}} placeholder="Filter files"/>
     </div>
     <div className="row">
-      <small>{matches.length} shown by filter</small>
-      <button onClick={()=>toggle(matches,true)}>Select shown</button><button onClick={()=>toggle(matches,false)}>Exclude shown</button>
+      <small>{matches.length} matching files across all pages</small>
+      <button onClick={()=>toggle(matches,true)}>Select matches</button><button onClick={()=>toggle(matches,false)}>Exclude matches</button>
     </div>
-    <div className="checklist">
-      {matches.slice(0,200).map(i=><label key={i.id}>
+    {shown.pages>1&&<div className="row">
+      <button disabled={!shown.page} onClick={()=>setPage(shown.page-1)}>Previous files</button>
+      <small role="status">{shown.start+1}-{shown.end} of {matches.length}</small>
+      <button disabled={shown.page+1>=shown.pages} onClick={()=>setPage(shown.page+1)}>Next files</button>
+    </div>}
+    <div className="checklist" key={shown.page}>
+      {shown.items.map(i=><label key={i.id}>
         <input type="checkbox" checked={!excluded.has(i.id)} onChange={e=>toggle([i],e.target.checked)}/>{i.id}
       </label>)}
-      {matches.length>200&&<p>Showing the first 200. Narrow the filter to review the rest.</p>}
     </div>
+    {!!declarations.length&&<div className="row"><small>Selected CODEOWNERS may contain names or email addresses.</small>
+      <button onClick={()=>toggle(declarations,false)}>Exclude ownership files</button></div>}
     <p className={tooLarge?'warning':''}>{selected.length} selected · {(size/1e6).toFixed(2)} MB. {tooLarge?'Choose fewer files (1,500 files and 8 MB max).':''}</p>
     <p>{hosted?'Selected files will be uploaded to Traceboard in '+hostingRegion+'. Approved model requests are processed in the US.':'Selected files go to this local Traceboard server.'} Check for secrets before you continue. No repository code runs.</p>
     <button className="primary" disabled={busy||!selected.length||tooLarge} onClick={()=>load('folder',{preview,selected})}>
@@ -43,10 +59,26 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
   </>
 }
 
-export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirty}) {
+export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRef}) {
   const dialog=useRef(null),picker=useRef(null)
-  const [url,setUrl]=useState(repo?.url||''),[scope,setScope]=useState(repo?.scope||'')
   const [preview,setPreview]=useState(null),[history,setHistory]=useState(null)
+  const scan=useRef(null),[scanStatus,setScanStatus]=useState('')
+  useEffect(()=>()=>{scan.current?.abort();scan.current=null},[])
+  async function review(input) {
+    if (!input.files.length) return
+    scan.current?.abort()
+    const controller=scan.current=new AbortController()
+    setError('');setStatus('')
+    try {
+      const result=await inventoryFolder(input.files,{signal:controller.signal,progress:({stage,done,total})=>
+        setScanStatus(stage+' '+done+' / '+total)})
+      if (scan.current===controller && !controller.signal.aborted) setPreview(result)
+    } catch(e) {
+      if (scan.current===controller && !controller.signal.aborted) setError(e.message)
+    } finally {
+      if (scan.current===controller) {scan.current=null;input.value='';setScanStatus('')}
+    }
+  }
   const [status,setStatus]=useState(''),[error,setError]=useState(''),[saving,setSaving]=useState(false)
   useEffect(()=>{
     const el=dialog.current
@@ -57,52 +89,52 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirty})
     setError('');setSaving(true);setStatus('')
     try {
       if (save) {
-        await post('save',{snapshotId:repo.snapshotId,revision:repo.revision})
-        setStatus('Snapshot submitted. Refresh to see it when ready.')
+        const saved=await post('save',{snapshotId:repo.snapshotId,revision:repo.revision})
+        setStatus('Snapshot submitted. Refresh to see it when ready.'+
+          (saved.expiresAt?' Expires '+new Date(saved.expiresAt).toLocaleString()+'.':'')+
+          (saved.auditIncomplete?' Final audit entry not confirmed.':''))
       }
       setHistory((await post('history')).items||[])
     } catch(e) {setError(e.message)}
     finally {setSaving(false)}
   }
   async function signOut() {
-    if (dirty&&!confirm('Sign out and discard unsaved changes?')) return
+    if (dirtyRef.current&&!confirm('Sign out and discard unsaved changes?')) return
     try {await post('login',{logout:true});location.reload()}
     catch (e) {setError(e.message)}
   }
   return <dialog className="modal" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();busy?cancel():close()}}>
     <header><h2 id="open-title">Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
-    <fieldset disabled={!!busy||saving}>
+    <fieldset disabled={!!busy||saving||!!scanStatus}>
       {preview?<Selection {...{preview,load,busy}} hosted={!!repo?.hosted} hostingRegion={repo?.hostingRegion} clear={()=>setPreview(null)}/>:<>
-        <p>Paste a public GitHub repository, branch, tag, commit, issue or pull request. Traceboard reads the source without running it.</p>
-        <form onSubmit={e=>{e.preventDefault();load('github',{url:url.trim(),scope:scope.trim(),side:'head'})}}>
-          <label>GitHub URL<input aria-label="GitHub URL" required maxLength={500} value={url} placeholder="https://github.com/owner/repo" onChange={e=>setUrl(e.target.value)}/></label>
-          <label>Limit to a subfolder (optional)<input aria-label="GitHub subfolder" maxLength={350} value={scope} placeholder="src" onChange={e=>setScope(e.target.value)}/></label>
-          <button className="primary" disabled={!url.trim()}><GitBranch/>Import from GitHub</button>
-        </form>
+        <RemotePicker {...{repo,load}}/>
+        {repo?.hosted&&repo.capabilities?.githubSync&&<SyncWatch {...{repo,load,post}}/>}
         <div className="divider">or</div>
         <div className="row">
-          <input hidden ref={picker} type="file" aria-label="Local folder" webkitdirectory="" multiple onChange={e=>{
-            if(e.target.files.length)setPreview(previewFolder(Array.from(e.target.files)))
-            e.target.value=''
-          }}/>
+          <input hidden ref={picker} type="file" aria-label="Local folder" webkitdirectory="" multiple onChange={e=>review(e.target)}/>
           <button className="secondary" onClick={()=>picker.current.click()}><FolderOpen/>Choose folder</button>
           <button onClick={()=>load('workspace')}><Workflow/>Explore Traceboard</button>
         </div>
+        {(repo||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&<ZipPicker {...{repo,load}}/>}
         <p>Up to 1,500 files and 8 MB of text. For large repositories, choose a smaller local folder. Review the file list before importing.</p>
         {repo?.hosted&&<>
           <hr/>
           <h3>Private snapshots</h3>
-          <p>Save the indexed source for the demo lifetime. For chapter notes and board state, use Handoff instead.</p>
+          {repo.connector==='github-app'&&<p>Private GitHub App source stays in this session. Hosted saves are disabled.</p>}
+          <p>Save the indexed source {repo.capabilities?.governance?'under your workspace retention policy':'for the demo lifetime'}. For chapter notes and board state, use Handoff instead.</p>
           <div className="row">
-            <button disabled={!repo.snapshotId} onClick={()=>snapshots(true)}>Save current snapshot</button>
+            <button disabled={!repo.snapshotId||repo.connector==='github-app'} onClick={()=>snapshots(true)}>Save current snapshot</button>
             <button onClick={()=>snapshots()}>List my snapshots</button>
             <button onClick={signOut}>Sign out</button>
           </div>
+          {repo.capabilities?.governance&&<Governance post={post} load={load} changed={()=>setHistory(null)}/>}
           {history?.length===0&&<p>No snapshots ready yet.</p>}
-          {history?.map(item=><button key={item.id} onClick={()=>load('restore',{id:item.id})}>{item.name} · {item.revision} · {item.time}</button>)}
+          {history?.map(item=><button key={item.id} onClick={()=>load('restore',{id:item.id,time:item.time})}>{item.name} · {item.revision} · {item.time}</button>)}
         </>}
       </>}
     </fieldset>
+    {scanStatus&&<div className="row"><span role="status">{scanStatus}</span>
+      <button onClick={()=>{scan.current?.abort();setStatus('Folder review canceled. No files sent.')}}>Cancel review</button></div>}
     {busy&&<div className="row"><span role="status"><LoaderCircle className="spin"/>{busy}</span><button onClick={cancel}>Cancel</button></div>}
     {!!status&&<p role="status">{status}</p>}
     {(issue||error)&&<p role="alert">{error||issue}</p>}
