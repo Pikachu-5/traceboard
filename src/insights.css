@@ -1,0 +1,31 @@
+.map-actions .tb-insight-toggle[aria-expanded=true]{background:var(--wash);border-color:var(--accent)}
+.tb-insights{
+  position:absolute;right:7px;top:45px;z-index:9;width:min(376px,calc(100% - 14px));
+  max-height:calc(100% - 52px);overflow:auto;overscroll-behavior:contain;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:0 13px 15px;
+  border:1px solid var(--ink);border-radius:12px;background:var(--paper);
+  box-shadow:1px 2px var(--ink),0 12px 32px #2c17501e;overflow-wrap:anywhere
+}
+.tb-insights>header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--paper);z-index:1;padding:8px 0 4px;border-bottom:1px solid var(--line)}
+.tb-insights .tb-insight-row,.tb-insights label,.tb-insight-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}
+.tb-insights button{border:1px solid var(--line);padding:5px 8px;min-height:31px;font-size:12.5px;color:var(--ink)}
+.tb-insights button[aria-pressed=true]{background:var(--wash);border-color:#ab84df;color:#402268}
+.tb-insights button svg{width:15px;height:15px;flex:none}
+.tb-insights [role=alert]{color:var(--bad)}
+.tb-insights details{min-width:0;border-top:1px solid var(--line)}
+.tb-insights details button{max-width:100%}
+.tb-insights summary{font-size:12.5px;font-weight:500}
+.tb-insights .tb-insight-file{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-top:7px;border-top:1px solid var(--line)}
+.tb-insights .tb-insight-file>button:first-child{justify-content:space-between;border-color:transparent;padding:3px 0}
+.tb-insight-file>button span{font-variant-numeric:tabular-nums;background:var(--soft);border-radius:5px;padding:3px 6px}
+.tb-insight-file>button:not(:first-child){justify-self:start;color:var(--accent)}
+.tb-insight-key i{width:23px;height:5px;border-radius:4px}
+.tb-insights .tb-revision-source{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);margin:3px 0 13px}
+.tb-revision-source pre{display:block;overflow:auto;max-height:260px;background:var(--soft);padding:7px;border-radius:6px}
+.tb-revision-source pre code{display:block;min-width:max-content;font:12px/1.5 var(--mono)}
+.tb-revision-source pre code[data-active=true]{background:var(--wash)}
+.tb-insights .tb-revision-source input[type=number]{width:85px;padding:4px}
+@container board (width < 550px) {
+  .tb-insights{right:4px;top:4px;max-height:calc(100% - 9px);width:min(380px,calc(100% - 8px))}
+  .tb-insights button{min-height:36px}
+}

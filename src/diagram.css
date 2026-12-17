@@ -28,6 +28,7 @@
 .ask{align-self:center;max-width:100%;width:570px;padding:5px 6px 5px 9px;gap:6px;border-radius:12px;background:#fff;box-shadow:1px 2px var(--ink),0 5px 14px #2c17500e}
 .ask:focus-within{border-color:#6e35bc}
 .ask input:not([type=checkbox]){flex:1;min-width:72px;background:transparent;border:0;padding:6px;font-size:14px;outline:none}
+.ask input:not([type=checkbox]):focus-visible{outline:2px solid #7330d8;outline-offset:-1px}
 .ask .chip{max-width:36%;background:var(--wash);color:#552589;gap:4px}
 .ask .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ask .chip svg{width:14px;height:14px}
@@ -58,4 +59,52 @@
 @container board (max-width:337px){
   .tools:not(.zoom){flex-wrap:wrap;justify-content:flex-start}
   .tools:not(.zoom) button{padding:4px}
+}
+
+/* Walkthrough controls stay in the map, not in an inspector that can close. */
+.guide,.guide-summary,.guide-actions,.guide-error{display:flex;align-items:center;min-width:0}
+.guide,.guide-error{flex:none;gap:8px;padding:4px 6px 4px 11px;background:#fffaff;border:1px solid #c9b3e9;border-radius:9px}
+.guide-summary{flex:1;gap:10px;line-height:1.35}
+.guide-summary strong{font-variant-numeric:tabular-nums;white-space:nowrap;color:#55248f;font-size:12px}
+.guide-caption{font-size:13px;overflow-wrap:anywhere;max-height:3.95em;overflow:auto;overscroll-behavior:contain}
+.guide-actions{gap:2px;flex:none}
+.guide-actions button,.guide-error button{min-height:31px;font-size:12px;white-space:nowrap;gap:5px;padding:6px 8px}
+.guide-actions svg{width:15px;height:15px}
+.guide-actions button[aria-label="Stop walkthrough"]{color:#8c283b}
+.guide-error{justify-content:space-between;font-size:13px}
+.diagram .box,.diagram .wire{transition:opacity 170ms ease-out}
+.diagram .ai-dim:not(:hover):not(:focus-visible){opacity:.36}
+.diagram .trace-ink,.diagram .ai-circle{animation:trace-path 420ms cubic-bezier(.16,1,.3,1) backwards;stroke-dasharray:1;stroke-dashoffset:0}
+.diagram .trace-ink{stroke:#ab65ff}
+@keyframes trace-path{from{stroke-dashoffset:1}}
+@media(prefers-reduced-motion:reduce){
+  .diagram .box,.diagram .wire{transition:none}
+  .diagram .trace-ink,.diagram .ai-circle{animation:none}
+}
+@container board (max-width:655px){
+  .guide{flex-direction:column;align-items:stretch;gap:5px;padding:7px 7px 5px}
+  .guide-summary{padding:0 3px}
+  .guide-actions{justify-content:space-between}
+  .guide-actions button{padding:6px}
+  .guide-caption{max-height:2.8em}
+}
+@container board (max-width:395px){
+  .guide-actions button span{display:none}
+  .guide-actions button{min-height:33px}
+}
+
+.diagram .trace-ink{opacity:0;animation-name:trace-wire}
+@keyframes trace-wire{
+  from{stroke-dashoffset:1;opacity:1}
+  75%{stroke-dashoffset:0;opacity:1}
+  to{stroke-dashoffset:0;opacity:0}
+}
+/* While narrating, keep the map and its stop control above the inspector. */
+@media(max-width:959px) and (min-height:650px){
+  main:has(.board .guide):has(.inspector .pane:not([hidden]) .trace-panel){
+    flex-direction:column;gap:5px
+  }
+  main:has(.board .guide) .inspector:has(.pane:not([hidden]) .trace-panel){
+    flex:none;position:static;width:100%;height:clamp(200px,33dvh,325px)
+  }
 }
