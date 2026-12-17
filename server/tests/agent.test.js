@@ -134,7 +134,7 @@ test('HTTP retry is actor/snapshot scoped, rejects stale pins and never invokes 
   const sdk=mock(t,async (cmd,{abortSignal})=>{
     assert(cmd instanceof ConverseCommand)
     assert.equal(cmd.input.modelId,models.text)
-    assert(cmd.input.inferenceConfig.maxTokens<=2400)
+    assert(cmd.input.inferenceConfig.maxTokens<=3600)
     assert(!abortSignal.aborted)
     return result({steps,actions,tools})
   })

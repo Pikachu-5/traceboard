@@ -48,7 +48,7 @@ test('Strands dispatches six conditional reads in order with one exact paid payl
   const [cmd]=sdk.mock.calls[0].arguments
   assert(cmd instanceof ConverseCommand)
   assert.equal(cmd.input.modelId,models.text)
-  assert.deepEqual(cmd.input.inferenceConfig,{maxTokens:2400})
+  assert.deepEqual(cmd.input.inferenceConfig,{maxTokens:3600})
   assert.deepEqual(JSON.parse(cmd.input.messages[0].content[0].text),{question:body.question,context:[pack],links:[],decisions})
   assert.equal(result.provenance.orchestration,'strands-graph')
   assert.equal(result.budget.modelCalls,1)
