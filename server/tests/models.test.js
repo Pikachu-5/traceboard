@@ -101,12 +101,16 @@ test('voice bridge delivers final captions, PCM and interruption, then closes th
         const event=JSON.parse(input.chunk.bytes).event
         events.push(event)
         if (event.audioInput) {
-          yield frame({contentStart:{additionalModelFields:'{"generationStage":"SPECULATIVE"}'}})
-          yield frame({textOutput:{content:'not final'}})
-          yield frame({contentStart:{additionalModelFields:'{"generationStage":"FINAL"}'}})
-          yield frame({textOutput:{content:'Show me the declaration'}})
-          yield frame({audioOutput:{content:Buffer.from([1,2]).toString('base64')}})
-          yield frame({contentEnd:{stopReason:'INTERRUPTED'}})
+          yield frame({contentStart:{contentId:'draft',type:'TEXT',role:'ASSISTANT',additionalModelFields:'{"generationStage":"SPECULATIVE"}'}})
+          yield frame({textOutput:{contentId:'draft',content:'not final'}})
+          yield frame({contentEnd:{contentId:'draft'}})
+          yield frame({contentStart:{contentId:'asr',type:'TEXT',role:'USER',additionalModelFields:'{"generationStage":"FINAL"}'}})
+          yield frame({textOutput:{contentId:'asr',content:'Show me the '}})
+          yield frame({textOutput:{contentId:'asr',content:'declaration'}})
+          yield frame({contentEnd:{contentId:'asr',stopReason:'PARTIAL_TURN'}})
+          yield frame({contentStart:{contentId:'pcm',type:'AUDIO',role:'ASSISTANT'}})
+          yield frame({audioOutput:{contentId:'pcm',content:Buffer.from([1,2]).toString('base64')}})
+          yield frame({contentEnd:{contentId:'pcm',stopReason:'INTERRUPTED'}})
         }
       }
     }
@@ -116,19 +120,21 @@ test('voice bridge delivers final captions, PCM and interruption, then closes th
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const port=server.address().port
-  connectVoice(server,port)
+  const {snapshotCache}=await import('../snapshots.js')
+  const cache=snapshotCache(),snapshot=cache.remember('local',repo)
+  connectVoice(server,port,cache)
   const socket=new WebSocket('ws://127.0.0.1:'+port+'/voice',{origin:'http://127.0.0.1:'+port})
   t.after(() => { socket.terminate(); server.close() })
   const incoming=[]
   socket.on('message',(data,binary) => incoming.push(binary ? [...data] : JSON.parse(data.toString())))
   await once(socket,'open')
-  socket.send('line 1: function add(){}')
+  socket.send(JSON.stringify({type:'voice.start',snapshotId:snapshot.snapshotId,revision:snapshot.revision,context:reviewed.context,consent:true}))
   socket.send(Buffer.from([3,4]))
   socket.send('STOP')
   const [code]=await once(socket,'close')
   assert.equal(code,1000)
   assert.equal(sdk.mock.callCount(),1)
-  assert.deepEqual(incoming,[{caption:'Show me the declaration'},[1,2],{interrupt:true}])
+  assert.deepEqual(incoming,[{caption:'Show me the declaration',role:'USER',turn:1},[1,2],{interrupt:true,turn:1}])
   assert.deepEqual(events.slice(-3).map(e => Object.keys(e)[0]),['contentEnd','promptEnd','sessionEnd'])
   assert.equal(events.at(-2).promptEnd.promptName,events[1].promptStart.promptName)
 })
