@@ -1,86 +1,102 @@
+<p align="center">
+  <img src="docs/traceboard-cover.svg" alt="Traceboard: map the code, sketch a change, leave a handoff" width="960">
+</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Run locally</strong></a> ·
+  <a href="#try-one-handoff">Try one handoff</a> ·
+  <a href="#where-aws-fits">AWS architecture</a> ·
+  <a href="docs/DEMO.md">Demo walkthrough</a>
+</p>
+
 # Traceboard
 
-**Explore a codebase on a whiteboard that can walk you through the source.** Open a repository, follow a dependency to its exact line, sketch a change and save a walkthrough another developer can replay against the same revision.
+**Open an unfamiliar repo, find the code that matters, and leave a change someone else can review.** Traceboard turns source into an interactive whiteboard. Follow a dependency to the line that supports it, sketch a proposed change, then send a replayable handoff tied to the source snapshot.
 
-[Quick start](#quick-start) · [Three-minute demo](docs/DEMO.md) · [Agentic canvas](#agentic-canvas) · [Verification](#verification)
+Imagine picking up your first open-source issue over winter break. The maintainer is offline. Instead of leaving a chat transcript and a loose screenshot, leave a walkthrough that shows exactly what you found, what you would change, and what still needs testing.
 
-![Traceboard groups a five-file Python example into training, inference, tokenization, model and attention components](docs/traceboard.png)
+![Traceboard’s canvas groups a Python model project into training, inference, tokenization, model and attention components.](docs/traceboard.png)
 
-*The model-lab example from the [browser tests](tests/browser/repoViews.mjs). Dashed arrows show inferred imports. Select an arrow to inspect the evidence.*
+*Dashed links in this [browser-test example](tests/browser/repoViews.mjs) are inferred imports. Select a link to see its evidence.*
+
+## Try one handoff
+
+| Step | What to do | What you get |
+| :--- | :--- | :--- |
+| **01 · Find** | Open a repo, search for a file in **Explorer**, and follow a link to source. | A specific file and line, not just a generated summary. |
+| **02 · Sketch** | Use **Plan** to insert a step, then **Compare**. Use **Edit copy** to draft a patch. | The proposal beside the original; original files stay untouched. |
+| **03 · Hand off** | Save a decision, capture the board, and preview the share or export. Reopen it against the same snapshot and press **Play**. | A replayable review with source, rationale, and next steps. No model call needed for replay. |
+
+On the starter board, ask **“Trace the path from `server/index.js` to `server/investigate.js`”** in **Investigate**. Switch from **Flow** to **Impact** to see what depends on the selected file. For a GitHub import, a handoff can pin the commit; folder and ZIP imports pin their selected contents instead.
 
 ## Quick start
 
-Use Node.js 22.14+ and npm. The local map, indexed investigation, patch preview and replay work without cloud credentials. Run these commands from the repository root in PowerShell.
+**Node.js 22.14+ and npm. No AWS credentials needed for this walkthrough.** Run from the repository root in PowerShell:
 
 ```powershell
 $env:TRACEBOARD_HOSTED = '0'
 $env:TRACEBOARD_BEDROCK = '0'
 $env:TRACEBOARD_RUNNER = '0'
 $env:TRACEBOARD_FIXTURE_RUNNER = '0'
+$env:AWS_EC2_METADATA_DISABLED = 'true'
+$env:PORT = '4140'
 npm.cmd ci
 npm.cmd run build
 npm.cmd start
 ```
 
-Open [localhost on port 4140](http://127.0.0.1:4140). The first board maps Traceboard itself. Use **Help** to reopen the [quick tour](docs/ONBOARDING.md).
+Open **[localhost:4140](http://127.0.0.1:4140)**. The first board maps Traceboard itself. **? Help** replays the [first-run guide](docs/ONBOARDING.md). The local map, indexed investigation, patch preview and replay work with cloud features off.
 
-### Try a walkthrough
+## A whiteboard you can verify
 
-1. **Find a path.** In **Explorer**, search for `server/index.js`. Ask “Trace the path from server/index.js to server/investigate.js” and select **Investigate**. Naming a file helps when a broad question also matches tests or examples.
-2. **Check the evidence.** Follow an arrow to its import line. Switch from **Flow** to **Impact** to inspect dependents. For grouped arrows, Traceboard opens a representative source location.
-3. **Propose a change.** Use **Plan** to insert a step, then **Compare** to see the proposal beside the current path. **Edit copy** lets you export a reversible diff without changing the original files.
-4. **Leave a handoff.** Save a decision and capture the board. Review the export, reopen it against the same snapshot and play the tour without a model call.
+- **See the repo from different angles.** Architecture groups related files; Flow and Dependencies show links; Sequence suggests a reading order; Impact surfaces dependents; Compare separates proposed steps from the current map.
+- **Keep control of the walkthrough.** The agent can focus nodes, open source, trace links and annotate the board. Pause to explore, or use **Undo AI turn** without losing your own ink and pins.
+- **Point at the thing you mean.** Draw a box around a node or circle its center and ask **“What does this do?”** With Bedrock enabled, the selection anchors the question. **Trace in source** takes the indexed path without a model call.
+- **Read or listen.** Use **Narrate** for spoken walkthroughs. **Device voice** works locally; when configured, **Lesson voice** offers Amazon Polly voices. The board waits for each spoken cue before moving on. This is separate from the live microphone conversation.
 
-## Agentic canvas
+> **Static evidence is not a runtime trace.** The map explains why a relationship was drawn. Proposed changes and tests remain proposals until you run them.
 
-An investigation produces a sequence of checked actions. The canvas can focus, highlight, dim, expand, collapse, trace, annotate, circle, connect, open source, switch views, compare and restore. Pause the tour, explore independently or use **Undo AI turn** to remove the assistant’s changes while keeping your ink and pins.
+## Where AWS fits
 
-| View | Question it helps answer |
-| --- | --- |
-| Architecture | Which parts belong together? |
-| Flow | Which source links connect these files? |
-| Dependencies | What does this file import and what references it? |
-| Sequence | In what order should I read the relevant source? |
-| Impact | Which dependents might this change affect? |
-| Compare | How would a proposed component change the design? |
+| Job | AWS component | What it does |
+| :--- | :--- | :--- |
+| Guide an investigation | **Amazon Bedrock · Ergo 1.0 + Strands Agents SDK** | Uses reviewed excerpts; validates source citations and canvas actions. Patch proposals require separate review. |
+| Disambiguate a sketch | **Amazon Bedrock · Nova 2 Lite** | Interprets reviewed ink and candidate boxes. You can correct the target before tracing it. |
+| Have a live conversation | **Amazon Bedrock · Nova 2.5 Sonic** | Streams microphone audio and returns captions that can guide the canvas. Review source and paid-turn options before connecting. |
+| Read lessons aloud | **Amazon Polly** | Synthesizes the current explanation text; it does not receive microphone audio. |
+| Host and preserve a handoff | **CloudFront · ECS Fargate · Cognito · DynamoDB · S3** | The hosted design serves the app and WebSocket from one origin, signs users in, and stores private board state and artifacts. |
 
-The index groups files using [repository signals](src/repositoryProfile.js). It can fall back to folders or pick an example as the starting point. Select a file to redirect the tour. Static links and reading order do not establish runtime behavior.
+Hosted infrastructure and offline release checks live in [the deployment guide](infra/README.md). Bedrock is optional: set `TRACEBOARD_BEDROCK=1` only with authorized server-side AWS credentials. Review what leaves the app using **Review for AI**; **Revoke AI access** returns to per-question approval. Live services may incur charges. See [Strands turns](docs/STRANDS.md), [voice setup](docs/VOICE.md) and [permissions and retention](docs/GOVERNANCE.md).
 
-### Teach from the board
+## Verification
 
-With Bedrock enabled, draw a box around a file or circle its center. Ask **“What does this do?”** and press Enter. The selection anchors the question. A detected shape needs no image upload.
+| Check | Evidence |
+| :--- | :--- |
+| **Local workflow** | Acceptance tests exercise import, repository views, patch previews, collaboration and handoff replay. |
+| **AWS integration** | Local tests exercise infrastructure synthesis and simulated service responses. Direct model calls were checked separately; that does not verify the full hosted app. Use the [live AWS checklist](docs/LIVE-AWS-CHECKLIST.md) to verify sign-in, models, microphone and private save/share end to end. |
+| **Runtime experiments** | Restricted fixture comparisons are opt-in. The separate local Docker adapter needs a working engine and a trusted project. Importing code never starts a build or test. |
 
-- **Enable AI & ask** authorizes typed questions for the open repository session. Future questions can send different excerpts and links. Use **Review for AI** for a preview or **Revoke AI access** to return to per-question approval.
-- **Narrate** reads each explanation. Pick a **Lesson voice** from eight Amazon Polly voices on the Sydney demo or use **Device voice** for local playback. The board waits for each spoken cue before moving on. Stop, replay, or undo the walkthrough from the map.
-- **Trace in source** follows indexed references without making a model call. Use this to check the path independently.
+```powershell
+npm.cmd test
+npm.cmd run build
+Get-ChildItem tests/browser -Filter '*.mjs' | ForEach-Object {
+  node $_.FullName
+  if ($LASTEXITCODE) { throw "Failed $($_.Name)" }
+}
+```
 
-### Optional model assistance
+The browser checks use installed Edge by default; set `TRACEBOARD_BROWSER=chrome` to use Chrome. See [acceptance scenarios](docs/ACCEPTANCE.md), [performance measurements](docs/PERFORMANCE.md), [code review](docs/CODE-REVIEW.md), and the [human review protocol](docs/HUMAN-REVIEW.md).
 
-With an authorized server-side AWS SDK session, set `TRACEBOARD_BEDROCK=1` before starting the server. Model calls cost money. Review the selected data before sending it to US Bedrock. Keep credentials out of the repository and browser.
+<details>
+<summary><strong>Import limits, privacy, and trace format</strong></summary>
 
-| Model | Input and behavior |
-| --- | --- |
-| Amazon Polly Generative | Only the current explanation text is synthesized in Sydney. The microphone uses Sonic independently. |
-| Amazon Ergo 1.0 | A question and reviewed excerpts. One [Strands graph](docs/STRANDS.md) turn validates citations and canvas actions and can schedule up to six local reads. Patch proposals require separate review. |
-| Nova 2 Lite | A preview of selected ink and numbered boxes. You can correct the suggested target before tracing it. |
-| Nova 2.5 Sonic | Microphone audio and reviewed source. Final captions can guide the map. The microphone review lets you disable the first three paid Ergo plans before starting. See [voice controls](docs/VOICE.md). |
+- Import a folder, ZIP, or public GitHub, GitLab.com or Bitbucket Cloud project. GitHub also accepts issues, pull requests, trees and commits. See [connectors and private GitHub setup](docs/CONNECTORS.md).
+- Remove secrets before importing. ZIP uploads send the whole archive to the server, including files later skipped. ZIPs are limited to 10 MB compressed; the index accepts up to 1,500 selected files, 8 MB of text and 180,000 bytes per file.
+- JavaScript and TypeScript use syntax trees; other adapters can miss dynamic relationships. Large views can omit nodes and links. Indexed files remain available in Explorer. See [repository signals](src/repositoryProfile.js) and [revision insights](docs/INSIGHTS.md).
+- Review saved handoffs and SVGs before sharing. Access to a board does not grant access to its source; revoking a share does not recall downloaded files. See [governance](docs/GOVERNANCE.md).
+- Both runners are disabled by default and neither installs project dependencies. See [experiment controls](docs/EXPERIMENTS.md) and [feature boundaries](docs/ROADMAP.md).
 
-Direct model calls have been tested separately. The local browser suites simulate provider replies and microphone input. A live conversation with synchronized canvas actions still needs end-to-end verification.
-
-## Sources, privacy and limits
-
-- **Import** a folder, ZIP, public GitHub, GitLab.com or Bitbucket Cloud project. GitHub also accepts issues, pull requests, trees and commits. See [connectors and private GitHub configuration](docs/CONNECTORS.md).
-- **Review files before import.** ZIP upload sends the whole archive to the server, including files later skipped. Remove secrets first. The ZIP upload limit is 10 MB compressed. The index accepts up to 1,500 selected files, 8 MB of text and 180,000 bytes per file. Provider and archive limits also apply.
-- **Check coverage.** JavaScript and TypeScript use syntax trees. Other adapters can miss dynamic relationships. Large views omit some nodes and links. Explorer keeps indexed files accessible. Refresh rebuilds the selected snapshot.
-- **Review exports.** SVGs and handoffs can contain project information. Shared boards require separate access to the source. Revocation cannot recall exported files. See [permissions and retention](docs/GOVERNANCE.md) and [revision insights](docs/INSIGHTS.md).
-
-## Experiments and traces
-
-Importing code never starts a build or test. Both execution options are disabled by default. Restricted integer fixtures support paired comparisons, timing and injected faults. The separate local Docker adapter is for trusted, small Node.js or Python projects. It requires a working engine and an approved environment. Neither adapter installs project dependencies. See [experiment controls](docs/EXPERIMENTS.md).
-
-## Trace JSON v1
-
-Use the selected content digest for revision. Set the other manifest fields to the real producer settings. The following is a format example only.
+**Trace JSON v1.** Use the selected content digest for `revision` and real producer settings for the manifest. This is a format example, not a test result:
 
 ```json
 {
@@ -92,22 +108,6 @@ Use the selected content digest for revision. Set the other manifest fields to t
 }
 ```
 
-Import one or two trace files in Handoff. Compare only compatible runs. Missing anchors and sequence gaps remain visible. No external result is awarded a verified pass.
+Import one or two trace files in **Handoff**. Compare compatible runs only. Missing anchors and sequence gaps remain visible; an external result is never marked as a verified pass.
 
-## Verification
-
-Run the Node checks and production build, then use installed Edge or set `TRACEBOARD_BROWSER=chrome` for the browser suites.
-
-```powershell
-npm.cmd test
-npm.cmd run build
-Get-ChildItem tests/browser -Filter '*.mjs' | ForEach-Object {
-  node $_.FullName
-  if ($LASTEXITCODE) { throw "Failed $($_.Name)" }
-}
-```
-
-The local verification pass covered **179 Node tests and 13 browser suites**. These exercise synthetic repositories, local HTTP and WebSockets, simulated provider responses and collaboration between browser contexts. Native Docker execution, physical microphone quality and hosted behavior need separate verification.
-
-- [Acceptance scenarios](docs/ACCEPTANCE.md) · [Performance measurements](docs/PERFORMANCE.md) · [Human review protocol](docs/HUMAN-REVIEW.md)
-- [Code review](docs/CODE-REVIEW.md) · [Feature boundaries](docs/ROADMAP.md) · [Infrastructure notes](infra/README.md) · [Live checklist](docs/LIVE-AWS-CHECKLIST.md)
+</details>

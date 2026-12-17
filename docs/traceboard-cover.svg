@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="258" viewBox="0 0 960 258" role="img" aria-labelledby="title desc">
+  <title id="title">Traceboard</title>
+  <desc id="desc">An icy lavender dependency graph beside the Traceboard title. Map the code. Sketch a change. Leave a handoff.</desc>
+  <defs>
+    <linearGradient id="surface" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#21183c"/><stop offset=".55" stop-color="#16142c"/><stop offset="1" stop-color="#102338"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#a8a1ca" opacity=".28"/>
+    </pattern>
+    <clipPath id="clip"><rect width="960" height="258" rx="23"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="960" height="258" fill="url(#surface)"/>
+    <rect x="580" width="380" height="258" fill="url(#grid)"/>
+    <path d="M575 1v256" stroke="#776394" opacity=".5"/>
+    <rect x="42" y="39" width="171" height="27" rx="13.5" fill="#322554" stroke="#8f73c7"/>
+    <text x="55" y="57" fill="#f0e8ff" font-family="system-ui, sans-serif" font-weight="700" font-size="10.5" letter-spacing="1.55">REPO WORKBENCH</text>
+    <text x="39" y="138" fill="#fbf9ff" font-family="system-ui, sans-serif" font-weight="750" font-size="68" letter-spacing="-2.4">Traceboard</text>
+    <text x="43" y="183" fill="#dfd5f3" font-family="system-ui, sans-serif" font-size="17">Map the code. Sketch a change. Leave a handoff.</text>
+    <g fill="none" stroke-linecap="round" stroke-width="2">
+      <path d="M744 126h23q13 0 13-13V81q0-13 13-13h26" stroke="#91c9f3"/>
+      <path d="M744 126h82" stroke="#c6a9fb"/>
+      <path d="M744 126h23q13 0 13 13v36q0 13 13 13h26" stroke="#91c9f3" stroke-dasharray="4 6"/>
+    </g>
+    <rect x="617" y="102" width="127" height="48" rx="10" fill="#342752" stroke="#c9a4fc"/>
+    <rect x="819" y="46" width="103" height="42" rx="8" fill="#192d46" stroke="#7ab5e6"/>
+    <rect x="826" y="105" width="96" height="42" rx="8" fill="#2c244a" stroke="#bf9cf3"/>
+    <rect x="819" y="166" width="103" height="42" rx="8" fill="#192d46" stroke="#7ab5e6"/>
+    <g fill="#f7efff" font-family="ui-monospace, Consolas, monospace" font-size="12">
+      <text x="638" y="130">entry.ts</text><text x="839" y="72">source</text>
+      <text x="846" y="131">sketch</text><text x="839" y="192">handoff</text>
+    </g>
+    <g fill="#d0bcff"><circle cx="744" cy="126" r="3"/><circle cx="826" cy="126" r="3"/></g>
+    <g fill="#a0d7ff"><circle cx="819" cy="68" r="3"/><circle cx="819" cy="188" r="3"/></g>
+  </g>
+  <rect x=".5" y=".5" width="959" height="257" rx="22.5" fill="none" stroke="#746799"/>
+</svg>
