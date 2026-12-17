@@ -50,7 +50,7 @@ export const sharingAllowed=async(owner,signal)=>!governanceEnabled||(await poli
 const routes={
   '/api/save':['save','save'],'/api/restore':['restore',null],
   '/api/ask':['ask','models'],'/api/patch':['patch','models'],'/api/sketch':['sketch','models'],
-  '/api/voice':['voice','models'],'/api/agent':['agent','models'],
+  '/api/narrate':['voice','models'],'/api/voice':['voice','models'],'/api/agent':['agent','models'],
   '/api/experiment/run':['run','runs'],'/api/experiment/review':[null,'save']
 }
 function operation(path,{op}={}) {

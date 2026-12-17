@@ -77,7 +77,7 @@ task.addContainer('Traceboard',{user:'1000:1000',readonlyRootFilesystem:true,ima
   TRACEBOARD_GOVERNANCE:governance,TRACEBOARD_WORKSPACE_ROLES:roles,
   TRACEBOARD_WORKSPACE_ROLE:fallbackRole,TRACEBOARD_RUN_APPROVER:runApprovers,
   TRACEBOARD_RUNNER:'0',TRACEBOARD_CODE_VISION_USD:'5',TRACEBOARD_VOICE_SESSIONS:'18',
-  TRACEBOARD_HOST_REGION:hostingRegion,TRACEBOARD_HOSTED:'1',TRACEBOARD_BEDROCK:enableModels,POOL:pool.userPoolId,CLIENT:client.userPoolClientId,BUCKET:bucket.bucketName,TABLE:table.tableName,WORKFLOW:jobs.stateMachineArn,QUEUE:queue.queueUrl,EXPIRES:expires+'Z'
+  TRACEBOARD_HOST_REGION:hostingRegion,TRACEBOARD_HOSTED:'1',TRACEBOARD_POLLY:hostingRegion==='ap-southeast-2'?'1':'0',TRACEBOARD_BEDROCK:enableModels,POOL:pool.userPoolId,CLIENT:client.userPoolClientId,BUCKET:bucket.bucketName,TABLE:table.tableName,WORKFLOW:jobs.stateMachineArn,QUEUE:queue.queueUrl,EXPIRES:expires+'Z'
 }})
 task.addToExecutionRolePolicy(new iam.PolicyStatement({actions:['ecr:GetAuthorizationToken'],resources:['*']}))
 task.addToExecutionRolePolicy(new iam.PolicyStatement({actions:['ecr:BatchGetImage','ecr:GetDownloadUrlForLayer','ecr:BatchCheckLayerAvailability'],resources:['arn:aws:ecr:'+hostingRegion+':'+stack.account+':repository/traceboard-demo']}))
@@ -130,6 +130,14 @@ const modelPolicy=new iam.CfnPolicy(stack,'ReviewedModelAccess',{
   ]}).toJSON()
 })
 modelPolicy.cfnOptions.condition=modelCondition
+if(hostingRegion==='ap-southeast-2'){
+  const speech=new iam.CfnPolicy(stack,'LessonSpeech',{
+    roles:[task.taskRole.roleName],policyName:'TraceboardLessonSpeech',
+    policyDocument:{Version:'2012-10-17',Statement:[{Effect:'Allow',Action:'polly:SynthesizeSpeech',
+      Resource:'*',Condition:{StringEquals:{'aws:RequestedRegion':hostingRegion}}}]}
+  })
+  speech.cfnOptions.condition=modelCondition
+}
 const service=new ecs.FargateService(stack,'Web',{cluster:new ecs.Cluster(stack,'Cluster',{vpc}),taskDefinition:task,desiredCount:1,securityGroups:[webGroup],assignPublicIp:true,vpcSubnets:{subnetType:ec2.SubnetType.PUBLIC},circuitBreaker:{rollback:true}})
 listener.addTargets('App',{port:4140,protocol:elb.ApplicationProtocol.HTTP,targets:[service],healthCheck:{path:'/health'},deregistrationDelay:Duration.seconds(10)})
 // VPC origin creation requires a fully provisioned internal origin and an

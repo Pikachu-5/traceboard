@@ -9,6 +9,7 @@ import {hasAppGrant} from './githubApp.js'
 import {connectCollaboration} from './collaboration.js'
 import {governance,governanceEnabled,recordOperation,authorizeOperation} from './governance.js'
 import {connectVoice,disconnectVoice} from './voice.js'
+import {createNarrator,voices} from './narration.js'
 import {ask,enabled,sketch,patch,capabilities} from './bedrock.js'
 import {investigate} from './investigate.js'
 import {createModelGate} from './modelGate.js'
@@ -42,6 +43,7 @@ function enforce(key,limit,message) {
 export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted})}={}) {
   const worker = new AbortController()
   const models = createModelGate()
+  const narrator=enabled&&process.env.TRACEBOARD_POLLY==='1'?createNarrator():null
   const sync=githubSync({hosted,signal:worker.signal})
   let live
   function closeActor(user) {
@@ -104,6 +106,12 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
             if(body.op!=='status')enforce('sync:'+user,10,'Source sync limit reached. Retry in a minute.')
             result=await sync.action(user,body,pin,remember,signal); break
           case '/api/investigate': result=investigate(pin(),body); break
+          case '/api/narrate':
+            if(!narrator)throw unavailable('Polly narration is disabled.')
+            pin()
+            enforce('speech:'+user,24,'Wait a minute before requesting more narration.')
+            result=await narrator.speak(user,body,signal)
+            break
           case '/api/ask':
           case '/api/patch':
           case '/api/sketch': {
@@ -111,6 +119,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
             const repo=path==='/api/sketch'?null:pin()
             result=await models.run(user,path,body,signal,(aborted,meter)=>
               repo ? (path==='/api/ask'?ask:patch)(body,repo,aborted,meter) : sketch(body,aborted,meter))
+            if(path==='/api/ask'&&narrator)narrator.remember(user,body.snapshotId,result)
             break
           }
           case '/api/experiment/review': result=await experiments.review(user,pin(),body,signal); break
@@ -151,7 +160,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
         }
         res.end(JSON.stringify({...result,enabled,hosted,hostingRegion,
           ...(auditUnavailable?{auditUnavailable}:{}),
-          capabilities:{...capabilities,welcomeGuide,runner:!!experiments.configured,
+          capabilities:{...capabilities,...(narrator?{voices}:{}),welcomeGuide,runner:!!experiments.configured,
             fixtureRunner:!!experiments.canRunFixture?.(user),governance:!!governanceEnabled,
             privateGitHub:!!(hosted&&user&&hasAppGrant(user)),githubSync:!!(hosted&&user&&sync.available?.(user))}}))
       } catch (error) {
