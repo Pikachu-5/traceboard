@@ -198,3 +198,6 @@ nav summary svg:first-child,.starts summary svg,.coverage summary svg{width:14px
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
 }
+
+.source-peek{border-top:1px solid var(--line,#dae1eb)}
+.source-peek pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

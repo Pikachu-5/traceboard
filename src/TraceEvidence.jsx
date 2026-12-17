@@ -1,4 +1,4 @@
-import React,{useState} from 'react'
+import React,{useEffect,useMemo,useState} from 'react'
 import {ChevronDown,Upload} from 'lucide-react'
 import {compare,identity} from './evidence.js'
 
@@ -22,15 +22,23 @@ function Event({event,jump}) {
 export default function Traces({runs,remove,jump,importFile,repo}) {
   const [kind,setKind] = useState(''), [request,setRequest] = useState('')
   const [limit,setLimit] = useState(24), [lane,setLane] = useState('Compare')
-  let pairs, issue
-  if(runs.length === 2) {
-    try { pairs = compare(...runs) } catch(e) { issue = e.message }
-  }
+  // Pair once per run change (up to 4,000 events), not on each filter
+  // keystroke or canvas adjustment. Discard filters no longer in the list.
+  const {pairs,issue} = useMemo(()=>{
+    if(runs.length !== 2)return {}
+    try { return {pairs:compare(...runs)} } catch(e) { return {issue:e.message} }
+  },[runs])
+  const kinds=useMemo(()=>[...new Set(runs.flatMap(r=>r.events.map(e=>e.kind)))],[runs])
+  const activeKind=kinds.includes(kind)?kind:''
+  useEffect(()=>{if(kind!==activeKind)setKind('')},[kind,activeKind])
   const comparing = lane === 'Compare' && Boolean(pairs)
   const run = runs[lane === 'B' ? 1 : 0] || runs[0]
-  const rows = comparing ? pairs : (run?.events || []).map(e=>[e])
-  const filtered = rows.filter(([a,b])=>(!kind || (a || b).kind === kind) &&
-    (a || b).request.toLowerCase().includes(request.trim().toLowerCase()))
+  const query=request.trim().toLowerCase()
+  const filtered=useMemo(()=>{
+    const rows=comparing?pairs:(run?.events||[]).map(e=>[e])
+    return rows.filter(([a,b])=>(!activeKind || (a||b).kind===activeKind) &&
+      (!query || (a||b).request.toLowerCase().includes(query)))
+  },[comparing,pairs,run,activeKind,query])
   return <>
     <p>External evidence · unverified. Import a run against this source, then a second to compare. No code is executed.</p>
     <button onClick={importFile}><Upload/>Import trace</button>
@@ -58,9 +66,9 @@ export default function Traces({runs,remove,jump,importFile,repo}) {
       </div>}
       {comparing && <p>{pairs.length} different or unmatched events. Paired by request, symbol, kind and occurrence. Ambiguous repetitions are unpaired. Coverage and missing preconditions remain unknown.</p>}
       <div className="nt-row">
-        <select aria-label="Event kind" value={kind} onChange={e=>{setKind(e.target.value);setLimit(24)}}>
+        <select aria-label="Event kind" value={activeKind} onChange={e=>{setKind(e.target.value);setLimit(24)}}>
           <option value="">All kinds</option>
-          {[...new Set(runs.flatMap(r=>r.events.map(e=>e.kind)))].map(k=><option key={k}>{k}</option>)}
+          {kinds.map(k=><option key={k}>{k}</option>)}
         </select>
         <input aria-label="Filter by request" placeholder="Request ID" value={request}
           onChange={e=>{setRequest(e.target.value);setLimit(24)}}/>

@@ -1,0 +1,10 @@
+.continuity {align-self:center;max-width:min(34rem,100%);font-size:.82rem;color:var(--ink,#272331)}
+.continuity summary {cursor:pointer;inline-size:max-content;max-inline-size:100%;padding:.28rem .55rem}
+.continuity > div {display:grid;gap:.48rem;padding:.7rem;border:1px solid #dbd5e7;border-radius:.7rem;background:#fff;overflow-wrap:anywhere}
+.continuity p,.continuity ul {margin:0}
+.continuity label {display:flex;align-items:center;gap:.4rem}
+.continuity article {border-top:1px solid #dbd5e7;padding-top:.48rem}
+.continuity article small {display:block}
+.continuity ul {padding-inline-start:1.1rem}
+.continuity-actions {display:flex;flex-wrap:wrap}
+.continuity button {text-align:start;white-space:normal}

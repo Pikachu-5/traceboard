@@ -116,3 +116,18 @@
 .nt .nt-cue [data-line=current] { background: #e4d3fb; color: #36204f; }
 .notes.nt summary::before { content: none; }
 .notes.nt { scroll-padding-block-start: 130px; }
+.notes.nt .nt-choice {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  color: #452e5d;
+  background: #fcf9ff;
+}
+.nt .nt-reference button:first-child { flex: 1; min-width: 0; }
+.nt .nt-actions { margin: 6px 0; padding-inline-start: 21px; color: var(--nt-muted); }
+.nt .nt-actions li { margin-block-end: 7px; }
+.nt .nt-actions strong { color: #392050; }
+.nt .nt-copy input { min-width: 0; }
+.nt .nt-access { border-left: 3px solid #b59dce; padding-left: 8px; margin: 10px 0; }
+.nt .nt-access small { display: block; }
+.nt .nt-item > strong > svg { vertical-align: text-bottom; }
