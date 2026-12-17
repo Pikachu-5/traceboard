@@ -2,11 +2,20 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {hosted,hostingRegion,actor,login,trusted,consume,save,restore,history,permit} from './cloud.js'
-import {workspace,folder,github} from './import.js'
-import {connectVoice} from './voice.js'
+import {workspace,folder} from './import.js'
+import {remoteSource,archiveSource} from './connectors.js'
+import {githubSync} from './githubSync.js'
+import {hasAppGrant} from './githubApp.js'
+import {connectCollaboration} from './collaboration.js'
+import {governance,governanceEnabled,recordOperation,authorizeOperation} from './governance.js'
+import {connectVoice,disconnectVoice} from './voice.js'
 import {ask,enabled,sketch,patch,capabilities} from './bedrock.js'
 import {investigate} from './investigate.js'
+import {createModelGate} from './modelGate.js'
 import {snapshotCache} from './snapshots.js'
+import {experimentService} from './experiments.js'
+import {walkthrough} from './walkthrough.js'
+import {claimWelcome,welcomeGuide} from './welcome.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
 async function jsonBody(req) {
@@ -30,8 +39,22 @@ function enforce(key,limit,message) {
   if (!permit(key,limit)) throw new ApiError(message,429,'RATE_LIMIT',true)
 }
 
-export function createTraceboardServer({cache=snapshotCache()}={}) {
+export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted})}={}) {
   const worker = new AbortController()
+  const models = createModelGate()
+  const sync=githubSync({hosted,signal:worker.signal})
+  let live
+  function closeActor(user) {
+    cache.clear(user)
+    closeSavedActor(user)
+  }
+  function closeSavedActor(user,id) {
+    if(id)cache.clearSaved?.(user,id)
+    else sync.clear(user)
+    models.clear(user)
+    live?.disconnect(user)
+    disconnectVoice(user)
+  }
   const server=createServer(async(req,res) => {
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
@@ -41,6 +64,11 @@ export function createTraceboardServer({cache=snapshotCache()}={}) {
     if (req.url === '/health') return res.end('ok')
     if (!trusted(req,server.address()?.port)) return res.writeHead(403).end()
     const path=req.url.split('?')[0]
+    if(path==='/hooks/github') {
+      try { await sync.webhook(req,res) }
+      catch { if(!res.destroyed&&!res.writableEnded)res.writeHead(400).end() }
+      return
+    }
     if (path.startsWith('/api/')) {
       res.setHeader('Content-Type','application/json; charset=utf-8')
       const controller=new AbortController()
@@ -51,37 +79,81 @@ export function createTraceboardServer({cache=snapshotCache()}={}) {
         if (hosted && path !== '/api/login' && !user) return res.writeHead(401).end(JSON.stringify({login:true}))
         enforce('api:'+user,100,'Wait a minute before retrying.')
         const body=await jsonBody(req)
+        const policy=hosted&&user&&governanceEnabled?await authorizeOperation(user,path,body,signal):undefined
         if (['/api/ask','/api/sketch','/api/patch'].includes(path)) {
           if (!enabled) throw unavailable('Bedrock is disabled on this server. Static investigation is still available.')
           requireValue(body.consent === true,'Review and approve this paid request first.',403,'CONSENT_REQUIRED')
-          enforce('model',6,'Model request limit reached. Retry in a minute.')
         }
         const pin = () => cache.get(user,body)
         const remember = repo => cache.remember(user,repo)
         let result
         switch (path) {
           case '/api/capabilities': result={}; break
+          case '/api/welcome/claim':
+            if(hosted&&welcomeGuide)enforce('welcome:'+user,8,'Try Help to open the tour.');
+            result={show:await claimWelcome(user,signal)}; break
           case '/api/workspace': result=remember(await workspace()); break
           case '/api/folder': result=remember(folder(body)); break
           case '/api/github':
-            enforce('github:'+user,10,'GitHub import limit reached. Retry in a minute.')
-            result=remember(await github(body.url,body.side,body.scope,signal)); break
+            enforce('source:'+user,10,'Repository import limit reached. Retry in a minute.')
+            result=remember(await remoteSource(user,body,signal)); break
+          case '/api/archive':
+            enforce('source:'+user,10,'Repository import limit reached. Retry in a minute.')
+            result=remember(await archiveSource(body,signal)); break
+          case '/api/sync':
+            if(body.op!=='status')enforce('sync:'+user,10,'Source sync limit reached. Retry in a minute.')
+            result=await sync.action(user,body,pin,remember,signal); break
           case '/api/investigate': result=investigate(pin(),body); break
-          case '/api/ask': result=await ask(body,pin(),signal); break
-          case '/api/patch': result=await patch(body,pin(),signal); break
-          case '/api/sketch': result=await sketch(body,signal); break
+          case '/api/ask':
+          case '/api/patch':
+          case '/api/sketch': {
+            // Check ownership and immutable identity before even a cache hit.
+            const repo=path==='/api/sketch'?null:pin()
+            result=await models.run(user,path,body,signal,(aborted,meter)=>
+              repo ? (path==='/api/ask'?ask:patch)(body,repo,aborted,meter) : sketch(body,aborted,meter))
+            break
+          }
+          case '/api/experiment/review': result=await experiments.review(user,pin(),body,signal); break
+          case '/api/experiment/run':
+            enforce('experiment:'+user,4,'Experiment limit reached. Retry in a minute.')
+            result=await experiments.run(user,pin(),body,signal); break
+          case '/api/walkthrough':
+            if (hosted) {
+              const repo=['issue','open','check','fork'].includes(body.op)?pin():null
+              if(repo&&(repo.access==='installation'||repo.connector==='github-app'))
+                throw new ApiError('Sharing is disabled for private installation sources.',403,'PRIVATE_SOURCE')
+              result=await walkthrough(user,body,repo,signal)
+            }
+            break
+          case '/api/live':
+            if(hosted&&live)result=await live.sync(user,body,signal,policy)
+            break
+          case '/api/governance':
+            if(hosted&&governanceEnabled)result=await governance(user,body,signal,(owner,id)=>closeSavedActor(owner??user,id))
+            break
           case '/api/login':
             if (hosted) {
-              if (body.logout && user) cache.clear(user)
+              if (body.logout && user)closeActor(user)
               result=await login(body,res)
             }
             break
           case '/api/history': if (hosted) result=await history(user,signal); break
-          case '/api/restore': if (hosted) result=remember(await restore(user,body.id,signal)); break
+          case '/api/restore': if (hosted) result=remember(await restore(user,body.id,signal,body.time)); break
           case '/api/save': if (hosted) result=await save(user,pin(),body.notebook,signal); break
         }
         if (!result) throw new ApiError('Unknown or unavailable operation.',404,'NOT_FOUND')
-        res.end(JSON.stringify({...result,enabled,hosted,hostingRegion,capabilities}))
+        let auditUnavailable=false
+        if(hosted&&user&&governanceEnabled) {
+          // A failed audit append must not tell the client to repeat a
+          // mutation that already committed. Restricted operations authorize first.
+          try { await recordOperation(user,path,body,result,signal) }
+          catch { auditUnavailable=true }
+        }
+        res.end(JSON.stringify({...result,enabled,hosted,hostingRegion,
+          ...(auditUnavailable?{auditUnavailable}:{}),
+          capabilities:{...capabilities,welcomeGuide,runner:!!experiments.configured,
+            fixtureRunner:!!experiments.canRunFixture?.(user),governance:!!governanceEnabled,
+            privateGitHub:!!(hosted&&user&&hasAppGrant(user)),githubSync:!!(hosted&&user&&sync.available?.(user))}}))
       } catch (error) {
         if (signal.aborted || res.destroyed) return
         const safe=error instanceof ApiError ? error : new ApiError('The operation could not be completed. Retry or narrow the selection.',500,'INTERNAL',true)
@@ -97,10 +169,13 @@ export function createTraceboardServer({cache=snapshotCache()}={}) {
       res.end(data)
     } catch { res.writeHead(404).end() }
   })
-  const cleanup=setInterval(cache.prune,60_000).unref()
+  const cleanup=setInterval(()=>{cache.prune();models.prune();sync.prune()},60_000).unref()
   server.once('listening',() => {
-    if (enabled) connectVoice(server,server.address().port)
-    if (hosted) void consume(worker.signal)
+    if (enabled) connectVoice(server,server.address().port,cache)
+    if (hosted) {
+      live=connectCollaboration(server,server.address().port,cache)
+      void consume(worker.signal,closeSavedActor)
+    }
   })
   server.once('close',() => { clearInterval(cleanup); worker.abort() })
   return server

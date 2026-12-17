@@ -20,8 +20,10 @@ test('hosted mode refuses missing settings and missing credentials',()=>{
   const options={encoding:'utf8',env:{...process.env,TRACEBOARD_HOSTED:'1',POOL:''}}
   const run=()=>spawnSync(process.execPath,['--input-type=module','-e',`import {actor} from './server/cloud.js';console.log(await actor({headers:{}}))`],options)
   assert.match(run().stderr,/Incomplete hosted environment/)
-  Object.assign(options.env,{POOL:'us-east-1_Example',CLIENT:'test',TABLE:'test',BUCKET:'test',QUEUE:'test',WORKFLOW:'test',EXPIRES:'2030-01-01T00:00:00Z'})
+  Object.assign(options.env,{TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_PUBLIC_HOST:'fixture.cloudfront.net',POOL:'us-east-1_Example',CLIENT:'test',TABLE:'test',BUCKET:'test',QUEUE:'test',WORKFLOW:'test',EXPIRES:'2030-01-01T00:00:00Z'})
   assert.equal(run().stdout.trim(),'null')
+  options.env.TRACEBOARD_HOST_REGION='ap-southeast-2'
+  assert.match(run().stderr,/Cognito pool must be in the hosting region/)
 })
 test('model calls disabled by default',async()=>{
   await assert.rejects(ask({question:'test',context:'test'}),/disabled/)
