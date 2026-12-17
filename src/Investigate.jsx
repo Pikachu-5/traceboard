@@ -60,7 +60,7 @@ export default function Investigate({
     const anchor=voiceTurn?.anchor?.id?{id:voiceTurn.anchor.id,line:voiceTurn.anchor.line}:id?{id,line}:{}
     const pin={snapshotId:repo.snapshotId,revision:repo.revision,digest:repo.digest,commit:repo.commit??null}
     try {
-      let next
+      let next,cutoff
       if(model) {
         const context=voiceTurn?voiceTurn.context:JSON.stringify(excerpts)
         const reviewed=voiceTurn?JSON.parse(context):excerpts
@@ -72,13 +72,20 @@ export default function Investigate({
           })
         }
         const notes=voiceTurn||excerpts!==packs?[]:decisions.map(disclosure).filter(n=>shareNotes.includes(JSON.stringify(n)))
-        const {answer,capabilities,enabled,hosted,hostingRegion,...report}=await post('ask',{
-          ...pin,question:query,context,consent:true,requestId:crypto.randomUUID(),
-          linksConsent:!voiceTurn&&reviewedLinks(repo,excerpts).length>0,
-          ...(notes.length?{decisions:notes,memoryConsent:true}:{})
-        },c.signal)
-        next={...report,steps:validateAnswer(answer,reviewed),kind:'Model interpretation',question:query,anchor}
-      } else {
+        try{
+          const {answer,capabilities,enabled,hosted,hostingRegion,...report}=await post('ask',{
+            ...pin,question:query,context,consent:true,requestId:crypto.randomUUID(),
+            linksConsent:!voiceTurn&&reviewedLinks(repo,excerpts).length>0,
+            ...(notes.length?{decisions:notes,memoryConsent:true}:{})
+          },c.signal)
+          next={...report,steps:validateAnswer(answer,reviewed),kind:'Model interpretation',question:query,anchor}
+        }catch(e){
+          if(c.signal.aborted||controller.current!==c||!['MODEL_OUTPUT_LIMIT','MODEL_TIMEOUT'].includes(e.code))throw e
+          cutoff=e.code==='MODEL_TIMEOUT'?'The AI request timed out.':'The AI answer reached its output limit.'
+          wait('static')
+        }
+      }
+      if(!model||cutoff){
         const {capabilities,enabled,hosted,hostingRegion,...data}=await post('investigate',{
           ...pin,question:query,
           ...anchor,...(pair&&!voiceTurn?{targetId:pair.target}:{}),targets
@@ -88,7 +95,10 @@ export default function Investigate({
       if(voiceTurn?.audioReady && !await voiceTurn.audioReady(c.signal))return
       if(!c.signal.aborted&&controller.current===c) {
         if (!next.steps?.length) throw Error('No source anchors found. Select a file or try another question.')
-        publish(next,model&&!voiceTurn&&!voiceLive)
+        if(cutoff){
+          setIssue({message:cutoff+' Showing an indexed source trace. No paid retry was made.'})
+        }
+        publish(next,model&&!cutoff&&!voiceTurn&&!voiceLive)
         const first=next.steps[0]
         if(!id)open(first.id,first.line,'trace')
         review([])

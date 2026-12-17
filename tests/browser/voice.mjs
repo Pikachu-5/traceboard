@@ -40,6 +40,7 @@ BedrockRuntimeClient.prototype.send=async command=>{
     }else {
       assert.equal(command.input.modelId,models.text);modelPlans++
       const {context}=JSON.parse(command.input.messages[0].content[0].text)
+      if(modelPlans===4)return {stopReason:'max_tokens',output:{message:{content:[{text:'{"steps":['}]}}}
       if(modelPlans===1)assert.equal(context.length,1)
       else assert.equal(context[0].id,'src/orders.js')
       value={steps:[{evidence:context[0].key,label:'static',caption:'Fixture: cart entry.'}]}
@@ -204,11 +205,18 @@ try {
   await entry.press('Enter')
   await page.waitForFunction(()=>window.spoken.length===2)
   assert.equal(modelPlans,3)
+  const before=investigations.length
+  await entry.fill('Trace a longer walkthrough.')
+  await entry.press('Enter')
+  await page.getByText(/No paid retry was made/).waitFor()
+  assert.equal(modelPlans,4)
+  assert.equal(investigations.length,before+1)
+  assert.equal(await page.evaluate(()=>window.spoken.length),2)
   await btn('Narrate').click()
   await btn('Revoke AI access').click()
   await entry.press('Enter')
   await btn('Enable AI & ask').waitFor()
-  assert.equal(modelPlans,3)
+  assert.equal(modelPlans,4)
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[])
   console.log('PASS: synthetic mic → real worklet/WS → stub Sonic → captions + playback + static map; interrupt/mute/resume/stop, consented model plan, denied mic, fenced sketch correction. No AWS.')
 } catch(error) {
