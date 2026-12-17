@@ -1,5 +1,7 @@
 import {posix as path} from 'node:path'
 import {rank} from '../src/investigation.js'
+import {repositoryProfile} from '../src/repositoryProfile.js'
+import {indexedPlan} from './agentPlans.js'
 import {requireValue} from './errors.js'
 
 const MAX_TOOLS = 6, MAX_STEPS = 12, MAX_IMPACT = 40
@@ -106,7 +108,7 @@ export function investigate(repo, {question='',id,line,targetId,targets=[]}) {
   if (id != null) requireValue(nodes.has(id),'Choose a file in this snapshot.')
   const selected = [...new Set([targetId,...targets].filter(v => v != null))]
   requireValue(selected.length <= 12 && selected.every(t => nodes.has(t)),'Choose up to 12 files from this snapshot.')
-  const steps = [], gaps = [...repo.notices], activity = [], seen = new Set()
+  const steps = [], gaps = [...repo.notices], activity = [], seen = new Set(), links=[]
   function note(tool,detail) { activity.push({tool,detail}) }
   function step(id,line,caption,label='static') {
     const key = id+'\0'+line+'\0'+caption
@@ -114,15 +116,21 @@ export function investigate(repo, {question='',id,line,targetId,targets=[]}) {
     seen.add(key); steps.push({id,line,label,caption})
   }
   const query = question.trim()
+  const profile=repositoryProfile(repo)
   const terms = query.toLowerCase()
   const relevant = str => terms.includes(str.toLowerCase())
   const hits = query ? rank(repo,query) : []
   note(query ? 'search' : 'entrypoints',query ? hits.length+' ranked file matches' : repo.suggestions.length+' starting points from the index')
   if (query && !hits.length) gaps.push('No lexical match for the question. Showing source context instead, not an inferred answer.')
-  const root = id ?? selected[0] ?? hits[0]?.id ?? repo.suggestions[0].id
+  const intent=/\b(?:request|pipeline|workflow|flow|through|architecture|overview|stages|training|inference|how .*work)\b/i.test(query)
+  const stages=profile.strategy==='structural'?[]:profile.stages.filter(s=>s.line>=1&&s.line<=nodes.get(s.id)?.lines&&
+    !['Other source','Project setup','Tests','Guides'].includes(s.label))
+  const preferred=stages.find(s=>terms.includes(s.label.toLowerCase().split(/[\s&]/)[0]))||
+    stages.find(s=>/^(?:Routes|Training|Controllers|Game loop|Lexing|Application)$/.test(s.label))
+  const root = id ?? selected[0] ?? (intent?preferred?.id:undefined) ?? hits[0]?.id ?? repo.suggestions[0].id
   const focus = [...new Set([root,...selected])]
   const start = nodes.get(root)
-  const anchor = line ?? hits.find(h => h.id === root)?.line ?? start.symbols[0]?.line ?? 1
+  const anchor = line ?? (intent && preferred?.id===root ? preferred.line : undefined) ?? hits.find(h => h.id === root)?.line ?? start.symbols[0]?.line ?? 1
   requireValue(Number.isInteger(anchor) && anchor > 0 && anchor <= start.lines,'The selected line does not exist in this revision.')
   const symbol = start.symbols.find(s => s.line === anchor)
   const targetSymbol = start.symbols.find(s => relevant(s.name)) ?? symbol ?? start.symbols.find(s => s.line >= anchor)
@@ -136,6 +144,7 @@ export function investigate(repo, {question='',id,line,targetId,targets=[]}) {
   note('references',upstream.length+' upstream, '+downstream.length+' downstream within two hops')
   if (upstream.length > MAX_IMPACT || downstream.length > MAX_IMPACT) gaps.push('Showing the first 40 files in each direction.')
   function explain(e) {
+    if (links.length<8) links.push(e)
     const label = e.kind === 'inferred' ? 'hypothesis' : 'static'
     const relation = e.kind === 'import' ? 'imports' : e.kind === 'reference' ? 'references' : 'appears to reference'
     step(e.source,e.line,e.source+' '+relation+' '+e.target+'.',label)
@@ -161,6 +170,9 @@ export function investigate(repo, {question='',id,line,targetId,targets=[]}) {
     note('connect',linked+' of '+(focus.length-1)+' targets linked by static references')
   } else if (!id && !query) {
     for (const s of repo.suggestions.slice(1,5)) step(s.id,s.line,s.reason+'.')
+  } else if (intent && !id) {
+    for (const s of stages.slice(0,4))
+      step(s.id,s.line,profile.title+': '+s.label+'. Inspect the source to verify this role.','hypothesis')
   }
   for (const hit of hits.filter(h => h.id !== root).slice(0,2)) {
     const doc=nodes.get(hit.id).role === 'documentation'
@@ -197,5 +209,7 @@ export function investigate(repo, {question='',id,line,targetId,targets=[]}) {
   if (steps.length === MAX_STEPS) gaps.push('Walkthrough limited to '+MAX_STEPS+' anchors. Narrow the selection for detail.')
   gaps.push('Static links do not show which code ran. No build, tests or runtime measurements were performed.')
   note('review',steps.length+' evidence anchors, '+gaps.length+' limitations')
-  return {revision:repo.revision,digest:repo.digest,commit:repo.commit,steps,activity,budget:{used:activity.length,limit:MAX_TOOLS},checks,gaps,impact}
+  const plan=indexedPlan(repo,steps,query,links)
+  return {revision:repo.revision,digest:repo.digest,commit:repo.commit,steps,activity,budget:{used:activity.length,limit:MAX_TOOLS},checks,gaps,impact,
+    plan,provenance:{provider:'index',actions:'index',strategy:profile.strategy,executed:false}}
 }
