@@ -10,6 +10,8 @@ import {createHash} from 'node:crypto'
 import {chromium} from 'playwright'
 import {applyPatch} from 'diff'
 
+// These suites exercise the returning workspace. First-run has its own suite.
+process.env.TRACEBOARD_GUIDE='0'
 process.env.TRACEBOARD_BEDROCK='0'
 process.env.TRACEBOARD_HOSTED='0'
 const {createTraceboardServer}=await import('../../server/index.js')
@@ -55,7 +57,13 @@ async function openPage(width=1366,height=820,mock=false) {
       modelRequests.push({action,body})
       if(action==='ask'){
         const [pack]=JSON.parse(body.context)
-        return route.fulfill({json:{answer:JSON.stringify({steps:[{evidence:pack.key,label:'hypothesis',caption:'Stubbed citation for UI checks.'}]})}})
+        const plan={revision:body.revision,commit:null,actions:[
+          {type:'focus',id:pack.id,text:'Focus on a cited fixture file.'},
+          {type:'circle',id:pack.id,text:'Circle only the reviewed dependency.'},
+          {type:'annotate',id:pack.id,text:'Stubbed canvas annotation.'},
+          {type:'openSource',id:pack.id,line:pack.line}
+        ]}
+        return route.fulfill({json:{plan,answer:JSON.stringify({steps:[{evidence:pack.key,label:'hypothesis',caption:'Stubbed citation for UI checks.'}]})}})
       }
       if(action==='sketch')return route.fulfill({json:{caption:'Stubbed sketch.',index:-1}})
       return route.fulfill({json:{id:body.id,hash:body.hash,after:'// UI stub only\n',verified:false,tests:['Inspect the fixture.'],summary:'Stubbed draft',rollback:'Discard.'}})
@@ -196,6 +204,12 @@ async function stubs(){
   await page.getByRole('button',{name:/Send \d+ to Bedrock/}).click()
   await page.getByText('Stubbed citation for UI checks.').waitFor()
   assert(modelRequests[0].body.snapshotId&&modelRequests[0].body.revision)
+  const walkthrough=page.getByRole('group',{name:'Canvas walkthrough'})
+  await walkthrough.waitFor()
+  assert.equal(await button(walkthrough,'Follow AI').getAttribute('aria-pressed'),'true')
+  await button(walkthrough,'Undo AI turn').waitFor()
+  await button(walkthrough,'Undo AI turn').click()
+  assert.equal(await page.locator('.box.ai-focus').count(),0)
   await button(page,'Close panel').click()
   const map=await page.locator('svg.diagram').boundingBox()
   await draw(page,'Draw',[map.x+40,map.y+60],[map.x+100,map.y+120])
