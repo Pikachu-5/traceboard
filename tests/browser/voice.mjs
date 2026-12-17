@@ -40,7 +40,8 @@ BedrockRuntimeClient.prototype.send=async command=>{
     }else {
       assert.equal(command.input.modelId,models.text);modelPlans++
       const {context}=JSON.parse(command.input.messages[0].content[0].text)
-      assert.equal(context.length,1)
+      if(modelPlans===1)assert.equal(context.length,1)
+      else assert.equal(context[0].id,'src/orders.js')
       value={steps:[{evidence:context[0].key,label:'static',caption:'Fixture: cart entry.'}]}
     }
     const fence=String.fromCharCode(96).repeat(3)
@@ -98,6 +99,13 @@ try {
     return route.continue()
   })
   await page.addInitScript(()=>{
+    window.spoken=[]
+    window.cancels=0
+    Object.defineProperty(window,'speechSynthesis',{value:Object.assign(new EventTarget(),{
+      getVoices:()=>[{localService:true,lang:'en-US'}],
+      speak:u=>window.spoken.push(u.text),cancel:()=>window.cancels++
+    })})
+    window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
     window.voiceFixture={played:0,interrupted:0,tracks:[],deny:false}
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
       if(window.voiceFixture.deny)throw new DOMException('Fixture denial','NotAllowedError')
@@ -117,6 +125,7 @@ try {
   await page.locator('.voice-panel[open]').waitFor()
   assert.equal(starts,0,'Opening the review must not start voice')
   assert.equal(await page.evaluate(()=>window.voiceFixture.tracks.length),0,'Opening the review must not request the microphone')
+  await page.locator('.voice-panel label').filter({hasText:'Also send up to'}).locator('input').uncheck()
   await btn('Start voice').click()
   await page.getByText('Look at the source.',{exact:false}).first().waitFor()
   await page.getByText('Static investigation',{exact:true}).waitFor()
@@ -179,6 +188,27 @@ try {
   await btn('Trace selection').click()
   await page.waitForFunction(()=>document.querySelector('[aria-label="Investigation question"]').value==='Explain the total function')
   assert.equal(modelPlans,1)
+  await btn('Trace in source').waitFor()
+  const entry=page.getByLabel('Investigation question')
+  await entry.fill('What does this do?')
+  await entry.press('Enter')
+  await btn('Enable AI & ask').waitFor()
+  assert.equal(modelPlans,1)
+  await btn('Narrate').click()
+  await btn('Enable AI & ask').click()
+  await page.waitForFunction(()=>window.spoken.length===1)
+  assert.equal(modelPlans,2)
+  await btn('Stop walkthrough').click()
+  await page.waitForFunction(()=>window.cancels===1)
+  await entry.fill('Explain this function again.')
+  await entry.press('Enter')
+  await page.waitForFunction(()=>window.spoken.length===2)
+  assert.equal(modelPlans,3)
+  await btn('Narrate').click()
+  await btn('Revoke AI access').click()
+  await entry.press('Enter')
+  await btn('Enable AI & ask').waitFor()
+  assert.equal(modelPlans,3)
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[])
   console.log('PASS: synthetic mic → real worklet/WS → stub Sonic → captions + playback + static map; interrupt/mute/resume/stop, consented model plan, denied mic, fenced sketch correction. No AWS.')
 } catch(error) {
