@@ -2,9 +2,15 @@ import ts from 'typescript'
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
 import {languageIndex,summarizePackages} from './languages.js'
+import {sqlIndex} from './sqlIndex.js'
 
 export const sha256 = input => createHash('sha256').update(input).digest('hex')
 const extensions = ['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts','.py','.css','.scss','.json','.h','.hpp','.rs','.vue','.svelte']
+const scriptExtensions = extensions.filter(ext => !['.py','.h','.hpp','.rs'].includes(ext))
+const scriptSources = new Map([
+  ['.js',['.ts','.tsx','.d.ts','.jsx']],['.jsx',['.tsx','.ts','.d.ts']],
+  ['.mjs',['.mts','.d.mts']],['.cjs',['.cts','.d.cts']]
+])
 const languages = {
   js:'JavaScript',mjs:'JavaScript',cjs:'JavaScript',jsx:'JavaScript',ts:'TypeScript',mts:'TypeScript',cts:'TypeScript',tsx:'TypeScript',
   py:'Python',go:'Go',mod:'Go module',rs:'Rust',java:'Java',kt:'Kotlin',cs:'C#',swift:'Swift',cpp:'C++',cc:'C++',hpp:'C++',c:'C',h:'C/C++',
@@ -20,14 +26,14 @@ function role(id, entries) {
   if (manifest.test(leaf)) return 'manifest'
   if (/\.(?:md|txt)$/i.test(leaf) || /^(?:readme|license)$/i.test(leaf)) return 'documentation'
   if (entries.has(id) || entry.test(leaf)) return 'entrypoint'
-  if (/^(?:Dockerfile|Makefile)$|\.(?:json|toml|ya?ml|xml|gradle)$/i.test(leaf)) return 'configuration'
+  if (/^(?:Dockerfile|Makefile|CODEOWNERS)$|\.(?:json|toml|ya?ml|xml|gradle)$/i.test(leaf)) return 'configuration'
   return 'source'
 }
 
 // Nothing is loaded from disk: even aliases and package entrypoints resolve only
 // against the caller's in-memory snapshot, never through Node's module loader.
 function projectIndex(paths, files) {
-  const packages = new Set(), aliases = new Map(), entries = new Set(), names = new Map()
+  const packages = new Set(), aliases = new Map(), entries = new Set(), names = new Map(), directoryMains = new Map()
   for (const id of paths) {
     const dir = path.dirname(id), leaf = path.basename(id)
     if (manifest.test(leaf)) packages.add(dir)
@@ -35,6 +41,14 @@ function projectIndex(paths, files) {
     try {
       if (leaf === 'package.json') {
         const p = JSON.parse(files[id])
+        // For literal CommonJS directory loads, a declared, exact indexed
+        // main takes precedence over index.*. Stay within that directory;
+        // don't traverse a nested manifest or guess at a missing entry.
+        if (typeof p.main==='string' && p.main.length<=512 && !path.isAbsolute(p.main)) {
+          const rel=path.normalize(p.main), target=path.join(dir,rel)
+          if (rel!=='.' && rel!=='..' && !rel.startsWith('../') && Object.hasOwn(files,target))
+            directoryMains.set(dir,target)
+        }
         const bins = typeof p.bin === 'string' ? [p.bin] : p.bin && typeof p.bin === 'object' ? Object.values(p.bin).slice(0,16) : []
         const candidates = [p.module,p.main,typeof p.exports === 'string' ? p.exports : p.exports?.['.'],...bins]
         let main
@@ -66,22 +80,36 @@ function projectIndex(paths, files) {
       if (dir === '.') break
     }
   }
-  function find(base) {
-    if (base.startsWith('../') || path.isAbsolute(base)) return
+  function find(base,script=false,commonjs=false) {
+    if (base==='..' || base.startsWith('../') || path.isAbsolute(base)) return
+    // An exact indexed file is the explicit reference. We do not emulate
+    // per-project TypeScript resolution when both source and output exist.
     if (Object.hasOwn(files,base)) return base
-    if (/\.[cm]?js$/.test(base)) base = base.replace(/\.[cm]?js$/,'')
-    for (const suffix of extensions) if (Object.hasOwn(files,base+suffix)) return base+suffix
-    for (const suffix of extensions) if (Object.hasOwn(files,base+'/index'+suffix)) return base+'/index'+suffix
-    if (Object.hasOwn(files,base+'/__init__.py')) return base+'/__init__.py'
+    // If only source files exist, keep the emitted
+    // extension's module family rather than guessing a same-stem sibling.
+    const ext=path.extname(base), sources=scriptSources.get(ext)
+    if (sources) {
+      const stem=base.slice(0,-ext.length)
+      return sources.map(suffix=>stem+suffix).find(id=>Object.hasOwn(files,id))
+    }
+    const suffixes=script ? scriptExtensions : extensions
+    for (const suffix of suffixes) if (Object.hasOwn(files,base+suffix)) return base+suffix
+    if (commonjs) {
+      const main=directoryMains.get(base.replace(/\/+$/,'')||'.')
+      if (main) return main
+    }
+    const index=path.join(base,'index')
+    for (const suffix of suffixes) if (Object.hasOwn(files,index+suffix)) return index+suffix
+    if (!script && Object.hasOwn(files,base+'/__init__.py')) return base+'/__init__.py'
   }
-  function modulePath(id, spec) {
-    if (spec.startsWith('.')) return find(path.join(path.dirname(id),spec))
+  function modulePath(id, spec, commonjs) {
+    if (spec.startsWith('.')) return find(path.join(path.dirname(id),spec),true,commonjs)
     if (names.get(spec)) return names.get(spec)
     const dir = nearest(id,aliases)
     for (const {key,base,value} of aliases.get(dir) || []) {
       const star = key.endsWith('*')
       if (star ? !spec.startsWith(key.slice(0,-1)) : key !== spec) continue
-      const target = find(path.join(base,value.replace('*',() => star ? spec.slice(key.length-1) : '')))
+      const target = find(path.join(base,value.replace('*',() => star ? spec.slice(key.length-1) : '')),true)
       if (target) return target
     }
   }
@@ -119,10 +147,12 @@ export function analyze(name, files) {
   const digest = sha256(JSON.stringify(paths.map(id => [id,files[id]])))
   const project = projectIndex(paths,files)
   const adapter = languageIndex(paths,files,project)
+  const sql = sqlIndex(paths,files)
   const edges = [], calls = [], unresolved = [], notices = new Set()
   const incoming = new Map(), outgoing = new Map()
   const nodes = paths.map(id => {
     const code = files[id], ext = path.extname(id).slice(1).toLowerCase(), symbols = [], seen = new Set()
+    const lines = code.split('\n')
     let analysis = 'inventory'
     function link(target, line, kind='import') {
       if (!target || target === id || seen.has(target)) return
@@ -142,17 +172,28 @@ export function analyze(name, files) {
     if (/^[cm]?[jt]sx?$/.test(ext)) {
       try {
         const file = ts.createSourceFile(id,code,ts.ScriptTarget.Latest,true)
+        // The source viewer, patcher and evidence packs split on LF. TypeScript
+        // also counts bare CR and Unicode separators. Remap just the line numbers,
+        // never the original source bytes used for hashes and patch approval.
+        const starts=file.getLineStarts()
+        let visible=0
+        const viewerLines=starts.length===lines.length ? null :
+          starts.map(start => !start || code[start-1]==='\n' ? ++visible : visible)
         const bindings = new Map(), sites = []
         analysis = file.parseDiagnostics?.length ? 'partial' : 'parsed'
         if (analysis === 'partial') notices.add('Syntax errors may limit some TypeScript or JavaScript links.')
         function visit(n) {
-          const line = () => file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1
+          const line = () => {
+            const i=file.getLineAndCharacterOfPosition(n.getStart(file)).line
+            return viewerLines ? viewerLines[i] : i+1
+          }
           const call = ts.isCallExpression(n)
-          const load = call && (n.expression.kind === ts.SyntaxKind.ImportKeyword || ts.isIdentifier(n.expression) && n.expression.text === 'require')
+          const commonjs = call && ts.isIdentifier(n.expression) && n.expression.text === 'require'
+          const load = commonjs || call && n.expression.kind === ts.SyntaxKind.ImportKeyword
           if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n) || load) {
             const spec = n.moduleSpecifier || n.arguments?.[0]
             if (spec && ts.isStringLiteralLike(spec) && spec.text.length <= 512) {
-              const target = project.modulePath(id,spec.text)
+              const target = project.modulePath(id,spec.text,commonjs)
               if (target) {
                 link(target,line())
                 const clause = n.importClause
@@ -185,10 +226,13 @@ export function analyze(name, files) {
         analysis = 'partial'
         notices.add('Some files could not be parsed fully; their text is still searchable.')
       }
+    } else if (ext==='sql') {
+      analysis = 'inferred'
+      sql(id,link,notices)
     } else if (/^(?:py|c|cc|cpp|h|hpp|rs|go|kt|java|cs|swift|php|rb|dart|html|css|scss|scala|lua|zig|ex|r|md)$/.test(ext)) {
       analysis = 'inferred'
       const inspect = adapter(id,ext,link,missing,notices)
-      code.split('\n').forEach((s,i) => {
+      lines.forEach((s,i) => {
         const line = i+1
         inspect(s,line)
         if (ext === 'md') {
@@ -236,7 +280,7 @@ export function analyze(name, files) {
         }
       })
     }
-    return {id,ext,symbols,lines:code.split('\n').length,hash:sha256(code),role:role(id,project.entries),
+    return {id,ext,symbols,lines:lines.length,hash:sha256(code),role:role(id,project.entries),
       language:languages[ext] || 'Text',package:project.packageOf(id),analysis}
   })
   const ranked = nodes.map(n => {

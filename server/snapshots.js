@@ -24,7 +24,8 @@ export function snapshotCache({maxBytes=64*1024*1024,maxPerUser=6,ttl=30*60*1000
     while (owned.length >= maxPerUser) drop(owned.shift()[0])
     while (rows.size && used + bytes > maxBytes) drop(rows.keys().next().value)
     const snapshotId = randomUUID()
-    rows.set(snapshotId,{repo,user,bytes,expires:now()+ttl})
+    const deadline=repo.privateSave?.expiresAt??Infinity
+    rows.set(snapshotId,{repo,user,bytes,deadline,expires:Math.min(deadline,now()+ttl)})
     used += bytes
     return {...repo,snapshotId}
   }
@@ -34,12 +35,15 @@ export function snapshotCache({maxBytes=64*1024*1024,maxPerUser=6,ttl=30*60*1000
     if (!row || row.user !== user) throw new ApiError('This snapshot expired or is unavailable. Re-import it or reopen a private save.',410,'SNAPSHOT_EXPIRED')
     requireValue(revision === row.repo.revision && (digest === undefined || digest === row.repo.digest) &&
       (commit === undefined || commit === row.repo.commit),'The source changed. Reopen this revision before continuing.',409,'STALE_REVISION')
-    row.expires = now()+ttl
+    row.expires = Math.min(row.deadline,now()+ttl)
     rows.delete(snapshotId); rows.set(snapshotId,row)
     return row.repo
   }
   function clear(user) {
     for (const [key,row] of rows) if (row.user === user) drop(key)
   }
-  return {remember,get,clear,prune}
+  function clearSaved(user,id) {
+    for(const [key,row] of rows)if(row.user===user&&row.repo.privateSave&&(!id||row.repo.privateSave.id===id))drop(key)
+  }
+  return {remember,get,clear,clearSaved,prune}
 }

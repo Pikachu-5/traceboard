@@ -13,12 +13,16 @@ const privatePath = /(^|\/)(?:\.|.*(?:secrets?|credentials|private[_.-]?key)|(?:
 const generated = /(^|\/)(?:(?:node_modules|dist|build|target|vendor|coverage|output|__pycache__|venv|out|obj)\/|package-lock\.json$|pnpm-lock\.yaml$|.*\.min\.)/i
 const decoder = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true})
 
-function validPath(id) {
-  return typeof id === 'string' && id.length > 0 && id.length <= 1024 &&
+export function validPath(id) {
+  return typeof id === 'string' && id.length > 0 && id.length <= 1024 && id.isWellFormed() &&
     !/[\\:\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(id) &&
     id.split('/').every(part => part && part !== '.' && part !== '..' && part.length <= 255)
 }
-function collection(name, scope='') {
+const ownershipPaths = new Set(['CODEOWNERS','.github/CODEOWNERS','docs/CODEOWNERS'])
+export function sourceDirectory(id) {
+  return id === '.github' || (!privatePath.test(id) && !generated.test(id+'/'))
+}
+export function collection(name, scope='') {
   const files = Object.create(null), seen = new Set()
   const coverage = {enumerated:0,selected:0,parsed:0,unreadable:0,excluded:0,pending:0,reasons:{},placeholders:[]}
   let bytes = 0
@@ -37,16 +41,23 @@ function collection(name, scope='') {
       seen.add(key)
       requireValue(++coverage.enumerated <= limits.entries,'Inventory exceeds 25,000 files. Choose a smaller folder.',413,'IMPORT_LIMIT')
       if (scope && !id.startsWith(scope+'/')) return skip('outsideScope')
-      if (privatePath.test(id)) return skip('private')
-      if (link) return skip('link','excluded',id)
+      if (privatePath.test(id) && !ownershipPaths.has(id)) return skip('private')
+      if (link) return skip(link==='submodule'?'submodule':'link','excluded',id)
       if (generated.test(id)) return skip('generated')
-      if (!text.test(id) && !special.test(id)) return skip('unsupported','excluded',id)
+      if (!text.test(id) && !special.test(id) && !ownershipPaths.has(id)) return skip('unsupported','excluded',id)
       if (!Number.isSafeInteger(size) || size < 0 || size > limits.file) return skip('oversize','excluded',id)
       if (coverage.selected >= limits.files || bytes + size > limits.bytes) return skip('budget','pending',id)
       bytes += size
       return true
     },
-    add(id,buf) {
+    add(id,buf,unreserved=false) {
+      // Some pinned tree APIs omit size metadata. Apply the same limits to
+      // the received bytes before they can enter the index.
+      if(unreserved){
+        if(buf.length>limits.file)return skip('oversize','excluded',id)
+        if(coverage.selected>=limits.files||bytes+buf.length>limits.bytes)return skip('budget','pending',id)
+        bytes+=buf.length
+      }
       if (buf.includes(0)) return skip('binary','unreadable',id)
       let code
       try { code = decoder.decode(buf) } catch { return skip('encoding','unreadable',id) }
@@ -102,7 +113,7 @@ export function locator(url) {
   return {name:owner+'/'+repo,kind,value}
 }
 
-async function readBounded(response, max, message) {
+export async function readBounded(response, max, message, onChunk) {
   if (Number(response.headers.get('content-length')||0) > max) {
     await response.body?.cancel()
     throw new ApiError(message,413,'IMPORT_LIMIT')
@@ -110,6 +121,7 @@ async function readBounded(response, max, message) {
   const chunks = []
   let size = 0
   for await (const chunk of response.body) {
+    onChunk?.(chunk.length)
     requireValue((size += chunk.length) <= max,message,413,'IMPORT_LIMIT')
     chunks.push(chunk)
   }
@@ -125,20 +137,37 @@ export async function readArchive(bytes,name,commit,scope='',signal) {
   const c = collection(name,scope)
   let zip
   try {
-    zip = await yauzl.fromBufferPromise(bytes,{lazyEntries:true,strictFileNames:true,validateEntrySizes:true})
+    requireValue(bytes.length <= limits.archive,'Archive exceeds 25 MB.',413,'IMPORT_LIMIT')
+    const open = () => yauzl.fromBufferPromise(bytes,{lazyEntries:true,strictFileNames:true,validateEntrySizes:true})
+    zip = await open()
     const comment = String(zip.comment||'').trim()
-    requireValue(!comment || comment === commit,'Archive does not match the requested commit.',409,'COMMIT_MISMATCH')
+    // Only a trusted upstream resolution supplies a commit. User archives may
+    // carry arbitrary comments and are always identified by their content.
+    requireValue(commit === null || !comment || comment === commit,'Archive does not match the requested commit.',409,'COMMIT_MISMATCH')
     requireValue(zip.entryCount <= limits.entries,'Archive has too many entries. Import a smaller folder.',413,'IMPORT_LIMIT')
-    let root
+    let root,wrapped=commit!==null
+    if (!wrapped) {
+      // Accept both flat ZIPs and a single project wrapper. Never strip a
+      // hidden or generated directory and accidentally unhide its contents.
+      for await (const entry of zip.eachEntry()) {
+        signal?.throwIfAborted()
+        const [prefix,...parts] = entry.fileName.split('/')
+        root ??= prefix
+        if (root!==prefix || !parts.length || !validPath(prefix) || prefix.startsWith('.') || !sourceDirectory(prefix)) root=''
+      }
+      wrapped=!!root && scope!==root && !scope.startsWith(root+'/')
+      zip.close()
+      zip=await open()
+    }
     for await (const entry of zip.eachEntry()) {
       signal?.throwIfAborted()
       const [prefix,...parts] = entry.fileName.split('/')
       root ??= prefix
-      requireValue(prefix === root && validPath(prefix) && parts.length,'Archive has no single project root.')
-      const id = parts.join('/')
+      requireValue(!wrapped || (prefix === root && validPath(prefix) && parts.length),'Archive has no single project root.')
+      const id = wrapped ? parts.join('/') : entry.fileName
       if (!id || id.endsWith('/')) continue
       const mode = (entry.externalFileAttributes >>> 16)&0xf000
-      if (!c.accept(id,entry.uncompressedSize,mode !== 0 && mode !== 0x8000)) continue
+      if (!c.accept(id,entry.uncompressedSize,mode === 0xe000 ? 'submodule' : mode !== 0 && mode !== 0x8000)) continue
       const stream = await zip.openReadStreamPromise(entry)
       const data = []
       let size = 0
@@ -162,11 +191,11 @@ export async function readArchive(bytes,name,commit,scope='',signal) {
 // archive exceeds its budget, walk ONLY the requested path in the pinned tree.
 // Each raw object is verified against the Git blob id before decoding; remote
 // URLs from the repository or API are never followed. No Git hooks are run.
-async function readScopedTree({name,commit,scope,signal,metadata}) {
-  const parts=scope.split('/')
+export async function readScopedTree({name,commit,scope,signal,metadata,readBlob}) {
+  const parts=scope ? scope.split('/') : []
   requireValue(parts.length <= 12,'Use a folder within the first 12 levels, or import it locally.')
   const c=collection(name,scope)
-  let reads=0, filesRead=0, incomplete=false
+  let reads=0, incomplete=false
   async function tree(ref,recursive=false) {
     requireValue(++reads <= 20,'Tree lookup limit reached. Choose a narrower folder.',413,'IMPORT_LIMIT')
     const result=await metadata('git/trees/'+ref+(recursive ? '?recursive=1' : ''),false,8_000_000)
@@ -196,7 +225,7 @@ async function readScopedTree({name,commit,scope,signal,metadata}) {
         requireValue(validPath(e.path) && !e.path.includes('/'),'Invalid tree entry.')
         const relative=prefix+e.path
         if (e.type === 'tree') {
-          if (!generated.test(relative+'/') && !privatePath.test(relative)) {
+          if (sourceDirectory(scope ? scope+'/'+relative : relative)) {
             requireValue(typeof e.sha === 'string' && sha.test(e.sha),'Invalid subtree identifier.')
             queue.push({ref:e.sha,prefix:relative+'/'})
           } else incomplete=true
@@ -208,11 +237,12 @@ async function readScopedTree({name,commit,scope,signal,metadata}) {
   const files=[]
   for (const entry of entries) {
     if (entry.type === 'tree') continue
-    const id=scope+'/'+entry.path
-    const link=entry.mode === '120000' || entry.type === 'commit' || entry.mode === '160000'
+    requireValue(validPath(entry.path),'Invalid tree entry.')
+    const id=scope ? scope+'/'+entry.path : entry.path
+    const link=entry.type === 'commit' || entry.mode === '160000' ? 'submodule' : entry.mode === '120000'
     if (!c.accept(id,entry.size,link)) continue
     requireValue(entry.type === 'blob' && typeof entry.sha === 'string' && sha.test(entry.sha),'Invalid source object.')
-    if (filesRead++ >= 160) { c.skip('remoteBudget','pending',id); continue }
+    if (files.length >= 160) { c.skip('remoteBudget','pending',id); continue }
     files.push({id,size:entry.size,oid:entry.sha})
   }
   let cursor=0
@@ -221,10 +251,14 @@ async function readScopedTree({name,commit,scope,signal,metadata}) {
   async function worker() {
     while (cursor < files.length) {
       const {id,size,oid}=files[cursor++]
-      const path=id.split('/').map(encodeURIComponent).join('/')
-      const response=await fetch('https://raw.githubusercontent.com/'+name+'/'+commit+'/'+path,{signal:streamSignal,redirect:'error'})
-      if (!response.ok) githubFailure(response.status)
-      const buf=await readBounded(response,limits.file,'Source object exceeds 180 KB.')
+      let buf
+      if (readBlob) buf=await readBlob(oid,streamSignal)
+      else {
+        const path=id.split('/').map(encodeURIComponent).join('/')
+        const response=await fetch('https://raw.githubusercontent.com/'+name+'/'+commit+'/'+path,{signal:streamSignal,redirect:'error'})
+        if (!response.ok) githubFailure(response.status)
+        buf=await readBounded(response,limits.file,'Source object exceeds 180 KB.')
+      }
       const actual=createHash('sha1').update('blob '+buf.length+'\0').update(buf).digest('hex')
       requireValue(buf.length === size && actual === oid,'GitHub object does not match the pinned tree.',409,'COMMIT_MISMATCH')
       c.add(id,buf)
@@ -233,10 +267,10 @@ async function readScopedTree({name,commit,scope,signal,metadata}) {
   try { await Promise.all(Array.from({length:Math.min(files.length,4)},worker)) }
   finally { stop.abort() }
   const repo=c.finish()
-  repo.coverage.complete=!incomplete
+  repo.coverage.complete=!incomplete && !repo.coverage.pending
   if (incomplete) repo.notices.push('GitHub returned a partial tree. The total number of files is unknown; choose a narrower scope.')
   if (repo.coverage.reasons.remoteBudget) repo.notices.push('Remote read limit reached (160 files). Choose a narrower scope or import locally.')
-  repo.notices.push('Fetched the selected folder from the pinned Git tree. Counts cover this folder only.')
+  if (scope) repo.notices.push('Fetched the selected folder from the pinned Git tree. Counts cover this folder only.')
   return {...repo,commit}
 }
 
@@ -283,6 +317,7 @@ export async function github(url,side='head',scope='',abort) {
       }
     }
     requireValue(typeof commit === 'string' && sha.test(commit),'Could not pin this reference. Use a full commit link plus an optional folder.')
+    if (kind==='commit') requireValue(commit.startsWith(value.toLowerCase()),'GitHub resolved a different commit.',409,'COMMIT_MISMATCH')
     // Never download by floating branch after resolving the SHA.
     const res = await fetch('https://codeload.github.com/'+name+'/zip/'+commit,{signal,redirect:'error'})
     if (!res.ok) githubFailure(res.status)
@@ -294,7 +329,7 @@ export async function github(url,side='head',scope='',abort) {
       if (!scope || error.code !== 'IMPORT_LIMIT') throw error
       repo=await readScopedTree({name,commit,scope,signal,metadata})
     }
-    return {...repo,ticket,ref,side}
+    return {...repo,ticket,ref,side,connector:'github'}
   } catch (error) {
     if (error instanceof ApiError) throw error
     if (signal.aborted) throw new ApiError('GitHub import timed out or was cancelled.',408,'IMPORT_TIMEOUT',true)

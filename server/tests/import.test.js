@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32} from 'node:zlib'
 import {createHash} from 'node:crypto'
-import {folder,github,readArchive} from '../import.js'
+import {folder,github,readArchive,readScopedTree} from '../import.js'
 import {investigate} from '../investigate.js'
 import {snapshotCache} from '../snapshots.js'
+import {rank} from '../../src/investigation.js'
 
 const make = files => folder({name:'example',files})
 const commit='1'.repeat(40), base='2'.repeat(40)
@@ -185,7 +186,8 @@ test('oversized scoped archives walk truncated subtrees and verify pinned raw Gi
   const repo=await github('acme/example','head','src')
   assert.equal(repo.files['src/subdir/main.ts'],source.toString())
   assert.equal(repo.coverage.complete,true)
-  assert.equal(repo.coverage.reasons.link,1)
+  assert.equal(repo.coverage.reasons.submodule,1)
+  assert.deepEqual(repo.coverage.placeholders.find(p=>p.reason==='submodule'),{id:'src/subdir/external',reason:'submodule'})
   tamper=true
   await assert.rejects(github('acme/example','head','src'),e => e.code === 'COMMIT_MISMATCH')
 })
@@ -243,4 +245,132 @@ test('investigation adapts to unknown callback registration and user-selected bi
   const specific=investigate(repo,{id:'other.ts',question:'Where is save called?'})
   assert(specific.steps.some(s => s.line === 3 && s.id === 'other.ts' && s.caption.includes('call to save')))
   assert(!specific.steps.some(s => s.caption.includes('call to load')))
+})
+
+test('T01: HEAD moves during intake but only its resolved immutable source is read; issues only change focus',async t=>{
+  let current=commit
+  const addresses=[]
+  const files=[
+    ['app/cart.ts','import {checkout} from "./pay"\ncheckout()'],
+    ['app/pay.ts','export function checkout(){return 7}'],
+    ['ops/reconcile.py','def reconcile_invoices():\n    return 14']
+  ]
+  const title='reconcile invoices'
+  t.mock.method(globalThis,'fetch',async url=>{
+    addresses.push(url)
+    if(url.endsWith('/issues/7'))return Response.json({title})
+    if(url.endsWith('/commits/HEAD')){
+      const resolved=current
+      current=base
+      return Response.json({sha:resolved})
+    }
+    if(url.endsWith('/zip/'+commit))return new Response(archive(files,commit))
+    if(url.endsWith('/zip/'+base))return new Response(archive([['wrong.ts','throw Error("branch moved")']],base))
+    throw Error('Unexpected fixture request')
+  })
+  const local=make(Object.fromEntries(files))
+  const plain=await github('org/sample')
+  assert.equal(plain.commit,commit)
+  assert.equal(plain.ticket,null)
+  assert.equal(plain.digest,local.digest)
+  assert.equal(addresses.length,2)
+  assert(!addresses.some(a=>a.endsWith('/zip/'+base)))
+  current=commit
+  addresses.length=0
+  const issue=await github('org/sample/issues/7')
+  assert.equal(issue.ticket.title,title)
+  assert.equal(issue.ref,'HEAD')
+  assert.equal(issue.digest,plain.digest)
+  assert.deepEqual(issue.files,plain.files)
+  assert.deepEqual(issue.edges,plain.edges)
+  assert.equal(rank(issue,issue.ticket.title)[0].id,'ops/reconcile.py')
+  assert(!addresses.some(a=>a.endsWith('/zip/'+base)))
+})
+
+test('T02: mixed archived intake reconciles supported, unreadable, unknown and submodule counts; empty is not success',async ()=>{
+  const corpus=archive([
+    ['src/one.ts','import {two} from "./two"\nexport const one=two+1'],
+    ['src/two.ts','export const two=2'],
+    ['src/incomplete.ts','export const broken = {'],
+    ['tool.py','def run():\n    return 3'],
+    ['native/main.cpp','#include "shared.hpp"\nint calc(){return 3;}'],
+    ['native/shared.hpp','struct Shared {};'],
+    ['README.md','# fixture'],
+    ['links/dependency','abc',0xe000],
+    ['other.xyz','unknown'],
+    ['bad.txt',Buffer.from([0xff])],
+    ['bin.txt',Buffer.from([0,1,2])],
+  ])
+  const first=await readArchive(corpus,'mixed',commit)
+  const counts=first.coverage
+  assert.equal(counts.enumerated,11)
+  assert.equal(counts.selected,7)
+  assert.equal(counts.enumerated,counts.selected+counts.excluded+counts.unreadable+counts.pending)
+  assert.deepEqual(counts.reasons,{submodule:1,unsupported:1,encoding:1,binary:1})
+  assert(first.edges.some(e=>e.source==='src/one.ts'&&e.target==='src/two.ts'))
+  assert(first.edges.some(e=>e.source==='native/main.cpp'&&e.target==='native/shared.hpp'))
+  assert.equal(first.nodes.find(n=>n.id==='tool.py')?.language,'Python')
+  assert.equal(first.nodes.find(n=>n.id==='src/incomplete.ts')?.analysis,'partial')
+  assert(first.notices.some(note=>note.includes('Syntax errors')))
+  await assert.rejects(readArchive(archive([]),'empty',commit),/No supported text/)
+  await assert.rejects(readArchive(archive([['bin.txt',Buffer.from([0,1])]]),'binary-only',commit),/No supported text/)
+})
+
+test('GitHub marks a capped tree incomplete even if the provider listed every file',async()=>{
+  const oid=createHash('sha1').update('blob 1\0x').digest('hex')
+  const tree=Array.from({length:161},(_,i)=>({path:i+'.txt',type:'blob',mode:'100644',sha:oid,size:1}))
+  const repo=await readScopedTree({name:'org/project',commit,scope:'',signal:new AbortController().signal,
+    metadata:async()=>({tree}),readBlob:async()=>Buffer.from('x')})
+  assert.equal(repo.coverage.selected,160)
+  assert.equal(repo.coverage.pending,1)
+  assert.equal(repo.coverage.complete,false)
+})
+
+test('JS evidence matches LF-delimited viewer lines without changing CR or Unicode source bytes',()=>{
+  const files={
+    'main.js':"// import\rimport {run} from './work'\n// call\u2028run()\r\nimport './missing'",
+    'work.js':'// old-style break\rexport function run() {return 1}'
+  }
+  const repo=make(files)
+  for(const node of repo.nodes) {
+    assert.equal(repo.files[node.id],files[node.id])
+    assert.equal(node.hash,createHash('sha256').update(files[node.id]).digest('hex'))
+    assert.equal(node.lines,files[node.id].split('\n').length)
+  }
+  assert.equal(repo.edges[0].line,1)
+  assert.equal(repo.calls[0].line,2)
+  assert.equal(repo.unresolved[0].line,3)
+  assert.deepEqual(repo.nodes.find(n=>n.id==='work.js').symbols,[{name:'run',line:1}])
+  const answer=investigate(repo,{id:'work.js',question:'who calls run?'})
+  assert(answer.steps.every(s=>s.line>=1 && s.line<=files[s.id].split('\n').length))
+})
+
+test('CommonJS directory loads prefer their indexed main after a direct file check',()=>{
+  const repo=make({
+    'main.cjs':"require('./declared');\nrequire('./fallback');\nrequire('./file');\nrequire('./file/');\nrequire('./unsafe');",
+    'main.mjs':"import './declared';",
+    'declared/package.json':'{"main":"./start.js","module":"./esm.js"}',
+    'declared/start.js':'','declared/index.js':'','declared/esm.js':'',
+    'fallback/package.json':'{"main":"./missing.js"}','fallback/index.js':'',
+    'file.js':'','file/package.json':'{"main":"./start.js"}','file/start.js':'','file/index.js':'',
+    'unsafe/package.json':'{"main":"../declared/esm.js"}','unsafe/index.js':''
+  })
+  assert.deepEqual(repo.edges.filter(e=>e.source==='main.cjs').map(e=>[e.target,e.line]),[
+    ['declared/start.js',1],['fallback/index.js',2],['file.js',3],['file/start.js',4],['unsafe/index.js',5]
+  ])
+  assert.deepEqual(repo.edges.filter(e=>e.source==='main.mjs').map(e=>e.target),['declared/index.js'])
+})
+
+test('script imports do not invent Python edges or mix ESM and CommonJS source families',()=>{
+  const repo=make({
+    'main.ts':'import "./helpers"\nimport "./esm.mjs"\nimport "./common.cjs"\nimport "./wrong.mjs"\nimport "./typed.js"\nimport "./dir/"\nimport "./explicit.js"',
+    'helpers.py':'pass','helpers/__init__.py':'pass',
+    'esm.ts':'','esm.mts':'','common.ts':'','common.cts':'','wrong.ts':'','typed.ts':'','dir/index.ts':'',
+    'explicit.js':'','explicit.ts':''
+  })
+  // This approximate static index preserves an actual explicit file, not a
+  // compiler-config-dependent replacement when both source and output exist.
+  assert.deepEqual(repo.edges.map(e=>[e.target,e.line]),[['esm.mts',2],['common.cts',3],['typed.ts',5],
+    ['dir/index.ts',6],['explicit.js',7]])
+  assert.deepEqual(repo.unresolved.map(e=>e.spec),['./helpers','./wrong.mjs'])
 })
