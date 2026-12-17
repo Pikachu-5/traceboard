@@ -20,9 +20,20 @@ the open repository. Each can send up to six fresh excerpts and their links
 to US Bedrock. Decision notes still require individual selection. Review
 again to exclude excerpts from one turn. Revoke access to restore the prompt.
 
-**Narrate** uses a local browser speech voice. It reads cited explanations
-as the tour reaches each target. If a voice is unavailable, the captions
-remain visible. Starting the mic stops the typed tour. Voice, interpretation
+Choose a **Lesson voice** and toggle **Narrate** before submitting a
+question. Olivia is the default when Polly is enabled. Change voices during
+playback to restart the current cue. Only the spoken caption goes to Amazon
+Polly in Sydney. It can include filenames and short code fragments. The
+browser caches up to 12 clips in memory for the board. **Device voice**
+uses an installed speech voice and makes no Polly request. If speech fails,
+the captions remain visible.
+
+For a local server, enable both TRACEBOARD_BEDROCK=1 and TRACEBOARD_POLLY=1
+with an identity allowed to synthesize speech in Sydney. The server accepts
+only captions from an authenticated user's own pinned lesson for up to 30
+minutes and reserves up to 20,000 characters per process, including failed
+attempts. A restart resets this allowance. The lesson voice setting does
+not affect live microphone conversations. Starting the mic stops the typed tour. Voice, interpretation
 of ink images and patches have their own send controls.
 
 ## How to use the connected version

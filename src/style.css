@@ -201,3 +201,8 @@ nav summary svg:first-child,.starts summary svg,.coverage summary svg{width:14px
 
 .source-peek{border-top:1px solid var(--line,#dae1eb)}
 .source-peek pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.lesson-voices{display:grid;gap:6px;padding:10px 12px;border:1px solid #d9c9f4;background:#f8f4ff;border-radius:10px}
+.lesson-voices label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;flex-wrap:wrap}
+.lesson-voices select{max-width:100%;min-width:0;padding:6px;border:1px solid #c9b3e9;border-radius:6px;background:white}
+.lesson-voices small{line-height:1.45;color:#524762}

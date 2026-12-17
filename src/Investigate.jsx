@@ -3,6 +3,7 @@ import {BookPlus,Eye,EyeOff,Route,Square,Volume2,VolumeX,WandSparkles,X} from 'l
 import {evidence,sensitive,validateAnswer} from './investigation.js'
 import {reviewedLinks,matchingDecisions,disclosure} from './agentContext.js'
 import {leaf,reviewedModel,supports} from './workspace.js'
+import {cloudSpeaker} from './lesson.js'
 import Voice from './Voice.jsx'
 
 export default function Investigate({
@@ -11,6 +12,18 @@ export default function Investigate({
   setSpeakingFocus,speaker,setSpeaker,onPlan,cancelRequest,pendingVoice,memory,onVoiceTranscript,onVoiceInterrupt
 }) {
   const ai=supports(repo,'text')
+  const voices=repo.capabilities?.voices
+  const audio=useRef(null)
+  const [voice,selectVoice]=useState(voices?.Olivia?'Olivia':'device')
+  useEffect(()=>()=>audio.current?.close(),[])
+  function enableSpeaker(next){
+    if(next==='device'){setSpeaker(true);return}
+    try{
+      audio.current??=cloudSpeaker(repo,post)
+      const speak=audio.current.select(next)
+      setSpeaker(()=>speak)
+    }catch{setIssue({message:'Audio unavailable. Try the device voice.'})}
+  }
   const [trusted,trust]=useState(false),[voiceLive,setVoiceLive]=useState(false)
   const [packs,review]=useState([])
   const [issue,setIssue]=useState(null),[busy,wait]=useState('')
@@ -119,10 +132,21 @@ export default function Investigate({
   }
   return <div className="panel-body trace-panel">
     <div className="row"><h3>Investigate</h3>
-      {ai&&<button type="button" disabled={voiceLive||!window.speechSynthesis} aria-pressed={speaker&&!voiceLive}
-        title="Read typed answers aloud with a device voice" onClick={()=>setSpeaker(!speaker)}>
+      {ai&&<button type="button" disabled={voiceLive||(voice==='device'&&!window.speechSynthesis)} aria-pressed={!!speaker&&!voiceLive}
+        title="Read typed answers aloud" onClick={()=>speaker?setSpeaker(false):enableSpeaker(voice)}>
         {speaker&&!voiceLive?<Volume2/>:<VolumeX/>} Narrate</button>}
     </div>
+    {ai&&voices&&!voiceLive&&<div className="lesson-voices">
+      <label>Lesson voice <select aria-label="Lesson voice" value={voice} onChange={event=>{
+        const next=event.target.value
+        selectVoice(next)
+        if(speaker)enableSpeaker(next)
+      }}>
+        {Object.entries(voices).map(([name,accent])=><option key={name} value={name}>{name} · {accent}</option>)}
+        <option value="device">Device voice</option>
+      </select></label>
+      <small>{voice==='device'?'Uses an installed voice.':'Narrate sends explanation text to Amazon Polly in Sydney. Charges apply.'}</small>
+    </div>}
     {selection.length>0&&<div className="selection">
       <div className="row"><strong>{pair?'Selected link':selection.length+' in selection'}</strong><button aria-label="Clear selection" onClick={clearSelection}><X/></button></div>
       {selection.map(path=><button key={path} onClick={()=>open(path,1,'trace')}>{path}</button>)}

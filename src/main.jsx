@@ -248,7 +248,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,open,post,chooseEdge,board,dispatch,selection,plan}} setSelection={select}
-          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={speaker&&tab==='trace'&&!covered} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
+          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={tab==='trace'&&!covered?speaker:false} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
           inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} insightRuns={insightRuns}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);trace(caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>

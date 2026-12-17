@@ -183,7 +183,7 @@ export function useCanvasTour({
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
   })
-  return {guide,speaker,speechError:()=>warn('Device narration unavailable. Check your installed voices or read the captions.'),following,free,toggle,undo,stop,advance,resume,error,
+  return {guide,speaker,speechError:message=>warn(message||'Device narration unavailable. Check your installed voices or read the captions.'),following,free,toggle,undo,stop,advance,resume,error,
     dismiss:()=>warn(''),latest,timer,generation}
 }
 
@@ -203,7 +203,7 @@ export function useTourTiming(tour,graph,ready,controls) {
       if (last) latest.current.stop(false)
       else latest.current.advance()
     }
-    const cancel=spoken?null:narrate(cue,()=>{spoken=true;proceed()},tour.speechError)
+    const cancel=spoken?null:(tour.speaker===true?narrate:tour.speaker)(cue,()=>{spoken=true;proceed()},tour.speechError)
     const reading=cue?Math.min(8000,1000+cue.length*32):0
     timer.current=setTimeout(()=>{elapsed=true;proceed()},guide.immediate?0:Math.max(delay(guide.action),reading))
     return ()=>{clearTimeout(timer.current);cancel?.()}
