@@ -1,6 +1,17 @@
 # Private demo deployment notes
 
-Status is local synthesis only. The demo uses Node HTTP and WebSockets with CloudFront VPC origin, an internal ALB and one ECS Fargate task. This substitutes for the proposed Amplify and FastAPI split. One origin serves the UI, API and voice. AWS documents [WebSocket support for CloudFront VPC origins](https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-cloudfront-websockets-vpc-origins/).
+The demo uses Node HTTP and WebSockets with a CloudFront VPC origin, an internal ALB and one ECS Fargate task. One origin serves the UI, API and voice. AWS documents [WebSocket support for CloudFront VPC origins](https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-cloudfront-websockets-vpc-origins/).
+
+### Isolated Sydney release
+
+For an account without shared CDK infrastructure, the optional `TRACEBOARD_RELEASE_ASSETS=1` mode uses a dedicated private file bucket and the local CLI identity for publishing. Keep the generated files and all release inputs out of Git. Inspect [the execution role and asset bucket](release-assets.mjs) before provisioning. This mode requires a separate CloudFormation stack named `TraceboardRelease` in Sydney. Its named role trusts CloudFormation for the `TraceboardDemo` stack in that account. The app task never assumes this role.
+
+1. Run the offline gate below, then build, smoke-test and push a private ECR image. Record its registry digest. Resolve the origin-facing prefix list and approved owner. Set the deadline once for the full deployment window, including retries.
+2. Generate the support template with `node infra/release-assets.mjs > output/release-assets.json` in PowerShell 7. Review the named IAM capability and provision the support stack. Set `TRACEBOARD_RELEASE_ASSETS=1` and `CDK_OUTDIR=cdk.out/release`, then synthesize, preflight and diff this isolated assembly.
+3. Publish the assembly with `npx cdk-assets -p cdk.out/release/TraceboardDemo.assets.json publish`. Use the manifest's template object URL for the CloudFormation change set. Pass the dedicated `TraceboardRelease-Execution` role, the inputs below and `EnableBedrock=0`. Inspect the change set before execution. For a model-only update use the previous template and parameters, changing only `EnableBedrock`. Keep rollback enabled.
+4. Verify the scheduler target matches the exact stack ID and deadline. The schedule removes the application stack only. After deletion completes, confirm the bucket and registry have no unrelated content, remove this release's assets, image and empty repository, then delete `TraceboardRelease`. Removing the role prematurely can prevent application teardown. Check for residual demo logs.
+
+The rest of this guide describes the default shared-bootstrap path. Use only one release path per stack.
 
 Run npm run synth to generate cdk.out/TraceboardDemo.template.json. This does not create AWS resources. Hosting, ECR, Cognito and storage default to Sydney (ap-southeast-2). Set TRACEBOARD_HOST_REGION to us-east-1 only for an account that permits hosting there. Confirm the [AWS project region](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html) before publishing the image. Approved Bedrock requests use us-east-1 and the US inference profiles regardless of hosting region. Never use a real email in source or commit deployment artifacts.
 

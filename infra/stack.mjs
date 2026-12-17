@@ -1,11 +1,18 @@
 import {App,Aws,Stack,Duration,RemovalPolicy,CfnParameter,CfnCondition,Fn,CfnOutput,Tags,aws_ec2 as ec2,aws_ecs as ecs,aws_elasticloadbalancingv2 as elb,aws_cloudfront as cf,aws_cloudfront_origins as origins,aws_logs as logs,aws_s3 as s3,aws_dynamodb as db,aws_cognito as auth,aws_budgets as budgets,aws_iam as iam,aws_scheduler as scheduler,aws_sqs as sqs,aws_stepfunctions as sfn,aws_stepfunctions_tasks as tasks} from 'aws-cdk-lib'
 
 import {addHostedExperiments} from './experiments.mjs'
+import {CliCredentialsStackSynthesizer} from 'aws-cdk-lib'
 
 const app=new App({outdir:process.env.CDK_OUTDIR || 'cdk.out'})
 const hostingRegion=process.env.TRACEBOARD_HOST_REGION || 'ap-southeast-2'
 if(!['ap-southeast-2','us-east-1'].includes(hostingRegion)) throw Error('Unsupported Traceboard hosting region')
-const stack=new Stack(app,'TraceboardDemo',{env:{region:hostingRegion}})
+// Optional isolated release bucket. Assets are published with the signed-in
+// CLI identity and the change set uses a dedicated CloudFormation role.
+const isolated=process.env.TRACEBOARD_RELEASE_ASSETS==='1'
+const stack=new Stack(app,'TraceboardDemo',{env:{region:hostingRegion},
+  synthesizer:isolated?new CliCredentialsStackSynthesizer({
+    fileAssetsBucketName:'traceboard-demo-assets-${AWS::AccountId}-${AWS::Region}'
+  }):undefined})
 Tags.of(stack).add('Project','TraceboardDemo')
 const email=new CfnParameter(stack,'OwnerEmail',{type:'String',noEcho:true,allowedPattern:'[^ @]+@[^ @]+'}).valueAsString
 // Supply the regional AWS-managed origin-facing IPv4 list, never a CIDR.
