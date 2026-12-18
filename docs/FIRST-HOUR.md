@@ -5,7 +5,7 @@ Traceboard starts with the question a new contributor can actually ask: **Where 
 The product distinguishes three things:
 
 - **Source evidence** is a line from this indexed revision.
-- **Learned notes** are source-backed summaries, not verified runtime behavior or confirmed engineering decisions. They are private by default and bound to the repository plus its exact revision. Locally they are kept in the same browser and can be cleared or turned off. In a hosted workspace, explicitly enable account memory in the Memory panel before facts are retained.
+- **Learned notes** are source-backed summaries, not verified runtime behavior or confirmed engineering decisions. They are private by default and bound to the repository plus its exact revision. Locally they are kept in the same browser and can be cleared or turned off. In a hosted workspace, explicitly enable account memory in the Memory panel before facts are retained. Hosted notes expire in three days or at deployment expiry, whichever comes first. Private GitHub App imports and deployments with governed retention stay session-only.
 - **Handoff** is a Bedrock-written report from the discussion and the evidence reviewed for that request. It is a draft, never an automatic message or source edit. The preview stays in the tab; use Download handoff to keep a copy.
 
 The local preview uses the source index when Bedrock is not configured. It does not fabricate an AI report. The browser and runtime tests can exercise model output with a simulated transport without calling AWS. Live configuration, billing, and availability must be verified separately.
