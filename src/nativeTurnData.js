@@ -1,3 +1,4 @@
+import {compatibleFacts} from './repoLearning.js'
 import {evidence,sensitive} from './investigation.js'
 import {reviewedLinks} from './agentContext.js'
 import {validateActionPlan,actionTargets} from './canvasActions.js'
@@ -31,7 +32,9 @@ export function approvedBody(repo,review){
   const hasBoard=board.focus||board.selected.length
   const sentHistory=includeHistory?history:[]
   if(sentHistory.some(m=>sensitive(m.text)))throw Error('The selected conversation contains possible credentials.')
-  return {...pinOf(repo),turnMode:'canvas',consent:true,requestId:crypto.randomUUID(),question,context:JSON.stringify(packs),
+  const facts=review.includeLearning?compatibleFacts(review.facts||[],packs):[]
+  return {...pinOf(repo),turnMode:review.handoff?'handoff':'canvas',...(review.orientation?{orientation:true}:{}),
+    ...(facts.length?{learningContext:facts,learningConsent:true}:{}),consent:true,requestId:crypto.randomUUID(),question,context:JSON.stringify(packs),
     linksConsent:!!review.includeLinks&&reviewedLinks(repo,packs).length>0,...(hasBoard?{board,boardConsent:true}:{}),
     ...(sentHistory.length?{history:sentHistory,historyConsent:true}:{})}
 }
@@ -55,4 +58,42 @@ export function readReply(repo,wire,model,packs=[]){
   const text=model?wire.text.slice(0,5000):noMatch?'No direct match in the index. These lines are starting points, not an answer.':
     (steps.find(s=>s.label==='static'&&/ (imports|references) /.test(s.caption))?.caption||steps[0].caption)
   return {model,replyKind,text,steps,plan,kind:model?'Model interpretation':'Static investigation'}
+}
+
+// Recreate only the bounded source windows this session explored. Never send
+// the whole index, raw ink, decision author, or transcript as report context.
+export function reportPacks(repo,turns,facts,focus){
+  const candidates=[...turns.filter(t=>t.status==='done').reverse().flatMap(t=>t.steps||[]),...(focus?[focus]:[]),...facts.slice().reverse()]
+  const seen=new Set(),packs=[]
+  for(const s of candidates){
+    if(!s||!Object.hasOwn(repo.files,s.id)||seen.has(s.id)||!Number.isSafeInteger(s.line)||s.line<1)continue
+    const lines=repo.files[s.id].split('\n');if(s.line>lines.length)continue
+    const start=Math.max(0,s.line-6),window=lines.slice(start,start+18)
+    if(sensitive(s.id+'\n'+window.join('\n')))continue
+    const p={key:'E'+(packs.length+1),id:s.id,line:s.line,text:window.map((line,i)=>(i+start+1)+' '+line.slice(0,100)).join('\n')}
+    if(new TextEncoder().encode(JSON.stringify([...packs,p])).length>15500)continue
+    seen.add(s.id);packs.push(p);if(packs.length===6)break
+  }
+  return packs
+}
+const sections=['Start here','How it fits','Next steps','Open questions']
+const safeOutput=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max&&!sensitive(s)&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(s)
+export function readHandoff(repo,wire,packs){
+  const data=wire?.handoff
+  if(!data||wire.provenance?.provider!=='bedrock'||wire.revision!==repo.revision||wire.digest!==repo.digest||(wire.commit??null)!==(repo.commit??null))throw Error('Bedrock did not return a report for this revision.')
+  if(!safeOutput(data.title,100)||!Array.isArray(data.sections)||data.sections.length<1||data.sections.length>4||data.sections[0]?.heading!=='Start here'||
+     new Set(data.sections.map(s=>s?.heading)).size!==data.sections.length)throw Error('The report was incomplete. No report was saved.')
+  for(const s of data.sections){
+    if(!sections.includes(s.heading)||!Array.isArray(s.items)||s.items.length<1||s.items.length>3)throw Error('The report had an unsupported section.')
+    for(const i of s.items){
+      if(!safeOutput(i?.text,420)||!Array.isArray(i.citations)||!i.citations.length||i.citations.length>3||
+        i.citations.some(c=>!Number.isSafeInteger(c?.line)||!packs.some(p=>p.id===c.id&&p.text.split('\n').some(t=>t.startsWith(c.line+' ')))))throw Error('The report cited unreviewed source. Nothing was displayed.')
+    }
+  }
+  return data
+}
+export function approvalSignature(repo,r){
+  // Only this exact source, selection and link set can be reused. Deliberately
+  // exclude history/memory: those can only be sent with an explicit review.
+  return JSON.stringify([pinOf(repo),r.packs,boardKeys(r.packs,r.focus,r.selection),r.includeLinks?reviewedLinks(repo,r.packs):[]])
 }
