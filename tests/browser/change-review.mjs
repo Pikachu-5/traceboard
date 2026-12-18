@@ -1,5 +1,5 @@
 // npm run build && node tests/browser/change-review.mjs
-// Keep notebook and tools usable without making them stages in the default canvas.
+// Default intern workflow with real local source and no model or authoring form.
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {chromium} from 'playwright'
@@ -39,28 +39,23 @@ try{
   await page.goto(origin)
   const composer=page.getByRole('textbox',{name:'Message Traceboard'})
   await composer.waitFor()
+  await button(page,'Show me where to start').waitFor()
   assert.equal(await page.getByRole('group',{name:'Inspector views'}).count(),0)
-  await button(page,'Project notebook').click()
-  await page.getByRole('region',{name:'Handoff notebook'}).waitFor()
-  await composer.waitFor()
-  await button(page,'Close panel').click()
-  await button(page,'Explore repo').click()
-  await page.locator('svg.diagram .box').first().waitFor()
-  await page.getByRole('textbox',{name:'Ask about this map'}).fill('Where does the cart get its total?')
-  const done=page.waitForResponse(r=>r.url().endsWith('/api/investigate')&&r.ok())
-  await button(page,'Investigate map').click()
-  const outcome=await (await done).json()
+  const first=page.waitForResponse(r=>r.url().endsWith('/api/investigate')&&r.ok())
+  await button(page,'Show me where to start').click()
+  const outcome=await (await first).json()
   assert(outcome.steps.some(s=>s.id==='src/cart.js'||s.id==='src/orders.js'))
-  const advanced=page.getByRole('group',{name:'Inspector views'})
-  await button(advanced,'Plan').click()
-  await page.getByLabel('Proposed change').waitFor()
-  await button(advanced,'Patch').click()
-  await page.getByLabel('Proposed source').waitFor()
-  await button(page,'Shared canvas').click()
+  await page.getByRole('button',{name:/^Open source .*:[0-9]+$/}).first().waitFor()
+  await button(page,'Handoff').click()
+  const handoff=page.getByRole('dialog',{name:'Engineer handoff'})
+  await handoff.getByText('Bedrock is off. No report was generated.',{exact:true}).waitFor()
+  assert.equal(await handoff.getByRole('textbox').count(),0,'the handoff is a report, never a manual decision form')
+  assert.equal(await page.getByRole('region',{name:'Handoff notebook'}).count(),0)
+  await button(handoff,'Close handoff').click()
+  await handoff.waitFor({state:'hidden'})
   await composer.waitFor()
-  assert.equal(await page.getByRole('group',{name:'Inspector views'}).count(),0)
   assert.deepEqual(errors,[])
-  console.log('PASS: notebook and advanced tools remain available without a required trace/plan/patch flow')
+  console.log('PASS: real repo first step and honest no-model handoff, no decision forms or outbound calls')
 }finally{
   await browser?.close()
   await new Promise(done=>server.close(done))

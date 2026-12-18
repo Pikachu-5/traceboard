@@ -58,6 +58,7 @@ try {
     return readFile(await (await done).path(),'utf8')
   }
   await page.goto(origin)
+  await page.getByLabel('Workspace options',{exact:true}).click()
   await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await button('math.mjs').first().click()
   await page.getByRole('group',{name:'Inspector views'}).getByRole('button',{name:'Patch'}).click()

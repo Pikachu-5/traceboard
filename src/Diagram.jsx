@@ -132,7 +132,7 @@ const toolset=[
 export default function Diagram({
   shelf,insightRuns,
   repo,cursor,open,post,chooseEdge,board,dispatch,setSelection,selection,steps,proposal,plan,
-  actionPlan,lesson,speaker,speakingFocus,onCancelPlan,onOpenSource=open,onSketch,inspectorTab,onRestoreView
+  actionPlan,lesson,speaker,speakingFocus,onCancelPlan,onOpenSource=open,onSketch,onInkTarget,renderTools,inspectorTab,onRestoreView
 }) {
   const [raw,setRaw]=useState(null),[error,setError]=useState('')
   const [tool,choose]=useState('inspect'),[pin,movePin]=useState(null)
@@ -364,6 +364,7 @@ export default function Diagram({
     if(choices.length>1){setChoices(choices);return}
     if(targets.length){
       setSelection(targets,edge)
+      if(d.mode!=='lasso'&&d.mode!=='label')onInkTarget?.(targets,edge)
       setHint(truncated?'First 12 files selected. Narrow the lasso to refine.':edge?'Connection selected. Ask a question below.':targets.length+' selected. Ask a question below.')
     }else if(d.mode==='lasso') setHint(grouped?'Open a folder before selecting files.':'Circle the center of a file or a link.')
   }
@@ -397,6 +398,7 @@ export default function Diagram({
         const points=[[x-5,y-5],[x+width+5,y+height+5]].map(p=>p.map(clamp))
         dispatch({type:'mark',mark:{type:'box',points,anchor:id}})
         setSelection([id])
+        onInkTarget?.([id])
       }else{
         const first=nodes.find(n=>n.id===arrowStart)
         if(!first){startArrow(id);setHint('');return}
@@ -404,6 +406,7 @@ export default function Diagram({
         startArrow(null)
         dispatch({type:'mark',mark:{type:'arrow',points:[center(first).map(clamp),center(node).map(clamp)]}})
         setSelection([first.id,id])
+        onInkTarget?.([first.id,id])
       }
       return
     }
@@ -424,10 +427,7 @@ export default function Diagram({
     if(e.key==='-')zoom(.8)
     if(e.key==='0')fit()
   }
-  const linkHint=links.some(e=>e.kind==='inferred')
-  return <>
-    <div className="map-head">
-      <div className="tools" role="group" aria-label="Drawing tools">
+  const tools=<div className="tools" role="group" aria-label="Drawing tools">
         {toolset.map(([name,title,Icon])=><button key={name} title={title+(name==='box'?' (B on a file)':name==='arrow'?' (A on each endpoint)':'')} aria-label={title} aria-pressed={tool===name} onClick={()=>{startArrow(null);live.reset();choose(name);showSketch(false)}}><Icon/></button>)}
         <i/>
         <button title="Undo" aria-label="Undo" disabled={!board.past.length} onClick={()=>dispatch({type:'undo'})}><Undo2/></button>
@@ -435,6 +435,10 @@ export default function Diagram({
         <button title="Clear drawings and positions on this layer" aria-label="Reset layer" disabled={!ink.length&&!pins.length} onClick={()=>dispatch({type:'reset'})}><Trash2/></button>
         <button title="Export visible layer as SVG" aria-label="Export SVG" onClick={exportSvg}><Download/></button>
       </div>
+  const linkHint=links.some(e=>e.kind==='inferred')
+  return <>
+    <div className="map-head">
+      {renderTools?renderTools(tools):tools}
       <div className="map-actions">
         <LiveJoin live={live}/>
         <InsightToggle state={insights}/>
@@ -481,7 +485,7 @@ export default function Diagram({
     </svg>
     {choices&&<ChooseConnection choices={choices} onChoose={edge=>{
       setChoices(null)
-      if(edge)setSelection([edge.source,edge.target],edge)
+      if(edge){const ids=[edge.source,edge.target];setSelection(ids,edge);onInkTarget?.(ids,edge)}
     }}/>}
     {(arrowStart||hint)&&<div className="hint" role="status">{arrowStart?'Arrow from '+leaf(arrowStart)+'. Tab to another file and press A, or Escape to cancel.':hint}</div>}
     <div className="map-bottom">
