@@ -5,6 +5,7 @@ import {sha256} from './analyze.js'
 import {sensitive as sensitiveExcerpt} from '../src/investigation.js'
 import {reviewedLinks} from '../src/agentContext.js'
 import {groundedPlan,resolveRequests} from './agentPlans.js'
+import {approvedCanvasContext,canvasInstruction,groundCanvasTurn} from './canvasTurn.js'
 import {modelUsage} from './modelGate.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
@@ -119,11 +120,12 @@ export async function sketch(body,signal,meter) {
   return {caption:output.caption,index:output.index,usage}
 }
 
-export function reviewedExcerpts(repo,context) {
+export function reviewedExcerpts(repo,context,allowEmpty=false) {
   requireValue(typeof context === 'string' && context.length <= 16_000,'Review at most 16,000 characters of excerpts.')
   let packs
   try { packs = JSON.parse(context) } catch { throw new ApiError('Invalid reviewed excerpts.') }
-  requireValue(Array.isArray(packs) && packs.length >= 1 && packs.length <= 6,'Select one to six source excerpts.')
+  requireValue(Array.isArray(packs) && (allowEmpty||packs.length>=1) && packs.length<=6,
+    allowEmpty?'Review at most six source excerpts.':'Select one to six source excerpts.')
   const keys = new Set()
   for (const pack of packs) {
     requireValue(pack && typeof pack.key === 'string' && /^E[1-9]\d?$/.test(pack.key) && !keys.has(pack.key) &&
@@ -185,11 +187,16 @@ function groundAnswer(output,repo,{keys,packs},question,links) {
 
 export async function ask(body,repo,signal,meter) {
   consent(body); question(body.question)
-  const reviewed=reviewedExcerpts(repo,body.context)
+  const canvas=body.turnMode==='canvas'
+  requireValue(canvas||body.turnMode===undefined,'Unknown turn mode.')
+  if(canvas)requireValue(body.revision===repo.revision&&body.digest===repo.digest&&
+    Object.hasOwn(body,'commit')&&body.commit===(repo.commit??null),'The source changed. Review the current revision.',409,'STALE_REVISION')
+  const reviewed=reviewedExcerpts(repo,body.context,canvas)
   const decisions=reviewedDecisions(body)
   const links=body.linksConsent===true?reviewedLinks(repo,reviewed.packs):[]
   const prompt=body.question
-  const payload={question:prompt,context:reviewed.packs,links,...(decisions.length?{decisions}:{})}
+  const payload={question:prompt,context:reviewed.packs,links,...(decisions.length?{decisions}:{}),
+    ...(canvas?approvedCanvasContext(body,reviewed.keys,safeCaption):{})}
   // Keep Strands out of the free, offline startup path. Never retry a failed
   // graph as a direct call: one approval, at most one metered Converse.
   const {investigationGraph}=await import('./strands.js').catch(()=>{
@@ -197,14 +204,15 @@ export async function ask(body,repo,signal,meter) {
   })
   const {report,review,usage,toolResults,graphSteps}=await investigationGraph({
     repo,question:prompt,decisions,signal,
-    invoke:abort=>converse('text',instruction,[{text:JSON.stringify(payload)}],8192,abort,meter),
-    ground:output=>groundAnswer(output,repo,reviewed,prompt,links)
+    invoke:abort=>converse('text',canvas?canvasInstruction:instruction,[{text:JSON.stringify(payload)}],8192,abort,meter),
+    ground:output=>canvas?groundCanvasTurn(output,repo,reviewed,prompt,links,safeCaption):groundAnswer(output,repo,reviewed,prompt,links)
   })
   const {steps,citations,plan,requests,actions}=review
   return {...report,answer:JSON.stringify({steps:citations}),plan,usage,toolResults,steps,
+    ...(canvas?{replyKind:review.replyKind,text:review.text}:{}),
     provenance:{provider:'bedrock',model:models.text,region,actions,orchestration:'strands-graph',
       strategy:report.provenance.strategy,executed:false},
-    budget:{...report.budget,modelCalls:1,modelCallLimit:1,actions:plan.actions.length,toolRequests:requests.length,graphSteps}}
+    budget:{...report.budget,modelCalls:1,modelCallLimit:1,actions:plan?.actions.length??0,toolRequests:requests.length,graphSteps}}
 }
 
 export function buildProposal(id,source,output,revision) {
