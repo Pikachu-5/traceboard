@@ -35,4 +35,3 @@ export function readShelf(repo) {
       'Saved notes are unavailable. Changes stay in this tab. Export before leaving.'}
   }
 }
-
