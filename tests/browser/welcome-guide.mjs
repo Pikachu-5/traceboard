@@ -114,7 +114,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
   await capture(phone,'welcome-phone')
   await button(intro(phone),'Next').click()
   await button(intro(phone),'Next').click()
-  await intro(phone).getByRole('heading',{name:'Sketch, then share'}).waitFor()
+  await intro(phone).getByRole('heading',{name:'Keep working together'}).waitFor()
   assert(await intro(phone).evaluate(el=>el.scrollWidth===el.clientWidth))
   await button(intro(phone),'Open a repo').click()
   await phone.getByRole('dialog',{name:'Open repository'}).waitFor({state:'visible'})

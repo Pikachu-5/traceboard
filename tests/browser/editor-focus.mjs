@@ -62,7 +62,7 @@ try {
   await page.getByLabel('Ask about this map').fill('Show me the source for lookup')
   await btn('Investigate map').click()
   await page.getByLabel('Action number').filter({hasText:'1 / 2'}).waitFor()
-  await btn('Sketch change').click()
+  await switchTo('Plan')
   await page.getByLabel('Proposed change').selectOption('insert')
   const draft=page.getByLabel('New component or route')
   await draft.fill('Cache')

@@ -1,9 +1,6 @@
 # First-visit guide
 
-The welcome dialog teaches the first task, not every product feature. Its
-three sample views show **Open repo**, **Trace this change**, and
-**Sketch change → Share handoff**. The final action opens the existing repository
-picker; it does not upload, run code, enable the mic or call a model.
+The welcome dialog shows how to open a repository, ask a question on the shared canvas, and steer the same conversation with a follow-up. The final action opens the repository picker. It does not upload source, run code, enable the mic, or call a model.
 
 People can skip or press Escape from any automatic step. The **Help: quick
 tour** button in the toolbar always replays it without resetting or claiming

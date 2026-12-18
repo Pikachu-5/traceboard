@@ -77,7 +77,7 @@ try {
   await page.getByText(/Local checks requested by AI/).click()
   await page.getByText('Files referenced here',{exact:true}).waitFor()
   await page.getByRole('group',{name:'Canvas walkthrough'}).waitFor()
-  await button('Undo AI turn').click()
+  await button('Undo canvas turn').click()
   await button('Review for AI').click()
   await send.click()
   await page.getByText(/Reused answer/).waitFor()
