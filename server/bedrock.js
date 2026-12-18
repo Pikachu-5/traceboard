@@ -6,6 +6,7 @@ import {sensitive as sensitiveExcerpt} from '../src/investigation.js'
 import {reviewedLinks} from '../src/agentContext.js'
 import {groundedPlan,resolveRequests} from './agentPlans.js'
 import {approvedCanvasContext,canvasInstruction,groundCanvasTurn} from './canvasTurn.js'
+import {groundHandoff,handoffInstruction,orientationHints,reviewedLearning} from './internGuide.js'
 import {modelUsage} from './modelGate.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
@@ -187,16 +188,27 @@ function groundAnswer(output,repo,{keys,packs},question,links) {
 
 export async function ask(body,repo,signal,meter) {
   consent(body); question(body.question)
-  const canvas=body.turnMode==='canvas'
-  requireValue(canvas||body.turnMode===undefined,'Unknown turn mode.')
-  if(canvas)requireValue(body.revision===repo.revision&&body.digest===repo.digest&&
+  const canvas=body.turnMode==='canvas',handoff=body.turnMode==='handoff'
+  requireValue(canvas||handoff||body.turnMode===undefined,'Unknown turn mode.')
+  if(canvas||handoff)requireValue(body.revision===repo.revision&&body.digest===repo.digest&&
     Object.hasOwn(body,'commit')&&body.commit===(repo.commit??null),'The source changed. Review the current revision.',409,'STALE_REVISION')
   const reviewed=reviewedExcerpts(repo,body.context,canvas)
   const decisions=reviewedDecisions(body)
   const links=body.linksConsent===true?reviewedLinks(repo,reviewed.packs):[]
   const prompt=body.question
   const payload={question:prompt,context:reviewed.packs,links,...(decisions.length?{decisions}:{}),
-    ...(canvas?approvedCanvasContext(body,reviewed.keys,safeCaption):{})}
+    ...(canvas||handoff?approvedCanvasContext(body,reviewed.keys,safeCaption):{}),
+    ...(canvas||handoff?reviewedLearning(body,reviewed.packs,safeCaption):{}),
+    ...(canvas&&body.orientation===true?orientationHints(reviewed.packs):{})}
+  if(handoff){
+    // One bounded, user-approved read-only generation. No static fallback,
+    // editor, share service, second agent turn or unreviewed retrieval.
+    const {output,usage}=await converse('text',handoffInstruction,[{text:JSON.stringify(payload)}],4096,signal,meter)
+    const handoff=groundHandoff(output,reviewed.packs,safeCaption)
+    return {replyKind:'handoff',handoff,revision:repo.revision,digest:repo.digest,commit:repo.commit,
+      usage,provenance:{provider:'bedrock',model:models.text,region,strategy:'reviewed-handoff',executed:false},
+      budget:{modelCalls:1,modelCallLimit:1,actions:0,toolRequests:0}}
+  }
   // Keep Strands out of the free, offline startup path. Never retry a failed
   // graph as a direct call: one approval, at most one metered Converse.
   const {investigationGraph}=await import('./strands.js').catch(()=>{
@@ -209,7 +221,7 @@ export async function ask(body,repo,signal,meter) {
   })
   const {steps,citations,plan,requests,actions}=review
   return {...report,answer:JSON.stringify({steps:citations}),plan,usage,toolResults,steps,
-    ...(canvas?{replyKind:review.replyKind,text:review.text}:{}),
+    ...(canvas?{replyKind:review.replyKind,text:review.text,learningFacts:review.learningFacts}:{}),
     provenance:{provider:'bedrock',model:models.text,region,actions,orchestration:'strands-graph',
       strategy:report.provenance.strategy,executed:false},
     budget:{...report.budget,modelCalls:1,modelCallLimit:1,actions:plan?.actions.length??0,toolRequests:requests.length,graphSteps}}
