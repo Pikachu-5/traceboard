@@ -117,7 +117,7 @@ async function ask(text){
   await guided.waitFor()
 }
 const clearGuide=async()=>{
-  await enter(btn('Undo AI turn'));await guided.waitFor({state:'detached'});await waitMap()
+  await enter(btn('Undo canvas turn'));await guided.waitFor({state:'detached'});await waitMap()
 }
 const closePanel=async()=>{await enter(btn('Close panel'))}
 async function upload(run){

@@ -7,11 +7,11 @@ const steps=[
     text:'Open a public repository, local folder, or ZIP. Traceboard maps the source as text; it doesn’t run the project.',
     control:'Open repo',detail:'Import something you want to understand.'},
   {title:'Trace a question',
-    text:'Ask what you want to understand or change. Open a cited line to check the evidence. The full map is still available under Explore repo.',
-    control:'Trace this change',detail:'Start with one question, not the whole graph.'},
-  {title:'Sketch, then share',
-    text:'Sketch an alternative without editing the original files. Save a handoff someone can reopen and replay against the same snapshot.',
-    control:'Sketch change → Share handoff',detail:'Leave the evidence and what still needs testing.'}
+    text:'Ask about the repository in your own words. Select a file or connection to give your question a starting point, then open a cited line to check the answer.',
+    control:'Ask on the canvas',detail:'Try a question about the file you have open.'},
+  {title:'Keep working together',
+    text:'Draw or select a different part of the map, then follow up in the same conversation. Review a proposed change before touching any source files.',
+    control:'Ask a follow-up',detail:'Change direction without starting over.'}
 ]
 
 function MapPreview({step}) {
@@ -43,8 +43,8 @@ function MapPreview({step}) {
     <g className={'guide-ask'+active(2)}>
       <rect x="132" y="169" width="212" height="25" rx="6"/>
       <path d="M253 169v25"/>
-      <text x="193" y="185" textAnchor="middle">Sketch change</text>
-      <text x="298" y="185" textAnchor="middle">Handoff</text>
+      <text x="193" y="185" textAnchor="middle">Your sketch</text>
+      <text x="298" y="185" textAnchor="middle">Follow-up</text>
     </g>
   </svg>
 }

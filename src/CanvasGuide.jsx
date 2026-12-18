@@ -39,16 +39,16 @@ export function CanvasGuide({tour,ready}) {
         <span key={guide.index} className="guide-caption" role="status" aria-atomic="true" title={caption}>{caption}</span>
       </div>
       <div className="guide-actions">
-        <button aria-label="Follow AI" aria-pressed={following} onClick={toggle}
+        <button aria-label="Follow path" aria-pressed={following} onClick={toggle}
           title={following?'Pause automatic camera movement':'Return to the current step'}>
-          <Focus/>{following?'Follow AI':'Free view'}
+          <Focus/>{following?'Follow path':'Free view'}
         </button>
         <button aria-label={playback+' walkthrough'} title={playback+' walkthrough'+(guide.playing?' (Esc)':'')}
           onClick={()=>guide.playing?stop():resume()}><Icon/>{playback}</button>
         <button aria-label="Next action" title="Next action" disabled={!ready||last}
           onClick={()=>advance(true)}><SkipForward/></button>
-        <button aria-label="Undo AI turn" title="Undo AI turn and restore the previous view" onClick={undo}>
-          <Undo2/><span>Undo AI</span>
+        <button aria-label="Undo canvas turn" title="Undo canvas turn and restore the previous view" onClick={undo}>
+          <Undo2/><span>Undo turn</span>
         </button>
       </div>
     </div>}

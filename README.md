@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Run locally</strong></a> ·
-  <a href="#try-one-handoff">Try one handoff</a> ·
+  <a href="#work-on-the-canvas">Work on the canvas</a> ·
   <a href="#where-aws-fits">AWS architecture</a> ·
   <a href="docs/DEMO.md">Demo walkthrough</a>
 </p>
 
 # Traceboard
 
-**Open an unfamiliar repo, find the code that matters, and leave a change someone else can review.** Traceboard turns source into an interactive whiteboard. Follow a dependency to the line that supports it, sketch a proposed change, then send a replayable handoff tied to the source snapshot.
+**Open an unfamiliar repo, find the code that matters, and leave a change someone else can review.** Traceboard gives you and the assistant one canvas for exploring a repository. Ask a question, point at a file, or draw on the map. The assistant can answer with citations or trace the path right on the board. You can redirect it without starting over.
 
 Imagine picking up your first open-source issue over winter break. The maintainer is offline. Instead of leaving a chat transcript and a loose screenshot, leave a walkthrough that shows exactly what you found, what you would change, and what still needs testing.
 
@@ -19,16 +19,13 @@ Imagine picking up your first open-source issue over winter break. The maintaine
 
 *Dashed links in this [browser-test example](tests/browser/repoViews.mjs) are inferred imports. Select a link to see its evidence.*
 
-## Try one handoff
+## Work on the canvas
 
-| Step | What to do | What you get |
-| :--- | :--- | :--- |
-| **01 · Find** | Open a repo, search for a file in **Explorer**, and follow a link to source. | A specific file and line, not just a generated summary. |
-| **02 · Sketch** | Use **Plan** to insert a step, then **Compare**. Use **Edit copy** to draft a patch. | The proposal beside the original; original files stay untouched. |
-| **03 · Hand off** | Save a decision, capture the board, and preview the share or export. Reopen it against the same snapshot and press **Play**. | A replayable review with source, rationale, and next steps. No model call needed for replay. |
+Start with **“Where does checkout get its total?”** on a small repository. Pick a node or draw around it, then ask **“What changes if we move the calculation here?”** The current selection is visible so you know what the next question points to.
 
-On the starter board, ask **“Trace the path from `server/index.js` to `server/investigate.js`”** in **Investigate**. Switch from **Flow** to **Impact** to see what depends on the selected file. For a GitHub import, a handoff can pin the commit; folder and ZIP imports pin their selected contents instead.
+An AI turn may answer, ask you to clarify, or show a possible change. The model is not required to produce a plan. A proposed change is reviewable, not applied to the repository. Source lines and canvas actions must resolve to the indexed revision. The handoff tools can record decisions or a walkthrough when you have something worth saving.
 
+When Bedrock is off, use the local source index. Its findings are labeled as source analysis, not model responses. For a model request, review the source and conversation context before sending. The app does not automatically upload your ongoing conversation.
 ## Quick start
 
 **Node.js 22.14+ and npm. No AWS credentials needed for this walkthrough.** Run from the repository root in PowerShell:
@@ -50,7 +47,7 @@ Open **[localhost:4140](http://127.0.0.1:4140)**. The first board maps Traceboar
 ## A whiteboard you can verify
 
 - **See the repo from different angles.** Architecture groups related files; Flow and Dependencies show links; Sequence suggests a reading order; Impact surfaces dependents; Compare separates proposed steps from the current map.
-- **Keep control of the walkthrough.** The agent can focus nodes, open source, trace links and annotate the board. Pause to explore, or use **Undo AI turn** without losing your own ink and pins.
+- **Keep control of the walkthrough.** The agent can focus nodes, open source, trace links and annotate the board. Pause to explore, or use **Undo canvas turn** without losing your own ink and pins.
 - **Point at the thing you mean.** Draw a box around a node or circle its center and ask **“What does this do?”** With Bedrock enabled, the selection anchors the question. **Trace in source** takes the indexed path without a model call.
 - **Read or listen.** Use **Narrate** for spoken walkthroughs. **Device voice** works locally; when configured, **Lesson voice** offers Amazon Polly voices. The board waits for each spoken cue before moving on. This is separate from the live microphone conversation.
 
