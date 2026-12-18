@@ -16,7 +16,7 @@ test('first path learns automatically, explicitly recalls, and exports an actual
     if(shouldFail){const e=Error('Unavailable');e.name='AccessDeniedException';throw e}
     const pk=p.context[0],ref={evidence:pk.key,line:1,quote:pk.text.split('\n')[0].slice(2,12)}
     const doc={title:'From entry to ledger',sections:[{heading:'Start here',items:[{text:'Follow main into the ledger.',citations:[ref]}]}]}
-    const out=p.question.startsWith('Write a concise handoff')?doc:{replyKind:'answer',text:'Begin at this import.',citations:[{evidence:pk.key,line:1,label:'static',caption:'Source import.'}],learningFacts:[{...ref,text:'Main imports the ledger helper.'}],actions:[{type:'circle',id:pk.key}],tools:[]}
+    const out=p.question.startsWith('Write a concise handoff')?doc:{replyKind:'answer',text:'Begin at this import.',citations:[{evidence:pk.key,line:1,label:'static',caption:'Source import.'}],learningFacts:[{...ref,text:'Main imports the ledger helper.'}],actions:p.question.startsWith('Explain the ledger code')?[]:[{type:'circle',id:pk.key}],tools:[]}
     return {stopReason:'end_turn',usage:{inputTokens:30,outputTokens:15},output:{message:{content:[{text:JSON.stringify(out)}]}}}
   }
   t.after(()=>{BedrockRuntimeClient.prototype.send=original})
@@ -51,6 +51,19 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   assert.equal(await button(dialog,'Download handoff').count(),0);await button(dialog,'Close handoff').click()
   await rail.getByRole('button',{name:/^Memory/}).click();await button(rail,'Turn off and clear').click()
   await page.reload();await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText(/Memory is off for this revision/).waitFor()
+  // Permission covers user-sent questions on these exact sources only.
+  await rail.getByRole('button',{name:/^Memory/}).click();shouldFail=false
+  const field=rail.getByRole('textbox',{name:'Message Traceboard'}),sameQuestion='Explain the ledger code.'
+  const sendSame=async(q=sameQuestion)=>{await field.fill(q);await button(rail,'Send message').click()}
+  const base=calls.length
+  await sendSame();await rail.getByText('Follow-up permission',{exact:true}).click()
+  await rail.getByRole('checkbox',{name:/Send follow-ups on these exact excerpts/}).check()
+  await button(rail,'Send to model').click();await rail.getByText('Begin at this import.',{exact:true}).first().waitFor()
+  const sent=page.waitForResponse(r=>r.url()===origin+'/api/ask'&&r.ok())
+  await sendSame('Explain the ledger code again.');await sent;await rail.locator('.ntv-response>p').filter({hasText:'Begin at this import.'}).nth(1).waitFor()
+  assert.equal(calls.length,base+2);assert.equal(calls.at(-1).history,undefined);assert.equal(calls.at(-1).learningContext,undefined)
+  await button(rail,'Revoke').click();await sendSame();await rail.getByRole('region',{name:'Review model request'}).waitFor()
+  assert.equal(calls.length,base+2);await button(rail,'Cancel review').click()
   // The hosted read/controls contract is isolated from local profile storage.
   hostedView=true;await page.reload();await rail.getByRole('button',{name:/^Memory/}).click()
   await button(rail,'Enable memory').click();await rail.getByText(/saved privately to your account/).waitFor()
