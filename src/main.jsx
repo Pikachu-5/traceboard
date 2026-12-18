@@ -1,19 +1,20 @@
 import React,{useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,CircleHelp,GitBranch,Mic,PanelLeft,Plus,RefreshCw,Route,Map as MapIcon,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CircleHelp,Mic,PanelLeft,Route,X} from 'lucide-react'
 import {changes,validateAnchor} from './evidence.js'
 import {boardReducer,emptyCanvas,initBoard} from './board.js'
-import {leaf,readFolder,startProposal,supports} from './workspace.js'
+import {layerName,leaf,readFolder,startProposal,supports} from './workspace.js'
 import Login from './Login.jsx'
 import OpenRepo from './OpenRepo.jsx'
-import {WatchBadge} from './SourcePickers.jsx'
 import Explorer from './Explorer.jsx'
 import Diagram from './Diagram.jsx'
 import Source from './Source.jsx'
 import Investigate from './Investigate.jsx'
 import Plan from './Plan.jsx'
 import Patch from './Patch.jsx'
-import Notebook from './Notebook.jsx'
+import {readShelf} from './legacyShelf.js'
+import {currentMemory} from './session.js'
+import {entryAnchor} from './repoLearning.js'
 import Continuity from './Continuity.jsx'
 import {quietContinuity} from './continuity.js'
 import {advanceShelf} from './revisionShelf.js'
@@ -21,7 +22,7 @@ import WelcomeGuide from './WelcomeGuide.jsx'
 import {useWelcomeGuide} from './useWelcomeGuide.js'
 import './style.css'
 import './diagram.css'
-import {CanvasHeading,NativeHeader} from './NativeWorkspace.jsx'
+import {CanvasHeading,NativeHeader,studioTools} from './NativeWorkspace.jsx'
 import NativeTurns from './NativeTurns.jsx'
 import {BoardBrand} from './BoardBrand.jsx'
 import './review-workspace.css'
@@ -41,26 +42,32 @@ async function post(action,body={},signal) {
 const projectScope=repo=>JSON.stringify([repo.connector||null,repo.access||null,repo.name,repo.scope||'',repo.mode,!!repo.hosted])
 const identity=repo=>JSON.stringify([projectScope(repo),repo.digest||null,repo.revision,repo.commit||null,repo.hosted?repo.snapshotId:null])
 const desktop=()=>window.matchMedia('(min-width: 960px)').matches
-const initialView=()=>initBoard(emptyCanvas())
+// Begin with one real, connected neighborhood, not a wall of filenames.
+const initialView=({repo,entry})=>initBoard({
+  ...emptyCanvas(),...(repo.nodes.length>6&&entry?.neighbors?.length?{layer:layerName(entry.id)}:{})
+})
 const brand=<BoardBrand/>
-const tabs=[['source','Source'],['trace','Trace'],['plan','Plan'],['patch','Patch'],['notes','Handoff']]
+const tabs=[['source','Source'],['trace','Trace'],['plan','Plan'],['patch','Patch']]
 
 function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf,exploring,setExploring}) {
   const [left,setLeft]=useState(exploring&&!!repo.ticket),[tab,setTab]=useState('')
   const [history,nav]=useState({list:[{id:null,line:1}],at:0})
   const cursor=history.list[history.at], {id,line}=cursor
   const [selection,setTargets]=useState([]),[edge,setEdge]=useState(null)
-  const [board,dispatch]=useReducer(boardReducer,repo,initialView)
+  const entry=useMemo(()=>entryAnchor(repo),[repo])
+  const [board,dispatch]=useReducer(boardReducer,{repo,entry},initialView)
   const [question,setQuestion]=useState(repo.ticket?.title?.slice(0,1000)||'')
   const [request,run]=useState(null),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
   const [proposal,setProposal]=useState(null),[compare,setCompare]=useState(true)
   const [edit,setEdit]=useState(null),[patch,setPatch]=useState(null)
-  const [draft,setDraft]=useState(null),[notesDirty,setNotesDirty]=useState(false)
+  const [handoffRequest,setHandoffRequest]=useState(0),[inkTurn,setInkTurn]=useState(null)
+  const [canvasExpanded,setCanvasExpanded]=useState(false)
   const [speakingFocus,setSpeakingFocus]=useState(null)
   const [lesson,setLesson]=useState(null),[speaker,setSpeaker]=useState(false)
   const [actionPlan,setActionPlan]=useState(null),[cancelRequest,setCancelRequest]=useState(0)
-  const [pendingVoice,setPendingVoice]=useState(null),[memory,setMemory]=useState(null)
-  const [agentPeek,setAgentPeek]=useState(null),[insightRuns,setInsightRuns]=useState([])
+  const [pendingVoice,setPendingVoice]=useState(null)
+  const memory=useMemo(()=>currentMemory(repo,readShelf(repo).book),[repo])
+  const [agentPeek,setAgentPeek]=useState(null)
   const searchRef=useRef(null),questionRef=useRef(null),nonce=useRef(0)
   const [nativeIncoming,setNativeIncoming]=useState(null),[nativeVoice,setNativeVoice]=useState(null)
   const active=tab||null
@@ -70,7 +77,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     setLeft(false);setTab('');setExploring(next)
   }
   function mode(){switchMode(!exploring)}
-  const dirty=!!(notesDirty||proposal||patch||board.canvas.marks.length||board.canvas.pins.length||edit&&edit.text!==repo.files[edit.id])
+  const dirty=!!(proposal||patch||board.canvas.marks.length||board.canvas.pins.length||edit&&edit.text!==repo.files[edit.id])
   useLayoutEffect(()=>{
     // Refresh can finish after the user starts editing. The replacement guard
     // must read the latest committed board, not the state when import began.
@@ -79,18 +86,15 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(dirty)window.addEventListener('beforeunload',confirmLeave)
     return ()=>window.removeEventListener('beforeunload',confirmLeave)
   },[dirty,dirtyRef])
-  const context=useMemo(()=>({
-    canvas:board.canvas,
-    ...(proposal?{proposal}:{}),
-    ...(patch&&patch.diff.length<=125000?{patch}:{}),
-    ...(result?{investigation:{question:result.question,steps:result.steps.map(step=>({...step,caption:step.caption.slice(0,1200)}))}}:{})
-  }),[board.canvas,proposal,patch,result])
-  function restore(saved) {
-    cancelPlan()
-    if (saved.canvas)dispatch({type:'restore',canvas:saved.canvas})
-    if (saved.proposal){setProposal(saved.proposal);setCompare(true)}
-    if (saved.patch){setEdit(null);setPatch(saved.patch)}
-    if (saved.investigation){setResult(saved.investigation);setQuestion(saved.investigation.question);setOverlay(true)}
+  function openHandoff(){
+    if(tab==='voice'||tab==='trace')cancelPlan()
+    setTab('');setLeft(false);setCanvasExpanded(false);setExploring(false)
+    setHandoffRequest(n=>n+1)
+  }
+  function inkContext(targets,link,caption=''){
+    if(!targets?.length)return
+    setCanvasExpanded(false);setTab('');setLeft(false)
+    setInkTurn({token:++nonce.current,targets,edge:link||null,caption})
   }
   function show(name) {
     setTab(name)
@@ -149,9 +153,6 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   function cancelPlan(){
     setActionPlan(null);setAgentPeek(null);stopWalkthrough()
   }
-  function replayPlan(next){
-    stopWalkthrough();setActionPlan(next)
-  }
   function onVoiceTranscript(text,{model=false,context,anchor,audioReady,restoreFocus=false}={}) {
     if(typeof text!=='string'||!text.trim()||covered)return
     if(restoreFocus){
@@ -189,7 +190,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       if(!tab||tab==='source'){navigate(path,number);show('source')}
       return
     }
-    if(['plan','patch','notes'].includes(tab))return
+    if(['plan','patch'].includes(tab))return
     if(tab==='trace'){
       navigate(path,number)
       setAgentPeek({path,line:number})
@@ -202,14 +203,16 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(saved.tab===''||tabs.some(([name])=>name===saved.tab))show(saved.tab)
   }
   function trace(text,typed=false) {
-    if(!exploring){nativePrompt(text);return}
+    if(!exploring){setCanvasExpanded(false);nativePrompt(text);return}
     setActionPlan(null);setPendingVoice(null);setAgentPeek(null)
     if(typeof text==='string')setQuestion(text.slice(0,1000))
     show('trace');run({typed})
   }
   function note(step) {
-    navigate(step.id,step.line);setDraft({...step,token:++nonce.current,kind:step.kind||'note'})
-    show('notes')
+    if(!Object.hasOwn(repo.files,step.id))return
+    // A cited source can become a conversation turn, never a manual chapter form.
+    setExploring(false);navigate(step.id,step.line);setTargets([step.id]);setEdge(null)
+    inkContext([step.id],null,step.caption||'Explain this source line.')
   }
   function plan(replace=false) {
     if(!proposal||replace===true) {
@@ -267,31 +270,18 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     {(repo.suggestions||repo.nodes).slice(0,4).map(n=><button key={n.id} onClick={()=>open(n.id,n.line)}>{n.id}</button>)}
   </div>
   return <>
-    {!exploring?<NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left}} onTools={mode}
-      onNotebook={()=>show(tab==='notes'?'':'notes')} notebook={tab==='notes'}/>:(
-    <header className={'top review-top '+(exploring?'exploring':'guided')}>
-      {brand}<i className="brand-divider" aria-hidden="true"/>
-      <button className="repo" aria-label={exploring?undefined:'Open repo'} disabled={!!busy} title={'Choose repository · '+repo.name} onClick={openDialog}><GitBranch/><span>{repo.name}</span>{repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}<ChevronDown/></button>
-      {exploring&&<><code title={(repo.commit?'Commit '+repo.commit+' · ':'')+'Snapshot '+repo.revision}>{(repo.commit||repo.revision).slice(0,8)}</code>
-      <button className="reindex" title="Re-index source" aria-label="Re-index source" disabled={!!busy} onClick={refresh}><RefreshCw/></button>
-      <button className="explore" aria-label="Explorer" aria-pressed={left} title="Explorer (Ctrl+K)" onClick={()=>browse(!left)}><PanelLeft/><span>Explorer</span></button></>}
-      <div className="spacer"/>
-      <button type="button" className="view-toggle" onClick={mode}>{exploring?<Route aria-hidden="true"/>:<MapIcon aria-hidden="true"/>}{exploring?'Shared canvas':'Explore repo'}</button>
-      <button className="handoff" aria-label="Handoff" aria-pressed={tab==='notes'} onClick={()=>show(tab==='notes'?'':'notes')}><BookOpen/><span>Handoff</span></button>
-      <button type="button" className="welcome-help" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={openHelp}><CircleHelp aria-hidden="true"/></button>
-      {exploring&&<button className="primary add-repo" aria-label="Open repo" disabled={!!busy} onClick={openDialog}><Plus/><span>Open repo</span></button>}
-    </header>)}
-    <main className={exploring?'review-workspace exploring':'native-workbench'}>
+    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,exploring,refresh}} onTools={mode} onHandoff={openHandoff}/>
+    <main className={exploring?'review-workspace exploring native-advanced':'native-workbench'} data-canvas-expanded={canvasExpanded||undefined}>
       <div className={exploring?'native-advanced-shell':'native-stage'}>
-      {!exploring&&<CanvasHeading repo={repo} focus={id?cursor:null} inspect={()=>open(id,line)}/>}
+      {!exploring&&<CanvasHeading repo={repo} focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>}
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={exploring?plan:()=>nativePrompt('')} setSelection={select}
           speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={(tab==='trace'||tab==='voice')&&!covered?speaker:false} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
-          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} insightRuns={insightRuns}
-          onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);trace(caption||'Explain '+leaf(file))}}
+          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={exploring?undefined:studioTools} onInkTarget={exploring?undefined:inkContext}
+          onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);if(exploring)trace(caption||'Explain '+leaf(file));else inkContext([file],null,caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
-        <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={()=>show('notes')}/>
+        <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>
         {exploring&&tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace(undefined,true)}}>
           {(selection.length||id)?<button type="button" className="chip" title="Clear focus" onClick={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}>
             <span>{selection.length>1?selection.length+' files':leaf(id)}</span><X/>
@@ -330,22 +320,16 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
         {tab==='plan'&&(proposal?<Plan {...{repo,proposal,setProposal,open,result,refreshImpact}} note={s=>note({...s,kind:'proposal'})}
           current={id} begin={plan} overlay={compare} setOverlay={setCompare} patch={()=>beginEdit(proposal.id)}/>:noFile)}
         <div className="pane" hidden={tab!=='patch'}>
-          {edit||patch?<Patch {...{repo,post,edit,setEdit,patch,setPatch,proposal,note}} initialRequest={edit?.initialRequest} current={id} begin={beginEdit} close={()=>show(id?'source':'')} handoff={()=>show('notes')}/>:noFile}
-        </div>
-        <div className="pane" hidden={tab!=='notes'}>
-          <Notebook key={identity(repo)} {...{repo,line,context,post,draft}} focus={id} open={(file,n)=>open(file,n,'notes')} delta={repo.delta}
-            onInspect={(file,n)=>open(file,n,'source')} onDirty={setNotesDirty}
-            visible={tab==='notes'} actionPlan={actionPlan} onReplay={replayPlan} onMemory={setMemory} result={result}
-            onInsightRuns={setInsightRuns} onVisibilityChange={v=>show(v?'notes':'')} onRestore={restore}/>
+          {edit||patch?<Patch {...{repo,post,edit,setEdit,patch,setPatch,proposal,note}} initialRequest={edit?.initialRequest} current={id} begin={beginEdit} close={()=>show(id?'source':'')} handoff={openHandoff}/>:noFile}
         </div>
       </aside>
       </div>
       <section className="native-dialogue" hidden={exploring} aria-label="Shared canvas conversation">
         <NativeTurns {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
-          covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice}
+          covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} {...{handoffRequest,inkTurn}}
           onOpenSource={(file,n)=>open(file,n)} onPlan={publishNativePlan}
           onResult={next=>{if(next?.steps?.length){setResult(next);setOverlay(true);setQuestion(next.question||'')}}}
-          onReviewDiff={(file,text)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text)}} onNotebook={()=>show('notes')}
+          onReviewDiff={(file,text)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text)}}
           onVoice={reviewVoice} onInterrupt={cancelPlan} onClearSelection={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}/>
       </section>
     </main>
@@ -386,7 +370,7 @@ function App() {
       if(!next.nodes?.length||!next.files)throw Error('No indexed source. Choose another folder or repository.')
       const data={...next,mode:mode==='sync'?'github':mode,omitted,url:mode==='sync'?next.sourceURL:mode==='github'?options.url:undefined}
       if(repo&&identity(repo)!==identity(data)&&(dirtyRef.current||repo.hosted)&&
-        !confirm('Replace this board? Unsaved drawings, proposals, edited copies and session notes will be lost.'))return
+        !confirm('Replace this board? Unsaved drawings, proposed edits and this conversation will leave the screen.'))return
       setShelf(old=>advanceShelf(old,repo,data))
       setRepo({...data,delta:repo&&projectScope(repo)===projectScope(data)?changes(repo,data):[]})
       setModal(false)

@@ -1,5 +1,5 @@
 import React,{useMemo} from 'react'
-import {ArrowRight,BookPlus,Download,Eye,EyeOff} from 'lucide-react'
+import {ArrowRight,MessageSquarePlus,Download,Eye,EyeOff} from 'lucide-react'
 import {Impact} from './Source.jsx'
 import {download} from './evidence.js'
 import {nearby,suggestedTests} from './workspace.js'
@@ -87,9 +87,9 @@ export default function Plan({repo,current,proposal:p,setProposal,open,begin,ove
       </div>
     </details>
     {field('rollback','Rollback',500,'How would you undo the change?')}
-    <p>Edit a copy to review an isolated check, or compare external traces in Handoff.</p>
+    <p>Edit a copy to run an isolated check without changing this repository.</p>
     <div className="row">
-      <button title="Save proposal as a chapter" onClick={()=>note({id:p.id,line:p.line,caption:decision.slice(0,1500)})}><BookPlus/>Note</button>
+      <button title="Discuss this proposal on the canvas" onClick={()=>note({id:p.id,line:p.line,caption:decision.slice(0,1500)})}><MessageSquarePlus/>Discuss</button>
       <button onClick={()=>download('plan-'+repo.revision+'.txt',repo.name+' · '+(repo.commit||repo.revision)+'\n\n'+decision,repo,'plan')}><Download/>Plan</button>
       <button className="primary" onClick={patch}>Edit copy <ArrowRight/></button>
     </div>

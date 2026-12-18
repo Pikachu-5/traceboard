@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {BookPlus,ExternalLink,Route,Waypoints} from 'lucide-react'
+import {MessageSquarePlus,ExternalLink,Route,Waypoints} from 'lucide-react'
 import {sourceLink} from './sourceLinks.js'
 import {leaf,nearby} from './workspace.js'
 
@@ -68,7 +68,7 @@ export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdg
       <div className="row">
         <button className="primary" onClick={()=>trace()}><Route/>Investigate</button>
         <button onClick={plan}>What if?</button>
-        <button onClick={()=>note({id,line,caption:''})}><BookPlus/>Note</button>
+        <button onClick={()=>note({id,line,caption:''})}><MessageSquarePlus/>Ask about line</button>
       </div>
       <Impact {...{impact,open}}/>
       {!!calls.length&&<details><summary>Inferred calls · {calls.length}</summary>

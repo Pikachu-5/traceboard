@@ -23,7 +23,7 @@ export default function Continuity({repo,memory,preferences,change,focus,questio
         <p>{notice.why}</p>
         {notice.active&&<p>The selected file appears in the changes.</p>}
         <ul>{notice.listed.map((item,i)=><li key={i}>{item.kind}: {item.from?item.from+' to ':''}{item.id}</li>)}</ul>
-        <button onClick={showHistory}>Review history in Handoff</button>
+        <button onClick={showHistory}>Open project handoff</button>
         <button onClick={()=>dismiss(notice.key)}>Dismiss revision cue</button>
       </article>}
       {recalls.map(({key,entry,why})=><article key={key}>
@@ -38,7 +38,7 @@ export default function Continuity({repo,memory,preferences,change,focus,questio
           <button onClick={()=>open(ref.id,ref.line)}>{ref.id}:{ref.line}</button>
         </li>)}</ul>}
       </article>)}
-      {preferences.notes&&<button onClick={showHistory}>Inspect or remove saved notes in Handoff</button>}
+      {preferences.notes&&<button onClick={showHistory}>Open project handoff</button>}
       {preferences.dismissed.length>0&&<button onClick={()=>change(p=>({...p,dismissed:[]}))}>Clear cue dismissals</button>}
     </div>
   </details>

@@ -115,7 +115,7 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
     {diff&&<>
       <Diff text={diff}/>
       {matching&&<details><summary>SHA-256 of this diff</summary><code>{patch.hash}</code></details>}
-      {diff.length>125000&&<p>Too large for a handoff. Export the patch separately.</p>}
+      {diff.length>125000&&<p>Export this large patch separately.</p>}
     </>}
     <h3>Verification</h3>
     <p>{tests.length?'Suggested tests: '+tests.join(', '):'No tests selected.'}</p>

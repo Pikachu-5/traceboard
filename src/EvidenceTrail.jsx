@@ -1,5 +1,5 @@
 import React,{useState,useId} from 'react'
-import {ArrowRight,ArrowUpRight,BookPlus,Eye,EyeOff,Route} from 'lucide-react'
+import {ArrowRight,ArrowUpRight,MessageSquarePlus,Eye,EyeOff,Route} from 'lucide-react'
 
 function shortCaption(text) {
   const caption=String(text||'').trim()
@@ -31,7 +31,7 @@ export default function EvidenceTrail({result,id,line,overlay,setOverlay,open,no
       <span className={'trail-type'+(step.label==='hypothesis'?' trail-uncertain':'')}>{step.label==='hypothesis'?'Hypothesis':step.label==='static'?'Static evidence':step.label||'Cited source'}</span>
       {(step!==featured||!lead||featured.caption!==lead||noMatch)&&<p>{step.caption}</p>}
     </div>
-    <button className="trail-note" title="Save as chapter" aria-label={'Save step '+(i+1)+' as chapter'} onClick={()=>note(step)}><BookPlus aria-hidden="true"/></button>
+    <button className="trail-note" title="Discuss this step" aria-label={'Discuss step '+(i+1)} onClick={()=>note(step)}><MessageSquarePlus aria-hidden="true"/></button>
   </li>
   return <section className="evidence-trail" aria-label="Investigation result">
     <header className="trail-heading"><h3 className="quote">{result.question||'Source walkthrough'}</h3>
