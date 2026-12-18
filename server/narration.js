@@ -15,6 +15,7 @@ export function createNarrator(client=new PollyClient({region:'ap-southeast-2',m
   const approved=new Map()
   let remaining=20_000
   function remember(user,snapshot,result){
+    if(!result.plan?.actions?.length)return
     for(const text of lessonCues(result.plan.actions,result.steps)){
       if(!text)continue
       approved.set(hash(user,snapshot,text),Date.now()+30*60_000)

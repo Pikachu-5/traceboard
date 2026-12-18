@@ -56,6 +56,14 @@ export async function investigationGraph({invoke,ground,repo,question,decisions,
   const validator=node('ground',()=>{review=ground(response.output)})
   const index=node('index',()=>{
     const {steps,requests}=review
+    // A free-form turn needn't trigger a second, keyword-based investigation.
+    // Materialize the local index report only for a requested read; release
+    // no invented source, static action plan or tool result for a clarification.
+    if(review.replyKind&&!requests.length){
+      report={revision:repo.revision,digest:repo.digest,commit:repo.commit,activity:[],checks:[],gaps:[],
+        impact:{upstream:[],downstream:[]},budget:{used:0,limit:TOOL_LIMIT},provenance:{strategy:'reviewed-canvas-turn'}}
+      return
+    }
     const first=steps[0]
     const targets=[...new Set([...requests,...steps].map(r=>r.id))].filter(id=>id!==first.id)
     report=investigate(repo,{question,id:first.id,line:first.line,targets})
