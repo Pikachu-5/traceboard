@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {BookPlus,Download,FlaskConical,Square} from 'lucide-react'
+import {MessageSquarePlus,Download,FlaskConical,Square} from 'lucide-react'
 import {download} from './evidence.js'
 import {sensitive} from './investigation.js'
 import {suggestedTests} from './workspace.js'
@@ -74,7 +74,7 @@ function Pair({repo,report,note,line}) {
     <p>{coverage}</p>
     <div className="row">
       <button className="secondary" onClick={()=>save(repo,'experiment',{pairId,manifest,runs,coverage,comparable,changed})}><Download/>Save evidence</button>
-      {note&&<button onClick={()=>note({id:manifest.id,line,caption,kind:'note'})}><BookPlus/>Note result</button>}
+      {note&&<button onClick={()=>note({id:manifest.id,line,caption,kind:'note'})}><MessageSquarePlus/>Discuss result</button>}
     </div>
   </section>
 }
@@ -137,7 +137,7 @@ export default function Experiment({repo,id,after,patch,proposal,post,note}) {
     },Math.max(0,review.expiresAt-Date.now()))
     return ()=>clearTimeout(timer)
   },[review])
-  if (!/\.(?:[cm]?js|py)$/.test(id)||file?.role==='test') return <p>Only small JavaScript and Python implementation files can run. Export the patch and import a trace in Handoff for other projects.</p>
+  if (!/\.(?:[cm]?js|py)$/.test(id)||file?.role==='test') return <p>Only small JavaScript and Python implementation files can run. Export the patch to check other projects separately.</p>
   function invalidate(){
     setApproved(false);setIssue('');setReview(null);setReport(null)
   }

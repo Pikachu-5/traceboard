@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react'
-import {Mic,MicOff,Square,VolumeX,RotateCcw,BookPlus} from 'lucide-react'
+import {Mic,MicOff,Square,VolumeX,RotateCcw,MessageSquarePlus} from 'lucide-react'
 import {bytes,leaf,reviewedModel,supports} from './workspace.js'
 import {evidence,sensitive} from './investigation.js'
 import {voiceSession} from './voiceSession.js'
@@ -150,7 +150,7 @@ export default function Voice({trusted,onStart,onLive,repo,id,line,active,select
           {note&&<button type="button" onClick={()=>{
             const item=history.at(-1)
             note({...item.anchor,caption:('[Voice · '+person(item.role)+'] '+item.caption).slice(0,1200)})
-          }}><BookPlus/>Review last caption as note</button>}
+          }}><MessageSquarePlus/>Discuss last caption</button>}
           {!live&&<button type="button" onClick={()=>{remember([]);save(null);setResume(false)}}>Clear captions</button>}
         </div>
       </>}
