@@ -52,6 +52,7 @@ try {
   }
 
   await page.goto(origin)
+  await page.getByLabel('Workspace options',{exact:true}).click()
   await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await page.locator('svg.diagram .box').first().waitFor()
   await btn('Review microphone access').click()
@@ -77,9 +78,6 @@ try {
   await replayAndAdvance()
   assert.equal(await active(),'Patch')
   assert.equal(await proposed.inputValue(),'export const answer = 42')
-  await switchTo('Handoff')
-  await replayAndAdvance()
-  assert.equal(await active(),'Handoff')
 
   // Preserve both normal paths: an inline citation while investigating, or
   // the full source panel when no editor is open. Replays need no new call.
@@ -92,7 +90,7 @@ try {
   assert.equal(await active(),'Source')
   assert.equal(requests.length,1)
   assert.deepEqual(errors,[])
-  console.log('PASS: guide preserves Plan, Patch and Handoff, opens Trace citation and standalone Source, and replays offline')
+  console.log('PASS: guide preserves optional Plan and Patch drafts, opens Trace citation and standalone Source, and replays offline')
 } finally {
   await browser.close()
 }

@@ -121,6 +121,7 @@ try {
     }
   })
   await page.goto(origin)
+  await page.getByLabel('Workspace options',{exact:true}).click()
   await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await page.locator('svg.diagram .box[aria-label="src/cart.js"]').first().click()
   await btn('Review microphone access').click()

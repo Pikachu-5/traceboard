@@ -6,11 +6,11 @@ const steps=[
   {title:'Start with a repository',
     text:'Open a public repository, local folder, or ZIP. Traceboard maps the source as text; it doesn’t run the project.',
     control:'Open repo',detail:'Import something you want to understand.'},
-  {title:'Trace a question',
-    text:'Ask about the repository in your own words. Select a file or connection to give your question a starting point, then open a cited line to check the answer.',
-    control:'Ask on the canvas',detail:'Try a question about the file you have open.'},
+  {title:'Find your first file',
+    text:'Ask Traceboard where to begin. It shows a starting point in the indexed source and explains why it matters. Open a cited line to see for yourself.',
+    control:'Show me where to start',detail:'No need to know the right file or question yet.'},
   {title:'Keep working together',
-    text:'Draw or select a different part of the map, then follow up in the same conversation. Review a proposed change before touching any source files.',
+    text:'Draw around a different part of the map or interrupt with a follow-up. When you are done, ask Traceboard to write a handoff from what you explored.',
     control:'Ask a follow-up',detail:'Change direction without starting over.'}
 ]
 
@@ -44,7 +44,7 @@ function MapPreview({step}) {
       <rect x="132" y="169" width="212" height="25" rx="6"/>
       <path d="M253 169v25"/>
       <text x="193" y="185" textAnchor="middle">Your sketch</text>
-      <text x="298" y="185" textAnchor="middle">Follow-up</text>
+      <text x="298" y="185" textAnchor="middle">Handoff</text>
     </g>
   </svg>
 }

@@ -10,7 +10,9 @@ import {hostedFixture} from '../../server/tests/hostedFixture.js'
 const hosted=process.argv.includes('--hosted')
 const modelOff={TRACEBOARD_BEDROCK:'0',TRACEBOARD_RUNNER:'0',TRACEBOARD_FIXTURE_RUNNER:'0',TRACEBOARD_GUIDE:'1'}
 const intro=p=>p.locator('dialog.welcome-guide')
+const menu=p=>p.getByLabel('Workspace options',{exact:true})
 const help=p=>p.getByRole('button',{name:'Help: quick tour',exact:true})
+async function reopen(p){await menu(p).click();await help(p).click()}
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const file=process.env.TRACEBOARD_GUIDE_SCREENSHOTS
 async function capture(p,name){if(file)await p.screenshot({path:join(file,name+'.png')})}
@@ -58,7 +60,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     })
     const claim=hosted?page.waitForResponse(r=>r.url().endsWith('/api/welcome/claim')):null
     await page.goto(origin)
-    await help(page).waitFor()
+    await menu(page).waitFor()
     return {page,claim}
   }
   if(hosted){
@@ -71,7 +73,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     await intro(loser).waitFor({state:'hidden'})
     await button(intro(winner),'Skip tour').click()
     assert.equal(await winner.evaluate(()=>localStorage.getItem('traceboard.welcome.seen')),null)
-    await help(loser).click()
+    await reopen(loser)
     await intro(loser).waitFor({state:'visible'})
     await loser.keyboard.press('Escape')
     await intro(loser).waitFor({state:'hidden'})
@@ -94,19 +96,19 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     assert(await page.evaluate(()=>document.querySelector('.welcome-guide').contains(document.activeElement)))
   }
   await button(intro(page),'Next').click()
-  await intro(page).getByRole('heading',{name:'Trace a question'}).waitFor()
+  await intro(page).getByRole('heading',{name:'Find your first file'}).waitFor()
   await button(intro(page),'Back').click()
   await intro(page).getByRole('heading',{name:'Start with a repository'}).waitFor()
   await button(intro(page),'Skip tour').click()
   await intro(page).waitFor({state:'hidden'})
   await page.reload()
-  await help(page).waitFor()
+  await menu(page).waitFor()
   await intro(page).waitFor({state:'hidden'})
-  await help(page).click()
+  await reopen(page)
   await intro(page).waitFor({state:'visible'})
   await page.keyboard.press('Escape')
   await intro(page).waitFor({state:'hidden'})
-  assert(await page.evaluate(()=>document.activeElement.matches('[data-welcome-help]')))
+  assert(await page.evaluate(()=>document.activeElement.matches('[aria-label="Workspace options"]')))
   // A new profile is independent, including at the narrow app breakpoint.
   const {page:phone}=await open(undefined,{width:320,height:568})
   await intro(phone).waitFor({state:'visible'})

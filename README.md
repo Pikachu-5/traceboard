@@ -11,9 +11,9 @@
 
 # Traceboard
 
-**Open an unfamiliar repo, find the code that matters, and leave a change someone else can review.** Traceboard gives you and the assistant one canvas for exploring a repository. Ask a question, point at a file, or draw on the map. The assistant can answer with citations or trace the path right on the board. You can redirect it without starting over.
+**Get your bearings on day one in an unfamiliar repository.** Traceboard gives you and the assistant one canvas for exploring a repository. Ask a question, point at a file, or draw on the map. The assistant can answer with citations or trace the path right on the board. You can redirect it without starting over.
 
-Imagine picking up your first open-source issue over winter break. The maintainer is offline. Instead of leaving a chat transcript and a loose screenshot, leave a walkthrough that shows exactly what you found, what you would change, and what still needs testing.
+Imagine picking up your first open-source issue over winter break. The maintainer is offline. Start by asking where to begin, follow the citations on the map, and leave a handoff that shows what you learned and where to pick up.
 
 ![Traceboard’s canvas groups a Python model project into training, inference, tokenization, model and attention components.](docs/traceboard.png)
 
@@ -23,9 +23,10 @@ Imagine picking up your first open-source issue over winter break. The maintaine
 
 Start with **“Where does checkout get its total?”** on a small repository. Pick a node or draw around it, then ask **“What changes if we move the calculation here?”** The current selection is visible so you know what the next question points to.
 
-An AI turn may answer, ask you to clarify, or show a possible change. The model is not required to produce a plan. A proposed change is reviewable, not applied to the repository. Source lines and canvas actions must resolve to the indexed revision. The handoff tools can record decisions or a walkthrough when you have something worth saving.
+An AI turn may answer, ask you to clarify, or show a possible change. The model is not required to produce a plan. A proposed change is reviewable, not applied to the repository. Source lines and canvas actions must resolve to the indexed revision. Traceboard can remember compact, cited findings about the current revision. Open **Handoff** when you want Bedrock to turn the session into a readable report. It is a private draft with source links, not a form or an automatic message.
 
-When Bedrock is off, use the local source index. Its findings are labeled as source analysis, not model responses. For a model request, review the source and conversation context before sending. The app does not automatically upload your ongoing conversation.
+When Bedrock is off, the local index still helps you locate source; AI-written reports are unavailable. Model requests use reviewed source and session context. See [the first-hour flow](docs/FIRST-HOUR.md).
+
 ## Quick start
 
 **Node.js 22.14+ and npm. No AWS credentials needed for this walkthrough.** Run from the repository root in PowerShell:
@@ -76,13 +77,10 @@ Hosted infrastructure and offline release checks live in [the deployment guide](
 ```powershell
 npm.cmd test
 npm.cmd run build
-Get-ChildItem tests/browser -Filter '*.mjs' | ForEach-Object {
-  node $_.FullName
-  if ($LASTEXITCODE) { throw "Failed $($_.Name)" }
-}
+node --test --test-concurrency=2 tests/browser/change-review.mjs tests/browser/native-canvas-local.mjs tests/browser/native-model-turns.mjs tests/browser/intern-handoff.mjs tests/browser/signin.mjs tests/browser/welcome-guide.mjs
 ```
 
-The browser checks use installed Edge by default; set `TRACEBOARD_BROWSER=chrome` to use Chrome. See [acceptance scenarios](docs/ACCEPTANCE.md), [performance measurements](docs/PERFORMANCE.md), [code review](docs/CODE-REVIEW.md), and the [human review protocol](docs/HUMAN-REVIEW.md).
+The browser checks above cover the current workspace. Older browser fixtures for the retired handwritten notebook describe the pre-redesign interface. The browser checks use installed Edge by default; set `TRACEBOARD_BROWSER=chrome` to use Chrome. See [acceptance scenarios](docs/ACCEPTANCE.md), [performance measurements](docs/PERFORMANCE.md), [code review](docs/CODE-REVIEW.md), and the [human review protocol](docs/HUMAN-REVIEW.md).
 
 <details>
 <summary><strong>Import limits, privacy, and trace format</strong></summary>

@@ -53,6 +53,7 @@ const ready=async mode=>{
 }
 try {
   await page.goto(origin)
+  await page.getByLabel('Workspace options',{exact:true}).click()
   await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await page.getByText('Model pipeline',{exact:true}).waitFor()
   await shot('architecture')
