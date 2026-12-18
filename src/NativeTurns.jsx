@@ -1,9 +1,13 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,ArrowUpRight,CornerUpLeft,Focus,Mic,Square,X} from 'lucide-react'
 import {sensitive} from './investigation.js'
-import {matchingDecisions,reviewedLinks} from './agentContext.js'
+import {reviewedLinks} from './agentContext.js'
 import {reviewedModel,supports} from './workspace.js'
 import {approvedBody,boardKeys,pinOf,prepareExcerpts,previousMessages,readReply} from './nativeTurnData.js'
+import GeneratedHandoff from './GeneratedHandoff.jsx'
+import {approvalSignature,reportPacks} from './nativeTurnData.js'
+import {useRepoLearning} from './useRepoLearning.js'
+import {checkedFacts,compatibleFacts,entryAnchor} from './repoLearning.js'
 import './native-turns.css'
 
 const brief=(id)=>id?.split('/').at(-1)
@@ -16,14 +20,20 @@ function Cites({steps,open}){
   return <>{unique.slice(0,2).map(ref)}{unique.length>2&&<details><summary>{unique.length-2} more sources</summary>{unique.slice(2).map(ref)}</details>}</>
 }
 export default function NativeTurns({repo,post,focus,selection=emptySelection,edge,canvas,covered,cancelToken,incoming,voiceTurn,
-  onOpenSource,onPlan,onResult,onReviewDiff,onVoice,onInterrupt,onClearSelection,memory}){
+  onOpenSource,onPlan,onResult,onReviewDiff,onVoice,onInterrupt,onClearSelection,handoffRequest=0,inkTurn}){
   const [draft,setDraft]=useState(''),[turns,setTurns]=useState([]),[review,setReview]=useState(null)
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[showContext,contextMenu]=useState(false)
   const field=useRef(null),scroller=useRef(null),run=useRef(null),nearBottom=useRef(true),lastVoice=useRef(null)
+  const [showLearning,setShowLearning]=useState(false),[reportOpen,setReportOpen]=useState(null),[report,setReport]=useState(null)
+  const {learning,ref:learnRef,epoch,availability,change,afterTurn,retry}=useRepoLearning(repo,post)
+  const grant=useRef(null),lastHandoff=useRef(handoffRequest),lastInk=useRef(inkTurn?.token)
+  function changeMemory(next){grant.current=null;stop();setReport(null);change(next)}
   const ai=supports(repo,'text')
   const revision=JSON.stringify([repo.snapshotId,repo.digest,repo.revision,repo.commit])
   const scope=JSON.stringify([revision,focus?.id,focus?.line,selection,edge?.target,canvas?.marks?.length||0,canvas?.pins?.length||0])
   const file=focus?.id
+  const anchor=React.useMemo(()=>entryAnchor(repo),[repo])
+  const startQuestion='I just joined this repository. Where should I start? Show me one useful path through the code on the board and explain why it matters.'
   const selected=[...new Set([file,...selection].filter(Boolean))]
   const ink=canvas?.marks?.length||0
   const remember=(t)=>setTurns(list=>[...list,t].slice(-16))
@@ -37,7 +47,28 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
     setBusy('');setReview(null)
     if(notify)onInterrupt?.()
   }
-  useLayoutEffect(()=>{stop();setError('')},[scope,cancelToken,covered])
+  useLayoutEffect(()=>{grant.current=null},[revision,focus?.id,focus?.line,JSON.stringify(selection)])
+  useLayoutEffect(()=>{stop();setError('');if(covered)setReportOpen(null)},[scope,cancelToken,covered])
+  useLayoutEffect(()=>{
+    grant.current=null;setTurns([]);setReport(null);setReportOpen(null);setDraft('')
+  },[revision])
+  useEffect(()=>{
+    if(lastHandoff.current===handoffRequest)return
+    lastHandoff.current=handoffRequest
+    if(!handoffRequest||covered)return
+    stop(true);setShowLearning(false)
+    setReportOpen({handoff:true,question:'Write a concise handoff for the next engineer based on this reviewed code. Distinguish observed behavior from open questions.',packs:reportPacks(repo,turns,learning.facts,focus),
+      history:previousMessages(turns),facts:learning.facts,focus:null,selection:[],includeLinks:false,includeLearning:false,includeHistory:false})
+  },[handoffRequest])
+  useEffect(()=>{
+    if(!inkTurn?.token||lastInk.current===inkTurn.token)return
+    lastInk.current=inkTurn.token
+    if(covered)return
+    const ids=(inkTurn.targets||[]).filter(id=>Object.hasOwn(repo.files,id)).slice(0,6)
+    if(!ids.length)return
+    const question=(inkTurn.caption?.trim()|| (ids.length>1?'How do these parts of the code connect? Draw their relationship and explain the key link.':'What does the part I marked do? Show me where it fits.')).slice(0,1200)
+    stop();stage(question,{focus:{id:ids[0],line:1},selection:ids,edge:inkTurn.edge,sketch:true})
+  },[inkTurn?.token])
   useLayoutEffect(()=>()=>{run.current?.controller.abort();run.current=null},[])
   useEffect(()=>{
     if(!incoming?.token)return
@@ -47,7 +78,7 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
     if(!voiceTurn?.token||lastVoice.current===voiceTurn.token||!voiceTurn.result)return
     lastVoice.current=voiceTurn.token
     const r=voiceTurn.result,model=r.kind==='Model interpretation',steps=(r.steps||[]).filter(s=>Object.hasOwn(repo.files,s.id))
-    remember({id:crypto.randomUUID(),status:'done',model,replyKind:'voice',ask:voiceTurn.text,
+    setReport(null);remember({id:crypto.randomUUID(),status:'done',model,replyKind:'voice',ask:voiceTurn.text,
       text:r.text||steps[0]?.caption||'Voice turn completed.',steps})
   },[voiceTurn?.token])
   useEffect(()=>{
@@ -58,29 +89,41 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
     setDraft(text);setReview(null);setError('')
     requestAnimationFrame(()=>field.current?.focus())
   }
-  function contextFor(q){
-    return {question:q,packs:prepareExcerpts(repo,focus,selection,q),history:previousMessages(turns),includeHistory:false,includeLinks:true,
-      focus:focus?{...focus}:null,selection:[...selection],scope}
+  function contextFor(q,options={}){
+    const f=options.focus||focus,sel=options.selection||selection,packs=prepareExcerpts(repo,f,sel,q)
+    return {question:q,packs,history:previousMessages(turns),facts:learnRef.current.facts,includeLearning:false,includeHistory:false,includeLinks:true,
+      focus:f?{...f}:null,selection:[...sel],scope,orientation:!!options.orientation,sketch:!!options.sketch,grant:false}
   }
-  async function send(model=false,approval=null){
-    const q=(model?approval?.question:draft)?.trim()
+  async function send(model=false,approval=null,qOverride,opts={}){
+    const q=(qOverride||approval?.question||draft)?.trim()
+    const source=approval?.focus||opts.focus||focus,chosen=approval?.selection||opts.selection||selection
     if(!q||covered||model&&(!ai||approval.scope!==scope))return
     if(run.current)stop()
     setError('')
     let body
     try{
-      body=model?approvedBody(repo,approval):{...pinOf(repo),question:q,...(file?{id:file,line:focus.line||1}:{}),
-        ...(edge?.source===file&&edge?.target?{targetId:edge.target}:{}),targets:selection.filter(id=>id!==file).slice(0,12)}
+      body=model?approvedBody(repo,approval):{...pinOf(repo),question:(opts.orientation||approval?.orientation)&&source?source.id+' '+chosen.slice(0,1).join(' '):q,...(source?{id:source.id,line:source.line||1}:{}),
+        ...((opts.edge||edge)?.source===source?.id&&(opts.edge||edge)?.target?{targetId:(opts.edge||edge).target}:{}),targets:chosen.filter(id=>id!==source?.id).slice(0,12)}
     }catch(e){setError(e.message);return}
     const id=crypto.randomUUID(),controller=new AbortController()
-    run.current={id,controller,model};nearBottom.current=true;setReview(null);setDraft('');setBusy(model?'model':'index')
+    if(model&&approval.grant)grant.current=approvalSignature(repo,approval)
+    const memoryEpoch=epoch.current
+    run.current={id,controller,model};nearBottom.current=true;setReview(null);if(!opts.sketch&&!approval?.sketch&&draft.trim()===q)setDraft('');setBusy(model?'model':'index')
     remember({id,ask:q,status:'pending',model,text:'',steps:[]})
     try{
       const wire=await post(model?'ask':'investigate',body,controller.signal)
       if(run.current?.id!==id||controller.signal.aborted)return
-      const next=readReply(repo,wire,model,approval?.packs)
-      const result={...next,question:q,anchor:file?{id:file,line:focus.line||1}:{}}
-      update(id,{...next,status:'done'})
+      let next=readReply(repo,wire,model,approval?.packs)
+      if(!model&&(opts.orientation||approval?.orientation)&&source&&Object.hasOwn(repo.files,source.id)){
+        const linked=chosen.find(id=>repo.edges.some(e=>(e.source===source.id&&e.target===id)||(e.target===source.id&&e.source===id)))
+        const outward=repo.edges.find(e=>e.source===source.id&&e.target===linked)
+        const refs=[{id:source.id,line:source.line||1,label:'static',caption:'Suggested first source to read.'}]
+        if(linked&&Object.hasOwn(repo.files,linked))refs.push({id:linked,line:1,label:'static',caption:'Connected file in the source index.'})
+        next={...next,text:'Start in '+source.id+(linked?'. '+(outward?.kind==='import'?'It imports '+linked:'The index connects it to '+linked)+'. Read those two files together.':'. Open the cited line to inspect the code before exploring outward.'),steps:refs}
+      }
+      const result={...next,question:q,anchor:source?{id:source.id,line:source.line||1}:{}}
+      update(id,{...next,status:'done'});setReport(null)
+      if(model)afterTurn(wire,checkedFacts(repo,wire,approval.packs,next.steps),memoryEpoch)
       if(next.steps.length)onResult?.(result)
       onPlan?.(next.plan,next.plan&&model?next.steps:undefined)
     }catch(e){
@@ -90,58 +133,69 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
       if(run.current?.id===id){run.current=null;setBusy('')}
     }
   }
-  function ask(){
-    const q=draft.trim()
+  function ask(){stage(draft.trim())}
+  function stage(q,opts={}){
     if(!q||covered)return
-    if(!ai)return send()
+    if(!ai)return send(false,null,q,opts)
     if(run.current)stop()
-    try{const next=contextFor(q);setReview(next);setError('');nearBottom.current=true}
+    try{const next=contextFor(q,opts)
+      if(!next.sketch&&!next.orientation&&grant.current&&approvalSignature(repo,next)===grant.current)return send(true,next)
+      setReview(next);setError('');nearBottom.current=true}
     catch(e){setError(e.message)}
   }
   const adjust=fn=>setReview(r=>r&&fn(r))
+  const eligibleFacts=review?compatibleFacts(review.facts,review.packs):[]
   const selectionKeys=review&&boardKeys(review.packs,review.focus,review.selection)
   const links=review?reviewedLinks(repo,review.packs):[]
-  const remembered=memory&&!covered?matchingDecisions(repo,memory,draft||turns.at(-1)?.ask||'',file):[]
   return <section className="ntv" aria-label="Canvas conversation">
-    <div className="ntv-head"><h2>Conversation</h2><span className="ntv-mode" title={ai?'Model requests require your approval.':'Model is off. Responses come from the source index.'}><i data-model={ai}/>{ai?'Model available':'Source index'}</span></div>
+    <div className="ntv-head"><h2>Guide</h2><button type="button" className="ntv-learn-toggle" aria-expanded={showLearning} onClick={()=>setShowLearning(v=>!v)}>Memory{learning.facts.length?' / '+learning.facts.length:''}</button><span className="ntv-mode" title={ai?'Model requests require your approval.':'Model is off. Responses come from the source index.'}><i data-model={ai}/>{ai?'Model available':'Source index'}</span></div>
+    {showLearning&&<section className="ntv-learn-panel" aria-label="Repository memory"><h3>Learned here</h3>
+      <p>{availability==='loading'?'Checking account memory.':availability==='unavailable'?'Account memory could not be verified. No local copy was saved.':!learning.enabled?'Memory is off for this revision.':availability==='browser'?'Cited observations stay in this browser for this revision.':availability==='account'?'Cited observations are saved privately to your account for this repository revision.':'Cited observations stay in this session only.'} Nothing is sent to the model again unless you choose it.</p>
+      {learning.facts.length?<ul>{learning.facts.map((f,i)=><li key={i}>{f.text}<button type="button" onClick={()=>onOpenSource(f.id,f.line)}>{f.id}:{f.line}</button></li>)}</ul>:<p>No observations saved.</p>}
+      <small>Source links are checked. The interpretation is the model's.</small>
+      <div>{availability==='unavailable'&&<button type="button" onClick={retry}>Check account memory</button>}{!!learning.facts.length&&<button type="button" onClick={()=>changeMemory({enabled:learning.enabled,facts:[]})}>Clear memory</button>}
+      <button type="button" disabled={availability==='loading'||availability==='unavailable'} onClick={()=>changeMemory({enabled:!learning.enabled,facts:[]})}>{learning.enabled?'Turn off and clear':'Enable memory'}</button></div></section>}
     <div className="ntv-stream" ref={scroller} onScroll={e=>{const el=e.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<60}}>
-      {!turns.length&&!review&&<div className="ntv-empty"><span className="ntv-emblem" aria-hidden="true">↳</span>
-        <h3>Where should we look?</h3><p>Ask about this repo, or point to something on the canvas.</p>
+      {!turns.length&&!review&&<div className="ntv-empty">
+        <h3>New to this codebase?</h3><p>Follow one real connection before taking on the whole map.</p>
+        {anchor&&<button type="button" className="ntv-start" onClick={()=>stage(startQuestion,{focus:anchor,selection:anchor.neighbors,orientation:true})}>Show me where to start <ArrowUpRight size={16}/></button>}
+        {anchor&&<small className="ntv-entry">First source to inspect: <code>{anchor.id}</code></small>}
         {!ai&&<small>AI is off. You can still follow indexed source links.</small>}</div>}
       {turns.map((t,idx)=><article key={t.id} className="ntv-turn" aria-label={'Turn '+(idx+1)}>
         <div className="ntv-question"><p>{t.ask}</p><button type="button" title="Revise this message" aria-label={'Revise message '+(idx+1)} onClick={()=>edit(t.ask)}><CornerUpLeft aria-hidden="true"/></button></div>
         <div className="ntv-response"><span className="ntv-author">{t.model?'Traceboard AI':'Source index'}</span>
-          <p role={t.status==='error'?'alert':undefined}>{t.status==='pending'?(t.model?'Waiting for the model…':'Looking through indexed source…'):t.text}</p>
+          <p role={t.status==='error'?'alert':undefined}>{t.status==='pending'?(t.model?'Waiting for the model.':'Looking through indexed source.'):t.text}</p>
           {t.status==='done'&&<><div className="ntv-citations"><Cites steps={t.steps} open={onOpenSource}/></div>
           {t.replyKind==='suggestChange'&&t.steps[0]&&onReviewDiff&&<button type="button" className="ntv-action" onClick={()=>onReviewDiff(t.steps[0].id,t.ask)}>Review suggested change</button>}
           </>}
           {t.status==='error'&&<button type="button" className="ntv-action" onClick={()=>edit(t.ask)}>Edit and retry</button>}</div>
       </article>)}
-      {remembered.length>0&&<details className="ntv-memory"><summary>Related saved decision</summary><strong>{remembered[0].title}</strong>
-        <p>{remembered[0].why}</p><div className="ntv-citations"><Cites steps={remembered[0].references} open={onOpenSource}/></div>
-        <small>Previously confirmed intent. Not sent to the model.</small></details>}
     </div>
     <div className="ntv-foot">
       {review&&<section className="ntv-review" aria-label="Review model request">
         <div className="ntv-review-title"><strong>Review model request</strong><button aria-label="Cancel review" onClick={()=>setReview(null)}><X size={15}/></button></div>
+        {review.sketch&&<p>Your mark points to {review.selection.length} source {review.selection.length===1?'file':'files'}. {review.question}</p>}
         <p>One paid request to {reviewedModel(repo,'text')}. Only the question and data below are shared.</p>
         <details><summary>Question & source ({review.packs.length})</summary><p>{review.question}</p>
-        {review.packs.map(p=><div key={p.key}><b>{p.key} · {p.id}:{p.line}</b><pre>{p.text}</pre>
+        {review.packs.map(p=><div key={p.key}><b>{p.key} / {p.id}:{p.line}</b><pre>{p.text}</pre>
           <button type="button" onClick={()=>adjust(r=>({...r,packs:r.packs.filter(x=>x.key!==p.key)}))}>Exclude {p.key}</button></div>)}</details>
         {(selectionKeys.focus||selectionKeys.selected.length>0)&&<small>Board context: {[selectionKeys.focus&&'focus '+selectionKeys.focus,selectionKeys.selected.length>0&&'selection '+selectionKeys.selected.join(', ')].filter(Boolean).join('; ')}. No raw drawing.</small>}
-        {links.length>0&&<><label className="ntv-history"><input type="checkbox" checked={review.includeLinks} onChange={e=>adjust(r=>({...r,includeLinks:e.target.checked}))}/>Include {links.length} indexed link{links.length===1?'':'s'}</label><details><summary>Inspect links</summary>{links.map(l=><p key={l.from+':'+l.to}>{l.from}:{l.line} → {l.to} ({l.kind})</p>)}</details></>}
+        {links.length>0&&<><label className="ntv-history"><input type="checkbox" checked={review.includeLinks} onChange={e=>adjust(r=>({...r,includeLinks:e.target.checked}))}/>Include {links.length} indexed link{links.length===1?'':'s'}</label><details><summary>Inspect links</summary>{links.map(l=><p key={l.from+':'+l.to}>{l.from}:{l.line} to {l.to} ({l.kind})</p>)}</details></>}
         {review.history.length>0&&<><label className="ntv-history"><input type="checkbox" disabled={review.history.some(h=>sensitive(h.text))}
           checked={review.includeHistory} onChange={e=>adjust(r=>({...r,includeHistory:e.target.checked}))}/>Include recent conversation ({review.history.length} messages)</label>
         <details><summary>Inspect recent messages</summary>{review.history.map((m,i)=><p key={i}><b>{m.role}:</b> {m.text}</p>)}</details></>}
+        {eligibleFacts.length>0&&<details><summary>Repository memory (optional)</summary>{eligibleFacts.map((f,i)=><p key={i}>{f.text} / {f.id}:{f.line}</p>)}<label className="ntv-history"><input type="checkbox" checked={review.includeLearning} onChange={e=>adjust(r=>({...r,includeLearning:e.target.checked}))}/>Include these observations</label></details>}
+        <details><summary>Follow-up permission</summary><label className="ntv-history"><input type="checkbox" checked={review.grant} onChange={e=>adjust(r=>({...r,grant:e.target.checked}))}/>Send follow-ups on these exact excerpts without another review this session</label><small>Each message you send can cost money. New evidence still needs review. No history or memory is included automatically.</small></details>
         <button type="button" className="ntv-send-review" onClick={()=>send(true,review)}>Send to model</button>
-        <button type="button" onClick={()=>send(false)}>Use source index instead</button>
+        <button type="button" onClick={()=>send(false,review)}>Use source index instead</button>
       </section>}
       {error&&<p role="alert" className="ntv-error">{error}</p>}
+      {!review&&grant.current&&<div className="ntv-session-consent"><small>Follow-ups on approved sources are enabled.</small><button type="button" onClick={()=>{grant.current=null;setError('Follow-up permission removed.')}}>Revoke</button></div>}
       <div className="ntv-context">{selected.length>0||ink>0?<><button aria-expanded={showContext} onClick={()=>contextMenu(v=>!v)} title={selected.join(', ')}><Focus size={13}/>
-        {selected.length===1?brief(selected[0]):selected.length?selected.length+' selected':'Canvas'}{ink?' · '+ink+' mark'+(ink===1?'':'s'):''}</button>
+        {selected.length===1?brief(selected[0]):selected.length?selected.length+' selected':'Canvas'}{ink?' / '+ink+' mark'+(ink===1?'':'s'):''}</button>
         {showContext&&<div>{selected.map(id=><code key={id}>{id}</code>)}{ink>0&&<small>Drawing stays on this board.</small>}{onClearSelection&&selection.length>0&&<button onClick={onClearSelection}>Clear selection</button>}</div>}</>:null}</div>
       <form className="ntv-compose" onSubmit={e=>{e.preventDefault();ask()}}>
-        <textarea ref={field} aria-label="Message Traceboard" rows={2} maxLength={1200} placeholder={turns.length?'Follow up, or change direction…':'Ask about this repo…'} value={draft} onChange={e=>{setDraft(e.target.value);setReview(null);setError('')}}
+        <textarea ref={field} aria-label="Message Traceboard" rows={2} maxLength={1200} placeholder={turns.length?'Follow up, or change direction.':'Ask about this repo.'} value={draft} onChange={e=>{setDraft(e.target.value);setReview(null);setError('')}}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();ask()}if(e.key==='Escape'&&(busy||review)){e.preventDefault();stop(true)}}}/>
         <div className="ntv-row"><div>{onVoice&&supports(repo,'voice')&&<button aria-label="Open voice controls" type="button" onClick={onVoice}><Mic size={16}/></button>}
           {busy&&<button className="ntv-stop" type="button" onClick={()=>stop(true)}><Square size={12}/>Stop</button>}
@@ -150,5 +204,6 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
       </form>
       <span className="ntv-sr" role="status">{busy?'Working':turns.length?'Turn '+turns.length+': '+turns.at(-1).status:''}</span>
     </div>
+    {reportOpen&&<GeneratedHandoff {...{repo,post,report}} initial={reportOpen} onReport={setReport} onSource={onOpenSource} onClose={()=>setReportOpen(null)}/>}
   </section>
 }
