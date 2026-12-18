@@ -1,10 +1,12 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from 'react'
-import {BookPlus,Eye,EyeOff,Route,Square,Volume2,VolumeX,WandSparkles,X} from 'lucide-react'
+import {Route,Square,Volume2,VolumeX,WandSparkles,X} from 'lucide-react'
 import {evidence,sensitive,validateAnswer} from './investigation.js'
 import {reviewedLinks,matchingDecisions,disclosure} from './agentContext.js'
-import {leaf,reviewedModel,supports} from './workspace.js'
+import {reviewedModel,supports} from './workspace.js'
 import {cloudSpeaker} from './lesson.js'
 import Voice from './Voice.jsx'
+import EvidenceTrail from './EvidenceTrail.jsx'
+import './evidence-trail.css'
 
 export default function Investigate({
   repo,id,line,post,open,note,request,active,question,setQuestion,selection,edge,
@@ -140,56 +142,11 @@ export default function Investigate({
     chooseNotes([])
     review(found);setIssue(found.length?null:{message:'No shareable excerpts found. Choose another file or run a static investigation.'})
   }
-  return <div className="panel-body trace-panel">
-    <div className="row"><h3>Investigate</h3>
-      {ai&&<button type="button" disabled={voiceLive||(voice==='device'&&!window.speechSynthesis)} aria-pressed={!!speaker&&!voiceLive}
-        title="Read typed answers aloud" onClick={()=>speaker?setSpeaker(false):enableSpeaker(voice)}>
-        {speaker&&!voiceLive?<Volume2/>:<VolumeX/>} Narrate</button>}
-    </div>
-    {ai&&voices&&!voiceLive&&<div className="lesson-voices">
-      <label>Lesson voice <select aria-label="Lesson voice" value={voice} onChange={event=>{
-        const next=event.target.value
-        selectVoice(next)
-        if(speaker)enableSpeaker(next)
-      }}>
-        {Object.entries(voices).map(([name,accent])=><option key={name} value={name}>{name} · {accent}</option>)}
-        <option value="device">Device voice</option>
-      </select></label>
-      <small>{voice==='device'?'Uses an installed voice.':'Narrate sends explanation text to Amazon Polly in Sydney. Charges apply.'}</small>
-    </div>}
-    {selection.length>0&&<div className="selection">
-      <div className="row"><strong>{pair?'Selected link':selection.length+' in selection'}</strong><button aria-label="Clear selection" onClick={clearSelection}><X/></button></div>
-      {selection.map(path=><button key={path} onClick={()=>open(path,1,'trace')}>{path}</button>)}
-    </div>}
-    <form onSubmit={e=>{e.preventDefault();ask()}}>
-      <textarea maxLength={1000} rows={3} aria-label="Investigation question" placeholder={selection.length?'What does this do?':'How does a request reach this file?'} value={question}
-        onChange={e=>setQuestion(e.target.value)} disabled={!!busy}
-        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();ask()}}}/>
-      <div className="row">
-        {busy?<button key="cancel" type="button" className="secondary" onClick={interrupt}><Square/>Stop</button>:
-          ai&&!packs.length?<button key="start" type="submit" className="primary"><WandSparkles/>Ask AI</button>:null}
-        {!busy&&<button type="button" className={ai?'':'primary'} onClick={()=>run()}><Route/>Trace in source</button>}
-      </div>
-    </form>
-    <p role="status">{busy?(busy==='model'?'Waiting for Bedrock…':'Following indexed references…'):
-      ai?(trusted?'AI enabled for this repo session. Each question can incur charges.':'Enter to review your first AI question. Trace in source uses only the index.'):'Source tracing uses the index. Bedrock text is off.'}</p>
-    {ai&&!busy&&!packs.length&&<div className="row">
-      <button type="button" onClick={()=>reviewText()}>Review for AI</button>
-      {trusted&&<button type="button" onClick={()=>{trust(false);review([])}}>Revoke AI access</button>}
-    </div>}
+  return <div className="panel-body trace-panel review-rail">
+    <p role="status" className="trace-status" data-busy={!!busy} aria-atomic="true">{busy?(busy==='model'?'Preparing a cited walkthrough with Bedrock…':'Tracing indexed source links…'):''}</p>
     {issue&&<div role="alert">{issue.message}
       {(/snapshot|expired|re-import/i.test(issue.message)||issue.status===410)&&<button onClick={refresh}>Reopen source</button>}
     </div>}
-    {decisions.length>0&&<details open={/\b(?:why|decid\w*|reject\w*|chose|remember)\b/i.test(question)}>
-      <summary>Confirmed decisions · {decisions.length}</summary>
-      {decisions.map((d,i)=><section key={i}>
-        <strong>{d.title}</strong>
-        <p>{d.why}</p>
-        {d.alternatives&&<p>Alternatives: {d.alternatives}</p>}
-        <small>{d.reason} · {d.author||'Project note'} · Intent, not execution evidence</small>
-        {d.references.map(({id,line},i)=><button key={i} onClick={()=>open(id,line,'trace')}>{id}:{line}</button>)}
-      </section>)}
-    </details>}
     {!!packs.length&&<div className="review">
       <strong>Review before sending</strong>
       <p>One paid request to {reviewedModel(repo,'text')}: your question, these excerpts, links shown below and any checked decisions. Check for secrets.</p>
@@ -213,13 +170,56 @@ export default function Investigate({
         <button disabled={!!busy} onClick={()=>review([])}>Dismiss</button>
       </div>
     </div>}
+    {result&&!busy&&!packs.length&&<EvidenceTrail key={result.question+'|'+result.steps?.[0]?.id+'|'+result.kind} {...{result,id,line,overlay,setOverlay,open,note,plan}}/>}
+    {!result&&!busy&&!packs.length&&<h3>Trace a question</h3>}
+    {selection.length>0&&<div className="selection">
+      <div className="row"><strong>{pair?'Selected link':selection.length+' in selection'}</strong><button aria-label="Clear selection" onClick={clearSelection}><X/></button></div>
+      {selection.map(path=><button key={path} onClick={()=>open(path,1,'trace')}>{path}</button>)}
+    </div>}
+    <form className="trace-controls" onSubmit={e=>{e.preventDefault();ask()}}>
+      <textarea maxLength={1000} rows={result?1:2} aria-label="Investigation question" placeholder={result?'Ask a follow-up':selection.length?'What does this do?':'How does a request reach this file?'} value={question}
+        onChange={e=>setQuestion(e.target.value)} disabled={!!busy}
+        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();ask()}}}/>
+      <div className="row">
+        {busy?<button key="cancel" type="button" className="secondary" onClick={interrupt}><Square/>Stop</button>:
+          ai&&!packs.length?<button key="start" type="submit" className="primary" disabled={!question.trim()}><WandSparkles/>{trusted?'Ask AI':'Review for AI'}</button>:null}
+        {!busy&&<button type="button" className={ai?'':'primary'} onClick={()=>run()}><Route/>Trace in source</button>}
+      </div>
+    </form>
+    {ai&&!busy&&!packs.length&&trusted&&<div className="row">
+      <small>AI access on · Paid per question</small>
+      <button type="button" onClick={()=>reviewText()}>Review for AI</button>
+      <button type="button" onClick={()=>{trust(false);review([])}}>Revoke AI access</button>
+    </div>}
+    {ai&&!trusted&&!packs.length&&!busy&&<small>AI sends reviewed excerpts. Source tracing uses the index.</small>}
+    {ai&&<div className="trace-options">
+      {ai&&<button type="button" disabled={voiceLive||(voice==='device'&&!window.speechSynthesis)} aria-pressed={!!speaker&&!voiceLive}
+        title="Read typed answers aloud" onClick={()=>speaker?setSpeaker(false):enableSpeaker(voice)}>
+        {speaker&&!voiceLive?<Volume2/>:<VolumeX/>} Narrate</button>}
+    {ai&&voices&&!voiceLive&&<div className="lesson-voices">
+      <label>Lesson voice <select aria-label="Lesson voice" value={voice} onChange={event=>{
+        const next=event.target.value
+        selectVoice(next)
+        if(speaker)enableSpeaker(next)
+      }}>
+        {Object.entries(voices).map(([name,accent])=><option key={name} value={name}>{name} · {accent}</option>)}
+        <option value="device">Device voice</option>
+      </select></label>
+      <small>{voice==='device'?'Uses an installed voice.':'Narrate sends explanation text to Amazon Polly in Sydney. Charges apply.'}</small>
+    </div>}
+    </div>}
     {supports(repo,'voice')&&<Voice trusted={trusted} onLive={setVoiceLive} onStart={()=>{interrupt();onPlan(null)}} {...{repo,id,line,active,selection,note,onVoiceTranscript,onVoiceInterrupt,cancelRequest}} onCaption={setQuestion}/>}
-    {result&&<>
-      <hr/>
-      <header><h3>{result.kind||'Restored walkthrough'}</h3>
-        <button title={overlay?'Hide map highlights':'Show map highlights'} aria-pressed={overlay} onClick={()=>setOverlay(!overlay)}>{overlay?<Eye/>:<EyeOff/>}Map</button>
-      </header>
-      {result.question&&<p className="quote">{result.question}</p>}
+    {decisions.length>0&&<details open={/\b(?:why|decid\w*|reject\w*|chose|remember)\b/i.test(question)}>
+      <summary>Confirmed decisions · {decisions.length}</summary>
+      {decisions.map((d,i)=><section key={i}>
+        <strong>{d.title}</strong>
+        <p>{d.why}</p>
+        {d.alternatives&&<p>Alternatives: {d.alternatives}</p>}
+        <small>{d.reason} · {d.author||'Project note'} · Intent, not execution evidence</small>
+        {d.references.map(({id,line},i)=><button key={i} onClick={()=>open(id,line,'trace')}>{id}:{line}</button>)}
+      </section>)}
+    </details>}
+    {result&&!busy&&!packs.length&&<div className="trail-tools">
       {result.usage&&<details>
         <summary>{result.reused?'Reused answer · no new model call':result.usage.model}
           {result.usage.totalTokens!=null?' · '+result.usage.totalTokens+' tokens':''}</summary>
@@ -242,25 +242,11 @@ export default function Investigate({
         <summary>Activity · {result.budget?.used} of {result.budget?.limit} steps</summary>
         {result.activity.map((item,i)=><p key={i}><strong>{item.tool}</strong> {item.detail}</p>)}
       </details>}
-      <ol className="steps">{result.steps.map((step,i)=><li key={i}>
-        <div className="row">
-          <button title={step.id} aria-current={step.id===id&&step.line===line?'location':undefined} onClick={()=>open(step.id,step.line,'trace')}>
-            {i+1}. {leaf(step.id)}:{step.line}
-          </button>
-          <small>{step.label}</small>
-          <button title="Save as chapter" aria-label={'Save step '+(i+1)+' as chapter'} onClick={()=>note(step)}><BookPlus/></button>
-        </div>
-        <p>{step.caption}</p>
-      </li>)}</ol>
       {!!result.checks?.length&&<details><summary>Suggested checks · {result.checks.length}</summary>
         {result.checks.map((s,i)=><button key={i} onClick={()=>open(s.id,s.line)}>{s.id}:{s.line} · {s.reason}</button>)}
       </details>}
-      {!!result.gaps?.length&&<details open><summary>What is still unknown</summary>{result.gaps.map((gap,i)=><p key={i}>{gap}</p>)}</details>}
-      <div className="row">
-        <button className="secondary" onClick={()=>open(result.steps[0].id,result.steps[0].line)}>View source</button>
-        <button className="primary" onClick={plan}>Plan a change</button>
-      </div>
-    </>}
+      {!!result.gaps?.length&&<details><summary>Evidence limits · {result.gaps.length}</summary>{result.gaps.map((gap,i)=><p key={i}>{gap}</p>)}</details>}
+    </div>}
     {!!previous.length&&<details><summary>Previous investigations · {previous.length}</summary>
       {previous.map((r,i)=><button key={i} disabled={!!busy} onClick={()=>{publish(r);setQuestion(r.question)}}>{r.question||r.steps[0].id} · {r.kind||'Restored'}</button>)}
     </details>}

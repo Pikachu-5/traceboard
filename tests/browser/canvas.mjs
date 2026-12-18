@@ -73,6 +73,7 @@ async function next(n) {
 }
 try {
   await page.goto(origin)
+  await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await diagram.waitFor()
   const rect=await diagram.boundingBox()
   const draw=async()=>{

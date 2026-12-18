@@ -45,6 +45,7 @@ try {
   const open=async()=>page.locator('header.top .handoff').click()
   const boot=async()=>{
     await page.goto(origin)
+    await page.getByRole('button',{name:'Explore repo',exact:true}).click()
     await page.locator('svg.diagram .box').first().waitFor()
   }
   const download=async()=>{
@@ -142,6 +143,7 @@ try {
       return route.continue()
     })
     await p.goto(origin)
+    await p.getByRole('button',{name:'Explore repo',exact:true}).click()
     await p.locator('header.top .handoff').click()
     const pane=p.getByRole('region',{name:'Handoff notebook'})
     await btn(pane,'Share').click()

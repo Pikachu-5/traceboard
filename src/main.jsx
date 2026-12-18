@@ -1,8 +1,8 @@
 import React,{useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,CircleHelp,GitBranch,Mic,PanelLeft,Plus,RefreshCw,Route,Workflow,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,CircleHelp,GitBranch,Mic,PanelLeft,Plus,RefreshCw,Route,Map as MapIcon,X} from 'lucide-react'
 import {changes,validateAnchor} from './evidence.js'
-import {boardReducer,emptyCanvas,initBoard} from './board.js'
+import {boardReducer,emptyCanvas,initBoard,initialCamera} from './board.js'
 import {leaf,readFolder,startProposal,supports} from './workspace.js'
 import Login from './Login.jsx'
 import OpenRepo from './OpenRepo.jsx'
@@ -21,6 +21,9 @@ import WelcomeGuide from './WelcomeGuide.jsx'
 import {useWelcomeGuide} from './useWelcomeGuide.js'
 import './style.css'
 import './diagram.css'
+import ReviewStart,{ReviewProgress} from './ReviewWorkspace.jsx'
+import {BoardBrand} from './BoardBrand.jsx'
+import './review-workspace.css'
 
 async function post(action,body={},signal) {
   const res=await fetch('/api/'+action,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -38,11 +41,11 @@ const projectScope=repo=>JSON.stringify([repo.connector||null,repo.access||null,
 const identity=repo=>JSON.stringify([projectScope(repo),repo.digest||null,repo.revision,repo.commit||null,repo.hosted?repo.snapshotId:null])
 const desktop=()=>window.matchMedia('(min-width: 960px)').matches
 const initialView=()=>initBoard(emptyCanvas())
-const brand=<div className="logo"><Workflow/><span>Traceboard</span></div>
+const brand=<BoardBrand/>
 const tabs=[['source','Source'],['trace','Trace'],['plan','Plan'],['patch','Patch'],['notes','Handoff']]
 
-function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf}) {
-  const [left,setLeft]=useState(!!repo.ticket),[tab,setTab]=useState('')
+function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf,exploring,setExploring}) {
+  const [left,setLeft]=useState(exploring&&!!repo.ticket),[tab,setTab]=useState('')
   const [history,nav]=useState({list:[{id:null,line:1}],at:0})
   const cursor=history.list[history.at], {id,line}=cursor
   const [selection,setTargets]=useState([]),[edge,setEdge]=useState(null)
@@ -58,7 +61,25 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const [pendingVoice,setPendingVoice]=useState(null),[memory,setMemory]=useState(null)
   const [agentPeek,setAgentPeek]=useState(null),[insightRuns,setInsightRuns]=useState([])
   const searchRef=useRef(null),questionRef=useRef(null),nonce=useRef(0)
+  const [engaged,setEngaged]=useState(false)
+  const [mapUsed,setMapUsed]=useState(exploring)
+  const [fresh,setFresh]=useState(false)
+  const cameras=useRef({explore:null,review:null})
+  const home=!exploring&&!engaged
   const active=tab||null
+  function switchMode(next){
+    if(next===exploring)return
+    if(!actionPlan){
+      // Keep the full architecture and guided evidence path independently
+      // navigable. Never interrupt a playing walkthrough or hide its controls.
+      cameras.current[exploring?'explore':'review']=board.canvas.camera
+      dispatch({type:'camera',camera:cameras.current[next?'explore':'review']||initialCamera(next?'architecture':'flow')})
+    }
+    if(next)setMapUsed(true)
+    else setLeft(false)
+    setExploring(next)
+  }
+  function mode(){switchMode(!exploring)}
   const dirty=!!(notesDirty||proposal||patch||board.canvas.marks.length||board.canvas.pins.length||edit&&edit.text!==repo.files[edit.id])
   useLayoutEffect(()=>{
     // Refresh can finish after the user starts editing. The replacement guard
@@ -76,16 +97,26 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }),[board.canvas,proposal,patch,result])
   function restore(saved) {
     cancelPlan()
+    setEngaged(true)
     if (saved.canvas)dispatch({type:'restore',canvas:saved.canvas})
     if (saved.proposal){setProposal(saved.proposal);setCompare(true)}
     if (saved.patch){setEdit(null);setPatch(saved.patch)}
     if (saved.investigation){setResult(saved.investigation);setQuestion(saved.investigation.question);setOverlay(true)}
   }
   function show(name) {
+    if(['trace','plan','patch','notes'].includes(name))setEngaged(true)
     setTab(name)
     if(name&&!desktop())setLeft(false)
   }
+  function newQuestion(){
+    cancelPlan();clearSelection();navigate(null);show('')
+    setMapUsed(true);setEngaged(false);setFresh(true);setQuestion('')
+    // Preserve prior results, drafts and ink. Only the next submitted question
+    // starts a new investigation; opening the composer must not run anything.
+    requestAnimationFrame(()=>questionRef.current?.focus())
+  }
   function browse(next=true) {
+    if(next)switchMode(true)
     setLeft(next)
     if(next&&!desktop())setTab('')
   }
@@ -174,6 +205,14 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(typeof text==='string')setQuestion(text.slice(0,1000))
     show('trace');run({typed})
   }
+  function startReview(text,anchors){
+    // Only an unedited example is tied to the printed source pair. A typed
+    // question is repo-wide, even after the user has peeked at a source file.
+    dispatch({type:'camera',camera:initialCamera('flow')})
+    setEdge(null);setTargets(anchors.slice(1).map(a=>a.id))
+    navigate(anchors[0]?.id||null,anchors[0]?.line||1)
+    trace(text,true)
+  }
   function note(step) {
     navigate(step.id,step.line);setDraft({...step,token:++nonce.current,kind:step.kind||'note'})
     show('notes')
@@ -226,34 +265,37 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  },[tab,covered])
+  },[tab,covered,exploring,board.canvas.camera,actionPlan])
   const noFile=<div className="panel-body"><h3>Choose a starting point</h3>
     <p>Pick a file on the map or browse the indexed source.</p>
     <button className="secondary" onClick={()=>browse()}><PanelLeft/>Explorer</button>
     {(repo.suggestions||repo.nodes).slice(0,4).map(n=><button key={n.id} onClick={()=>open(n.id,n.line)}>{n.id}</button>)}
   </div>
   return <>
-    <header className="top">
-      {brand}
-      <button className="repo" title={'Choose repository · '+repo.name} onClick={openDialog}><GitBranch/><span>{repo.name}</span>{repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}<ChevronDown/></button>
-      <code title={(repo.commit?'Commit '+repo.commit+' · ':'')+'Snapshot '+repo.revision}>{(repo.commit||repo.revision).slice(0,8)}</code>
+    <header className={'top review-top '+(exploring?'exploring':'guided')}>
+      {brand}<i className="brand-divider" aria-hidden="true"/>
+      <button className="repo" aria-label={exploring?undefined:'Open repo'} disabled={!!busy} title={'Choose repository · '+repo.name} onClick={openDialog}><GitBranch/><span>{repo.name}</span>{repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}<ChevronDown/></button>
+      {exploring&&<><code title={(repo.commit?'Commit '+repo.commit+' · ':'')+'Snapshot '+repo.revision}>{(repo.commit||repo.revision).slice(0,8)}</code>
       <button className="reindex" title="Re-index source" aria-label="Re-index source" disabled={!!busy} onClick={refresh}><RefreshCw/></button>
-      <button className="explore" aria-label="Explorer" aria-pressed={left} title="Explorer (Ctrl+K)" onClick={()=>browse(!left)}><PanelLeft/><span>Explorer</span></button>
+      <button className="explore" aria-label="Explorer" aria-pressed={left} title="Explorer (Ctrl+K)" onClick={()=>browse(!left)}><PanelLeft/><span>Explorer</span></button></>}
       <div className="spacer"/>
+      <button type="button" className="view-toggle" onClick={mode}>{exploring?<Route aria-hidden="true"/>:<MapIcon aria-hidden="true"/>}{exploring?'Change review':'Explore repo'}</button>
       <button className="handoff" aria-label="Handoff" aria-pressed={tab==='notes'} onClick={()=>show(tab==='notes'?'':'notes')}><BookOpen/><span>Handoff</span></button>
       <button type="button" className="welcome-help" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={openHelp}><CircleHelp aria-hidden="true"/></button>
-      <button className="primary add-repo" aria-label="Open repo" disabled={!!busy} onClick={openDialog}><Plus/><span>Open repo</span></button>
+      {exploring&&<button className="primary add-repo" aria-label="Open repo" disabled={!!busy} onClick={openDialog}><Plus/><span>Open repo</span></button>}
     </header>
-    <main>
+    {!exploring&&!home&&<ReviewProgress {...{tab,question,result,proposal}} onNew={newQuestion} onTrace={()=>show('trace')} onSketch={()=>plan()} onHandoff={()=>show('notes')}/>}
+    <main className={'review-workspace '+(exploring?'exploring':'guided')}>
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
-      <div className="board">
+      {home&&<ReviewStart {...{repo,question,setQuestion,open,questionRef,reviewVoice,fresh}} trace={startReview} hasVoice={supports(repo,'voice')}/>}
+      {(mapUsed||!home)&&<div className="board" hidden={home}>
         <Diagram {...{repo,cursor,open,post,chooseEdge,board,dispatch,selection,plan}} setSelection={select}
           speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={tab==='trace'&&!covered?speaker:false} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
           inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} insightRuns={insightRuns}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);trace(caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
         <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={()=>show('notes')}/>
-        {tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace(undefined,true)}}>
+        {!home&&tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace(undefined,true)}}>
           {(selection.length||id)?<button type="button" className="chip" title="Clear focus" onClick={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}>
             <span>{selection.length>1?selection.length+' files':leaf(id)}</span><X/>
           </button>:null}
@@ -262,7 +304,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           {supports(repo,'voice')&&<button type="button" title="Review microphone access" aria-label="Review microphone access" onClick={reviewVoice}><Mic/></button>}
           <button className="primary" title={supports(repo,'text')?'Ask AI about the map':'Investigate in indexed source'} aria-label="Investigate map"><Route/><span>{supports(repo,'text')?'Ask AI':'Investigate'}</span></button>
         </form>}
-      </div>
+      </div>}
       <aside hidden={!active} className="inspector" aria-label="Inspector">
         <header className="crumb">
           <button title="Back" aria-label="Back" disabled={!history.at} onClick={()=>jump(-1)}><ArrowLeft/></button>
@@ -270,9 +312,9 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           <strong title={id||repo.name}>{id?id+':'+line:repo.name}</strong>
           <button title="Close panel" aria-label="Close panel" onClick={()=>show('')}><X/></button>
         </header>
-        <div className="tabs" role="group" aria-label="Inspector views">
+        {exploring?<div className="tabs" role="group" aria-label="Inspector views">
           {tabs.map(([name,label])=><button key={name} aria-pressed={tab===name} onClick={()=>switchTab(name)}>{label}</button>)}
-        </div>
+        </div>:tab==='source'?<h2 className="review-pane-title">Source evidence</h2>:null}
         {tab==='source'&&(id?<Source key={id} {...{repo,id,line,open,trace,note,plan,edge,chooseEdge}}/>:noFile)}
         <div className="pane" hidden={tab!=='trace'}>
           <Investigate {...{repo,id,line,post,open,note,request,question,setQuestion,selection,edge,result,setResult,overlay,setOverlay,plan,refresh,clearSelection}} active={tab==='trace'&&!covered}
@@ -305,6 +347,7 @@ function App() {
   const [repo,setRepo]=useState(null),[auth,signIn]=useState(false)
   const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState('')
   const dirtyRef=useRef(false),pending=useRef(null)
+  const [exploring,setExploring]=useState(false)
   const [continuity,setContinuity]=useState(quietContinuity),[shelf,setShelf]=useState([])
   const guide=useWelcomeGuide(!auth&&repo?.capabilities?.welcomeGuide===true,!!repo?.hosted)
   function openDialog(){guide.skipAutomatic();setIssue('');setModal(true)}
@@ -347,7 +390,7 @@ function App() {
   useEffect(()=>{
     const login=()=>{
       pending.current?.abort();pending.current=null
-      guide.reset()
+      guide.reset();setExploring(false)
       setBusy('');setModal(false);setRepo(null);setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
     }
     window.addEventListener('login',login)
@@ -357,7 +400,7 @@ function App() {
   // Sign-in and workspace have disjoint hook trees, including a mid-session 401.
   if(auth)return <Login post={post} onSuccess={()=>{signIn(false);load('workspace')}}/>
   return <>
-    {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf}} openHelp={guide.replay} covered={modal||guide.open}/>:
+    {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf,exploring,setExploring}} openHelp={guide.replay} covered={modal||guide.open}/>:
       <div className="welcome">{brand}{!busy&&<><button className="welcome-help" type="button" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={guide.replay}><CircleHelp aria-hidden="true"/></button><button className="primary" onClick={openDialog}>Open repo</button></>}</div>}
     {guide.open&&<WelcomeGuide onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
     {modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:

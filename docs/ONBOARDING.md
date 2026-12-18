@@ -1,8 +1,8 @@
 # First-visit guide
 
 The welcome dialog teaches the first task, not every product feature. Its
-three sample views show **Open repo**, **Explorer and the map**, and
-**Investigate and Handoff**. The final action opens the existing repository
+three sample views show **Open repo**, **Trace this change**, and
+**Sketch change → Share handoff**. The final action opens the existing repository
 picker; it does not upload, run code, enable the mic or call a model.
 
 People can skip or press Escape from any automatic step. The **Help: quick

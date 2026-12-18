@@ -61,6 +61,7 @@ try {
   let staticTraces=0
   page.on('request',req=>{if(req.url()===origin+'/api/investigate')staticTraces++})
   await page.goto(origin)
+  await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   const button=name=>page.getByRole('button',{name,exact:true})
   await button('src/handler.js').click()
   await page.getByRole('group',{name:'Inspector views'}).getByRole('button',{name:'Trace',exact:true}).click()

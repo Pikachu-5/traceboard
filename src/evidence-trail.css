@@ -1,0 +1,37 @@
+/* Trace review: a readable answer, then a navigable trail of evidence. */
+.trace-panel.review-rail { gap: 12px; }
+.review-rail .evidence-trail { display: grid; gap: 10px; }
+.review-rail .trail-heading { align-items: flex-start; gap: 8px; }
+.review-rail .trail-heading h3 { font-size: clamp(18px, 1.65vw, 24px); line-height: 1.23; font-weight: 650; letter-spacing: -.025em; overflow-wrap:anywhere; }
+.review-rail .trail-heading button { flex:none; }
+.review-rail .trail-kind { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#594274; }
+.review-rail .trail-kind svg { width:14px; height:14px; }
+.review-rail .trail-answer { margin:2px 0; color:#312a40; font-size:15px; line-height:1.52; }
+.review-rail .trail-anchor-title { display:flex; align-items:baseline; gap:7px; margin:8px 0 0; font-size:13px; font-weight:650; }
+.review-rail .trail-anchor-title span { font-variant-numeric:tabular-nums; font-size:12px; font-weight:500; color:#665773; }
+.review-rail .steps.trail-list { padding:0; margin:0; }
+.review-rail .steps .trail-stop { position:relative; display:grid; align-items:start; grid-template-columns:22px minmax(0,1fr) 28px; gap:6px; border:0; padding:0 0 12px; }
+.review-rail .trail-stop:not(:last-child)::before { content:""; position:absolute; top:25px; left:10px; bottom:0; width:1px; background:#d5cbe3; }
+.review-rail .trail-index { margin-top:4px; display:grid; place-content:center; width:21px; height:21px; border:1px solid #cdbee0; border-radius:50%; font:600 11px/1 var(--mono,monospace); color:#594178; background:#faf8ff; }
+.review-rail .trail-stop-main { min-width:0; }
+.review-rail .trail-ref { display:inline-flex; max-width:100%; min-height:29px; padding:3px; gap:4px; color:#542e88; text-decoration:underline; text-underline-offset:3px; }
+.review-rail .trail-ref code { text-align:start; background:transparent; padding:0; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.review-rail .trail-ref svg,.review-rail .trail-note svg { width:14px; height:14px; }
+.review-rail .trail-note { min-width:26px; min-height:29px; padding:5px; justify-content:center; color:#625872; }
+.review-rail .steps .trail-stop-main p { padding:2px 3px 0; color:#4f485a; font-size:13px; line-height:1.5; }
+.review-rail .trail-type { display:block; width:fit-content; padding:0 3px; color:#625b6d; font-size:11px; }
+.review-rail .trail-uncertain { color:#825519; font-weight:650; }
+.review-rail .trail-next { width:100%; justify-content:space-between; }
+.review-rail .trail-more { width:fit-content; padding:4px; min-height:28px; color:#563987; }
+.review-rail .trail-tools { display:grid; gap:6px; }
+.review-rail .trail-tools:empty { display:none; }
+.review-rail .trail-tools small { overflow-wrap:anywhere; }
+.review-rail .trace-controls { border-top:1px solid var(--line); padding-top:10px; }
+.review-rail .trace-controls textarea { min-height:42px; }
+.review-rail .trace-controls button { min-height:30px; }
+.review-rail .trace-options { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.review-rail .trace-options .lesson-voices { flex:1 1 170px; }
+.review-rail .trace-options button { margin:0; }
+.review-rail .trace-status { display:flex; align-items:center; gap:8px; margin:0; }
+.review-rail .trace-status[data-busy=true]::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:#7853a9; }
+.review-rail .trace-status:empty { display:none; }

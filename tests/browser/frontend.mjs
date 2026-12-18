@@ -77,6 +77,7 @@ async function openPage(width=1366,height=820,mock=false) {
     await page.getByLabel('Password',{exact:true}).fill('test-only')
     await button(page,'Sign in').click()
   }
+  await button(page,'Explore repo').click()
   await page.locator('svg.diagram .box').first().waitFor()
   return page
 }
@@ -138,7 +139,7 @@ async function desktop(){
   await button(page,'Investigate map').click()
   await page.getByText('Static investigation',{exact:true}).waitFor()
   await shot(page,'walkthrough')
-  await button(page,'Plan a change').click()
+  await button(page,'Sketch change').click()
   await page.getByLabel('Proposed change').selectOption('insert')
   await page.getByLabel('New component or route').fill('Add an adapter')
   await page.getByLabel('What must remain true?').fill('Count is a number')

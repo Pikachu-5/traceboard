@@ -65,6 +65,7 @@ test('hosted UI: recover two offline moves, revoke both sockets and verify priva
       peer.on('close',code=>socket.close({code:code===1006?4410:code}).catch(()=>{}))
     })
     await p.goto(origin)
+    await p.getByRole('button',{name:'Explore repo',exact:true}).click()
     await p.locator('svg.diagram .box').first().waitFor()
     return p
   }

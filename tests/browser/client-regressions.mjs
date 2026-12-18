@@ -28,7 +28,7 @@ let refresh,trace,saveHistory,mockHosted=false,logoutRequests=0
 const button=(name,root=page)=>root.getByRole('button',{name,exact:true})
 const graph=page.locator('svg.diagram')
 const box=id=>graph.locator('.box[aria-label="'+id+'"]')
-const boot=async()=>{await page.goto(origin);await box(api).waitFor()}
+const boot=async()=>{await page.goto(origin);await page.getByRole('button',{name:'Explore repo',exact:true}).click();await box(api).waitFor()}
 const waitFrame=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
 
 page.on('dialog',async d=>{

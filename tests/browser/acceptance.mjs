@@ -93,7 +93,7 @@ async function reach(locator){
 async function enter(locator){await reach(locator);await press('Enter')}
 async function waitMap(){await diagram.locator('.box').first().waitFor()}
 async function boot(){
-  await page.goto(origin);await waitMap()
+  await page.goto(origin);await page.getByRole('button',{name:'Explore repo',exact:true}).click();await waitMap()
 }
 async function search(term){
   await press('/')
@@ -109,7 +109,11 @@ const guided=page.getByRole('group',{name:'Canvas walkthrough'})
 async function ask(text){
   await reach(byName('Ask about this map'))
   await press('Control+a');await page.keyboard.type(text);await press('Enter')
-  await page.getByText('Static investigation',{exact:true}).waitFor()
+  const staticKind=page.getByText('Static investigation',{exact:true})
+  const consent=page.getByText('Review before sending',{exact:true})
+  await staticKind.or(consent).first().waitFor()
+  if(await consent.isVisible())await enter(btn('Trace in source'))
+  await staticKind.waitFor()
   await guided.waitFor()
 }
 const clearGuide=async()=>{
@@ -149,6 +153,16 @@ try{
   await enter(btn('Forward'));await lineIs('import {show}')
   await enter(btn('Close explorer'))
   await ask(question)
+  const trail=page.getByRole('region',{name:'Investigation result'})
+  await trail.getByRole('button',{name:/Open source for step 1:/}).waitFor()
+  assert(await trail.locator('.trail-stop').count()<=3)
+  const more=trail.getByRole('button',{name:/Show .*more cited/})
+  if(await more.count()){
+    await enter(more)
+    assert(await trail.locator('.trail-stop').count()>3)
+    await enter(trail.getByRole('button',{name:'Show fewer lines'}))
+  }
+  await enter(page.locator('.trace-panel summary').filter({hasText:'Evidence limits'}))
   await page.getByText(/unresolved local or dynamic references/).waitFor()
   await enter(page.locator('.trace-panel summary').filter({hasText:'Activity'}))
   assert(!events.at(-1).steps.some(s=>s.label==='observed'||!Object.hasOwn(repo.files,s.id)))
@@ -309,6 +323,8 @@ try{
   assert.notEqual(requests.at(-1).digest,firstIdentity.digest)
   assert.equal(requests.at(-1).question,requests[0].question)
   await page.locator('.trace-panel summary').filter({hasText:'Activity'}).click()
+  const allCitations=page.getByRole('button',{name:/Show .*more cited/})
+  if(await allCitations.count()) await enter(allCitations)
   const anchors=await page.locator('.steps button[title]').evaluateAll(buttons=>buttons.map(b=>b.title).filter(t=>t!=='Save as chapter'))
   assert(anchors.length>0&&anchors.every(id=>Object.hasOwn(repo.files,id)))
   await shot('t03-t05-unrelated')

@@ -65,6 +65,7 @@ async function open(project) {
     return readFile(await (await event).path(),'utf8')
   }
   await page.goto(origin)
+  await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await button('Handoff').first().waitFor()
   assert.equal(repo.capabilities.runner,false)
   assert.equal(repo.capabilities.fixtureRunner,true)
