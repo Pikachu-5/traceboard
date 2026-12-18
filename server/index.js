@@ -17,6 +17,7 @@ import {snapshotCache} from './snapshots.js'
 import {experimentService} from './experiments.js'
 import {walkthrough} from './walkthrough.js'
 import {claimWelcome,welcomeGuide} from './welcome.js'
+import {createLearningStore} from './learningStore.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
 async function jsonBody(req) {
@@ -40,7 +41,7 @@ function enforce(key,limit,message) {
   if (!permit(key,limit)) throw new ApiError(message,429,'RATE_LIMIT',true)
 }
 
-export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted})}={}) {
+export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted}),learningStore=createLearningStore()}={}) {
   const worker = new AbortController()
   const models = createModelGate()
   const narrator=enabled&&process.env.TRACEBOARD_POLLY==='1'?createNarrator():null
@@ -88,6 +89,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
         }
         const pin = () => cache.get(user,body)
         const remember = repo => cache.remember(user,repo)
+        let learningAvailable=!governanceEnabled&&learningStore.available(user)
         let result
         switch (path) {
           case '/api/capabilities': result={}; break
@@ -106,6 +108,17 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
             if(body.op!=='status')enforce('sync:'+user,10,'Source sync limit reached. Retry in a minute.')
             result=await sync.action(user,body,pin,remember,signal); break
           case '/api/investigate': result=investigate(pin(),body); break
+          case '/api/learning': {
+            if(hosted&&user&&!governanceEnabled){
+              const repo=pin()
+              requireValue(Object.keys(body).every(k=>['op','epoch','snapshotId','revision','digest','commit'].includes(k)),
+                'Send only the memory action and current snapshot.')
+              requireValue(body.digest===repo.digest&&Object.hasOwn(body,'commit')&&body.commit===(repo.commit??null),
+                'The source changed. Reopen this revision before managing memory.',409,'STALE_REVISION')
+              result={learning:await learningStore.operate(user,repo,body,signal)}
+            }
+            break
+          }
           case '/api/narrate':
             if(!narrator)throw unavailable('Polly narration is disabled.')
             pin()
@@ -117,8 +130,18 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           case '/api/sketch': {
             // Check ownership and immutable identity before even a cache hit.
             const repo=path==='/api/sketch'?null:pin()
-            result=await models.run(user,path,body,signal,(aborted,meter)=>
-              repo ? (path==='/api/ask'?ask:patch)(body,repo,aborted,meter) : sketch(body,aborted,meter))
+            result=await models.run(user,path,body,signal,async(aborted,meter)=>{
+              if(path!=='/api/ask')return repo?patch(body,repo,aborted,meter):sketch(body,aborted,meter)
+              if(governanceEnabled||!learningStore.supported(user,repo)||body.turnMode!=='canvas')return ask(body,repo,aborted,meter)
+              // Capture the opt-in before generation, inside the metered gate.
+              // A concurrent clear/disable rotates it; an idempotent replay
+              // returns the response without performing a second append.
+              const bounded=()=>AbortSignal.any([aborted,AbortSignal.timeout(2000)])
+              const ticket=await learningStore.capture(user,repo,bounded())
+              const answer=await ask(body,repo,aborted,meter)
+              const learning=await learningStore.remember(user,repo,ticket,answer,bounded())
+              return {...answer,learning}
+            })
             if(path==='/api/ask'&&narrator)narrator.remember(user,body.snapshotId,result)
             break
           }
@@ -151,6 +174,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           case '/api/save': if (hosted) result=await save(user,pin(),body.notebook,signal); break
         }
         if (!result) throw new ApiError('Unknown or unavailable operation.',404,'NOT_FOUND')
+        if(learningAvailable&&result.revision&&result.digest&&result.files)learningAvailable=learningStore.supported(user,result)
         let auditUnavailable=false
         if(hosted&&user&&governanceEnabled) {
           // A failed audit append must not tell the client to repeat a
@@ -162,7 +186,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           ...(auditUnavailable?{auditUnavailable}:{}),
           capabilities:{...capabilities,...(narrator?{voices}:{}),welcomeGuide,runner:!!experiments.configured,
             fixtureRunner:!!experiments.canRunFixture?.(user),governance:!!governanceEnabled,
-            privateGitHub:!!(hosted&&user&&hasAppGrant(user)),githubSync:!!(hosted&&user&&sync.available?.(user))}}))
+            privateGitHub:!!(hosted&&user&&hasAppGrant(user)),githubSync:!!(hosted&&user&&sync.available?.(user)),learning:learningAvailable}}))
       } catch (error) {
         if (signal.aborted || res.destroyed) return
         const safe=error instanceof ApiError ? error : new ApiError('The operation could not be completed. Retry or narrow the selection.',500,'INTERNAL',true)
