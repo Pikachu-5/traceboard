@@ -6,12 +6,12 @@ const steps=[
   {title:'Start with a repository',
     text:'Open a public repository, local folder, or ZIP. Traceboard maps the source as text; it doesn’t run the project.',
     control:'Open repo',detail:'Import something you want to understand.'},
-  {title:'Follow a connection',
-    text:'Select a file in Explorer or on the map. Click a connection to see the source line it came from. Dashed connections are inferred, not confirmed.',
-    control:'Explorer → Map',detail:'Go from a file or connection to its source.'},
-  {title:'Ask, then leave a trail',
-    text:'Use Investigate to trace a question through the source. Save the useful steps in Handoff so you or a teammate can replay them later.',
-    control:'Investigate → Handoff',detail:'Follow the evidence, then save what you found.'}
+  {title:'Trace a question',
+    text:'Ask what you want to understand or change. Open a cited line to check the evidence. The full map is still available under Explore repo.',
+    control:'Trace this change',detail:'Start with one question, not the whole graph.'},
+  {title:'Sketch, then share',
+    text:'Sketch an alternative without editing the original files. Save a handoff someone can reopen and replay against the same snapshot.',
+    control:'Sketch change → Share handoff',detail:'Leave the evidence and what still needs testing.'}
 ]
 
 function MapPreview({step}) {
@@ -26,7 +26,7 @@ function MapPreview({step}) {
       <rect x="263" y="9" width="84" height="22" rx="5"/>
       <text x="305" y="24" textAnchor="middle">Open repo</text>
     </g>
-    <text className="map-caption" x="13" y="62">Explorer</text>
+    <text className="map-caption" x="13" y="62">Files</text>
     <text x="15" y="87" className="map-file">src/</text>
     <rect className="map-picked" x="11" y="95" width="90" height="20" rx="4"/>
     <text x="20" y="109" className="map-file map-selected">routes.ts</text>
@@ -43,7 +43,7 @@ function MapPreview({step}) {
     <g className={'guide-ask'+active(2)}>
       <rect x="132" y="169" width="212" height="25" rx="6"/>
       <path d="M253 169v25"/>
-      <text x="193" y="185" textAnchor="middle">Investigate</text>
+      <text x="193" y="185" textAnchor="middle">Sketch change</text>
       <text x="298" y="185" textAnchor="middle">Handoff</text>
     </g>
   </svg>

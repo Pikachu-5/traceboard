@@ -52,6 +52,7 @@ try {
   }
 
   await page.goto(origin)
+  await page.getByRole('button',{name:'Explore repo',exact:true}).click()
   await page.locator('svg.diagram .box').first().waitFor()
   await btn('Review microphone access').click()
   await btn('Start voice').waitFor()
@@ -61,7 +62,7 @@ try {
   await page.getByLabel('Ask about this map').fill('Show me the source for lookup')
   await btn('Investigate map').click()
   await page.getByLabel('Action number').filter({hasText:'1 / 2'}).waitFor()
-  await btn('Plan a change').click()
+  await btn('Sketch change').click()
   await page.getByLabel('Proposed change').selectOption('insert')
   const draft=page.getByLabel('New component or route')
   await draft.fill('Cache')

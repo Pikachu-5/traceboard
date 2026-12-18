@@ -94,7 +94,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     assert(await page.evaluate(()=>document.querySelector('.welcome-guide').contains(document.activeElement)))
   }
   await button(intro(page),'Next').click()
-  await intro(page).getByRole('heading',{name:'Follow a connection'}).waitFor()
+  await intro(page).getByRole('heading',{name:'Trace a question'}).waitFor()
   await button(intro(page),'Back').click()
   await intro(page).getByRole('heading',{name:'Start with a repository'}).waitFor()
   await button(intro(page),'Skip tour').click()
@@ -114,7 +114,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
   await capture(phone,'welcome-phone')
   await button(intro(phone),'Next').click()
   await button(intro(phone),'Next').click()
-  await intro(phone).getByRole('heading',{name:'Ask, then leave a trail'}).waitFor()
+  await intro(phone).getByRole('heading',{name:'Sketch, then share'}).waitFor()
   assert(await intro(phone).evaluate(el=>el.scrollWidth===el.clientWidth))
   await button(intro(phone),'Open a repo').click()
   await phone.getByRole('dialog',{name:'Open repository'}).waitFor({state:'visible'})
