@@ -1,0 +1,51 @@
+/* The board remains present when a conversation opens a source reference.
+   The source drawer belongs to the canvas, not to the turn transcript. */
+.native-top.top{min-height:59px;gap:4px;padding:8px clamp(10px,1.8vw,25px);background:#fcfbfe;border-bottom:1px solid #dbd6e4}
+.native-top .tb-board-brand{margin:0 5px 0 0}.native-divider{height:22px;width:1px;background:#ded9e6;margin:0 7px 0 4px}
+.native-top.top button{min-height:36px;border:1px solid transparent;border-radius:7px;box-shadow:none;background:transparent;color:#51475e;padding:7px 9px;font-size:13px;font-weight:600}
+.native-top.top button[aria-pressed=true],.native-top.top button:hover:not(:disabled){background:#eee9f5;color:#382751}
+.native-top .native-repo{max-width:min(37vw,300px);min-width:0}.native-repo span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.native-top .native-tools{margin-left:3px}
+.native-workbench{gap:0;padding:0;background:#f5f3f8;isolation:isolate}
+.native-stage{display:flex;flex:1;flex-direction:column;position:relative;min-width:0;min-height:0}
+.native-workbench .board{flex:1;padding:0 14px 12px;gap:5px;min-height:0}
+.native-board-heading{height:49px;padding:9px 17px 6px;align-items:center;justify-content:flex-start;gap:12px}
+.native-board-heading h1{font-size:16px;letter-spacing:-.025em;font-weight:650;margin:0}
+.native-board-heading span{font:12px/1.4 var(--mono);color:#675d72;white-space:nowrap}
+.native-workbench .board .diagram{background-color:#f5f3f8!important;background-image:radial-gradient(#9a89a545 .85px,transparent .85px)!important;background-size:17px 17px!important;border:1px solid #dfdae6;border-radius:9px}
+.native-workbench .map-head{gap:5px}.native-workbench .map-head .tools,.native-workbench .map-bottom .tools{box-shadow:none;border:1px solid #d8d2df;background:#fff;border-radius:8px}
+.native-workbench .map-actions>button{box-shadow:none;border:0;background:transparent;font-size:12px}
+.native-workbench .map-actions>button:hover{background:#eae4f1}
+.native-workbench .repo-views,.native-workbench .continuity{display:none}
+.native-dialogue{display:flex;flex-direction:column;width:clamp(328px,33vw,445px);min-width:0;min-height:0;overflow:hidden;border-left:1px solid #dcd5e3;background:#fcfbfd}
+.native-workbench .inspector{position:absolute;z-index:5;inset:54px 13px 14px auto;width:min(365px,calc(100% - 26px));height:auto;border-radius:12px;border:1px solid #cbbfd7;box-shadow:0 8px 28px #25133820;background:#fff}
+.native-workbench .tree{position:absolute;z-index:6;inset:8px auto 10px 10px;width:min(289px,calc(100% - 20px));height:auto;box-shadow:0 8px 28px #25133820}
+.native-workbench .crumb{border-bottom:1px solid #e5dfeb;gap:4px}.native-workbench .crumb strong{flex:1;text-align:left;font-family:var(--mono);font-size:12px}
+.native-workbench .source-view .source-code{min-height:60px}
+.native-workbench .map-head .tools button{padding:5px 6px}
+.native-workbench .native-voice .trace-panel>:not(.voice-panel):not(.trace-status):not([role=alert]){display:none}
+.native-workbench .native-voice .voice-panel{border-top:0}
+@media(max-width:850px){
+ .native-dialogue{width:clamp(274px,37vw,325px)}
+ .native-top.top{gap:1px}.native-top.top button{padding-inline:7px}
+}
+@media(max-width:700px){
+ .native-workbench{display:grid;grid-template-rows:minmax(0,48fr) minmax(0,52fr);grid-template-columns:minmax(0,1fr);overflow:hidden}
+ .native-top.top{min-height:48px;padding:5px 6px;gap:0}.native-top .tb-board-brand>span,.native-top .native-divider,.native-top.top button:not(.native-repo)>span{display:none}
+ .native-top .tb-board-brand{margin:0 3px}.native-top .native-repo{max-width:calc(100vw - 208px)}.native-top .native-repo>svg:first-child{display:none}
+ .native-top.top button{min-height:36px;padding:6px}.native-top.top .native-repo{gap:2px}
+ .native-dialogue{width:auto;border-left:0;border-top:1px solid #cfc4da}.native-workbench .board{padding:0 7px 2px;gap:2px}
+ .native-board-heading{height:31px;padding:4px 10px;gap:8px}.native-board-heading h1{font-size:14px}.native-board-heading span{font-size:11px}
+ .native-workbench .map-head{flex-wrap:nowrap}.native-workbench .map-head>.tools{width:auto;justify-content:flex-start;gap:0;flex-shrink:0}
+ .native-workbench .map-head .tools button{padding:3px 4px;min-height:27px}.native-workbench .map-head .tools svg{width:14px;height:14px}
+ .native-workbench .map-head .tools i{margin-inline:1px}.native-workbench .map-actions{gap:0;max-height:35px;overflow:auto;flex-wrap:nowrap;min-width:0}
+ .native-workbench .map-bottom{min-height:26px;gap:4px}.native-workbench .scope small,.native-workbench .scope span{font-size:10px}.native-workbench .map-bottom .scope{flex-direction:row}
+ .native-workbench .map-bottom .zoom{padding:0}.native-workbench .map-bottom .zoom button{min-height:25px;padding:3px}
+ .native-workbench .inspector,.native-workbench .tree{inset:1px 4px 1px;width:auto}
+}
+@media(max-width:370px){.native-workbench .scope small{display:none}.native-workbench .map-head .tools button{padding-inline:3px}}
+@media(max-height:500px) and (min-width:520px) { .native-workbench{display:flex}.native-dialogue{width:43%;border-left:1px solid #dcd5e3}.native-board-heading{height:30px} }
+@media(prefers-reduced-motion:reduce){.native-workbench *{scroll-behavior:auto}}
+.native-advanced-shell{display:contents}
+.native-board-heading .native-focus{margin-left:auto;min-width:0;max-width:min(52%,320px);padding:4px 7px;min-height:28px;color:#553580;background:#ebe4f2;border:1px solid #d8cce5}
+.native-board-heading .native-focus span{overflow:hidden;text-overflow:ellipsis;color:inherit}.native-focus svg{width:13px;height:13px}

@@ -52,7 +52,7 @@ function ModelPatch({repo,id,post,initial,onCandidate}) {
   </details>
 }
 
-export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,current,begin,close,handoff,note}) {
+export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,current,begin,close,handoff,note,initialRequest}) {
   const id=edit?.id||patch?.id,source=repo.files[id]
   const liveCopy=useRef(null)
   liveCopy.current=edit
@@ -96,7 +96,7 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
     <p>Base <code>{repo.commit?.slice(0,12)||repo.revision}</code>. {edit?'Only the preview changes.':'Review only. Nothing has been applied.'}</p>
     {current&&current!==id&&<button className="secondary" onClick={()=>begin(current)}>Edit {current} instead</button>}
     {edit&&<>
-      <ModelPatch key={id} {...{repo,id,post}} initial={prompt} onCandidate={next=>{
+      <ModelPatch key={id} {...{repo,id,post}} initial={initialRequest||prompt} onCandidate={next=>{
         if(liveCopy.current?.id!==next.id)return
         if(liveCopy.current.text===source||confirm('Replace your current working copy with the proposed edit?'))change(next.after,next)
       }}/>
