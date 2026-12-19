@@ -13,18 +13,15 @@ latency, AWS permissions, pricing or response quality.
 
 ## Typed lessons
 
-Draw around a node, check the selected file and enter a question. The first
-review shows the exact source excerpts. Choose the single send button for
-one request or **Enable AI & ask** to authorize future typed questions for
-the open repository. Each can send up to six fresh excerpts and their links
-to US Bedrock. Decision notes still require individual selection. Review
-again to exclude excerpts from one turn. Revoke access to restore the prompt.
+Circle a file and send your question in Chat. Drawing alone never sends a
+request. Chat automatically includes up to six relevant source excerpts
+and their links. Memory controls recent conversation and coding style recall.
+Select **Use source index only** to skip Bedrock for typed questions.
 
-Choose a **Lesson voice** and toggle **Narrate** before submitting a
-question. Olivia is the default when Polly is enabled. Change voices during
+Choose **Narrate** and select a voice. Change voices during
 playback to restart the current cue. Only the spoken caption goes to Amazon
 Polly in Sydney. It can include filenames and short code fragments. The
-browser caches up to 12 clips in memory for the board. **Device voice**
+browser caches up to 12 clips in memory for the board. **Device**
 uses an installed speech voice and makes no Polly request. If speech fails,
 the captions remain visible.
 
@@ -38,20 +35,13 @@ of ink images and patches have their own send controls.
 
 ## How to use the connected version
 
-1. Use HTTPS or localhost. In a Bedrock-enabled workspace, select a file
-   and open **Trace → Talk through this excerpt**, or use the mic shortcut.
-   The shortcut opens review; it does not grant mic access. Only add other
-   excerpts if needed. Verify file names and contents before starting.
-2. Start voice and confirm the paid data transfer. Ask “Show me how this
-   request flows.” Sonic receives audio and the reviewed source; it answers
-   from this context, not from arbitrary files that happen to be open later.
-   The review preselects up to three paid Ergo
-   plans if available. Uncheck the option for indexed tracing. Review the
-   selected files before starting. When typed AI is enabled, nearby excerpts
-   are preselected too. Start with the circled file and say “What does this
-   do?” Name another file if you change focus during the session. After
-   three paid plans, navigation uses the
-   source index. Model output never starts a new model call on its own.
+1. On HTTPS or localhost, select a file and press the microphone in Chat.
+   Allow microphone access in your browser. The click starts Sonic with
+   microphone audio and up to six relevant source excerpts from the current
+   snapshot. No microphone audio is sent by just opening a repository.
+2. Ask “How does this request flow?” Sonic speaks from the starting context.
+   Up to three spoken questions can also use Ergo to direct the canvas.
+   Further navigation uses the source index.
 3. Speak over a response, press **Interrupt**, or pause the canvas. Queued
    audio and stale work are discarded. **Resume trace** reissues the saved
    question against the indexed anchor, without a paid model call. The
@@ -59,14 +49,10 @@ of ink images and patches have their own send controls.
    turn, or 1.2 seconds for text fallback. This is turn-level synchronization,
    not word alignment. The spoken answer and visual plan are independent
    interpretations; check their source evidence.
-4. Selecting new files redirects the local trace. Stop and review again to
-   send new content to Sonic. Mute suppresses the input but does not stop
-   billing or playback. Closing Trace, hiding the page or pressing **Stop
-   voice** releases the mic. No automatic reconnect. The last complete
-   user/assistant caption pair can optionally be reviewed and sent when
-   restarting. Traceboard does not store raw mic audio. Recent captions
-   remain in memory; a caption can be explicitly reviewed as a note.
-   As with typed traces, the current investigation can enter a saved handoff.
+4. Stop and restart voice to send new context to Sonic. Mute suppresses
+   input while the session continues. Close the panel, hide the page or
+   press **Stop voice** to release the mic. Restarting starts a fresh stream.
+   Traceboard does not store raw microphone audio.
 5. Draw around a file or arrow. **Interpret ink** previews the latest
    gesture and nearby numbered boxes; names and other ink are optional.
    Review the preview before sending to Nova 2 Lite. Correct the suggested

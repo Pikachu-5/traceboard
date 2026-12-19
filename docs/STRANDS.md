@@ -5,7 +5,7 @@ The paid `POST /api/ask` handler runs the [official Strands TypeScript Graph](ht
 ## What runs in one turn
 
 1. Before opening a graph, the server checks explicit consent, the pinned snapshot and exact reviewed excerpts. Only explicitly approved links and decision fields are eligible for the prompt.
-2. **Plan:** one metered Bedrock Converse request to Ergo, limited to 16,384 generated tokens. The provider sees the same reviewed payload as before, not the graph, tools, search results or conversation history.
+2. **Plan:** one metered Bedrock Converse request to Ergo, limited to 16,384 generated tokens. Chat includes up to six excerpts and their indexed links. Conversation recall can include two recent turns and up to five coding style preferences. Tool results stay local.
 3. **Ground:** validate every citation, action and requested tool before proceeding. Unknown tools, duplicate tool/evidence pairs, unreviewed IDs, stale source or a malformed plan fail the turn. Nothing is automatically retried.
 4. **Index:** compute a local investigation from the cited and requested anchors.
 5. **Read:** Strands schedules only the requested branches, at most six with concurrency two. A branch may read the index, identify related checks or request human review. It cannot execute a test, run shell commands, fetch a URL, modify a file or start another model request. Tool results return directly to the UI, in request order.
@@ -16,7 +16,7 @@ The SDK has a 45-second timeout inside the 48-second graph deadline. For a token
 
 ## Scope and checks
 
-Typed investigations and explicitly enabled voice-to-Ergo plans share this path. Audio itself still uses Bedrock's bidirectional Sonic stream: [Strands Bidi is Python-only](https://strandsagents.com/docs/user-guide/sdk/bidi/models/). Sketch and patch calls retain their dedicated reviewed handlers. Local investigation and replay do not import or run the graph.
+Chat and voice-to-Ergo plans share this path. Audio itself still uses Bedrock's bidirectional Sonic stream: [Strands Bidi is Python-only](https://strandsagents.com/docs/user-guide/sdk/bidi/models/). Sketch and patch calls retain their dedicated reviewed handlers. Local investigation and replay do not import or run the graph.
 
 Use Node 22 with the locked dependencies and run:
 

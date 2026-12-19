@@ -30,7 +30,8 @@ When Bedrock is off, the local index still helps you locate source; AI-written r
 ### Teach and review together
 
 - Choose a narration voice beside the message box. Polly reads approved responses using AWS. Device voice uses a local voice when available.
-- The first review offers **Enable AI across this revision**. Subsequent questions can use fresh excerpts, two recent turns and your stated coding preferences. Each request can incur charges. Forget preferences in **Memory** or revoke session access.
+- **Chat** uses the current selection automatically. Sending a question to Bedrock includes up to six source excerpts, their links, two recent turns and your stated style preferences. **Memory** lets you forget preferences, turn off conversation recall or use the source index only.
+- Switch among **Architecture**, **Flow**, **Dependencies**, **Sequence**, **Impact** and **Compare** above the map. Open **Source**, **Trace**, **Plan** or **Patch** in the header without leaving the conversation.
 - Ask for a concrete edit. Inspect the proposed diff and suggested checks before exporting. Traceboard leaves the original files untouched. Text, patch and handoff requests allow up to 16,384 output tokens. A timeout or cutoff in chat falls back to indexed evidence.
 - On a hosted board, both members open the same revision. In **Live board**, the guest copies their member ID. The owner chooses **Share with one member**, grants access and privately shares the code. Both join using that code.
 - Use **Shared overview** to align layouts, then **Present** and **Follow** to move together. Pan to break away. **Send location** offers a jump to the selected file and line. Use **Shared pen** for joint markup. Personal drawings and conversations stay separate. Leave and reopen **Live board → Manage access** to revoke a grant.
@@ -68,11 +69,11 @@ Open **[localhost:4140](http://127.0.0.1:4140)**. The first board maps Traceboar
 | :--- | :--- | :--- |
 | Guide an investigation | **Amazon Bedrock · Ergo 1.0 + Strands Agents SDK** | Uses reviewed excerpts; validates source citations and canvas actions. Patch proposals require separate review. |
 | Disambiguate a sketch | **Amazon Bedrock · Nova 2 Lite** | Interprets reviewed ink and candidate boxes. You can correct the target before tracing it. |
-| Have a live conversation | **Amazon Bedrock · Nova 2.5 Sonic** | Streams microphone audio and returns captions that can guide the canvas. Review source and paid-turn options before connecting. |
+| Have a live conversation | **Amazon Bedrock · Nova 2.5 Sonic** | Streams microphone audio and returns captions that can guide the canvas. Click the mic to start with the current source context. |
 | Read lessons aloud | **Amazon Polly** | Synthesizes the current explanation text; it does not receive microphone audio. |
 | Host and preserve a handoff | **CloudFront · ECS Fargate · Cognito · DynamoDB · S3** | The hosted design serves the app and WebSocket from one origin, signs users in, and stores private board state and artifacts. |
 
-Hosted infrastructure and offline release checks live in [the deployment guide](infra/README.md). Bedrock is optional: set `TRACEBOARD_BEDROCK=1` only with authorized server-side AWS credentials. Review what leaves the app using **Review for AI**; **Revoke AI access** returns to per-question approval. Live services may incur charges. See [Strands turns](docs/STRANDS.md), [voice setup](docs/VOICE.md) and [permissions and retention](docs/GOVERNANCE.md).
+Hosted infrastructure and offline release checks live in [the deployment guide](infra/README.md). Bedrock is optional: set `TRACEBOARD_BEDROCK=1` only with authorized server-side AWS credentials. Use **Memory → Use source index only** to keep typed questions out of Bedrock. Live services may incur charges. See [Strands turns](docs/STRANDS.md), [voice setup](docs/VOICE.md) and [permissions and retention](docs/GOVERNANCE.md).
 
 ## Verification
 
