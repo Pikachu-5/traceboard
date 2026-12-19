@@ -63,6 +63,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const [handoffRequest,setHandoffRequest]=useState(0),[inkTurn,setInkTurn]=useState(null)
   const [canvasExpanded,setCanvasExpanded]=useState(false)
   const [speakingFocus,setSpeakingFocus]=useState(null)
+  const [guideSpeaker,setGuideSpeaker]=useState(false)
   const [lesson,setLesson]=useState(null),[speaker,setSpeaker]=useState(false)
   const [actionPlan,setActionPlan]=useState(null),[cancelRequest,setCancelRequest]=useState(0)
   const [pendingVoice,setPendingVoice]=useState(null)
@@ -235,11 +236,11 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     navigate(proposal.id,proposal.line)
     trace('What is the impact of changing '+leaf(proposal.id)+'? '+proposal.title)
   }
-  function beginEdit(target,requestText='') {
+  function beginEdit(target,requestText='',candidate=null) {
     if(!target){show('patch');return}
-    if(edit?.id!==target){
+    if(candidate||edit?.id!==target){
       if((patch||edit&&edit.text!==repo.files[edit.id])&&!confirm('Replace your current proposed diff? Export it first if you need to keep it.'))return
-      setPatch(null);setEdit({id:target,text:repo.files[target],initialRequest:typeof requestText==='string'?requestText.slice(0,1000):''})
+      setPatch(null);setEdit({id:target,text:candidate?.after??repo.files[target],candidate,initialRequest:typeof requestText==='string'?requestText.slice(0,1000):''})
     }
     if(typeof requestText==='string'&&requestText)navigate(target,1)
     show('patch')
@@ -277,7 +278,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={exploring?plan:()=>nativePrompt('')} setSelection={select}
-          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={(tab==='trace'||tab==='voice')&&!covered?speaker:false} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
+          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={covered?false:tab==='voice'||exploring&&tab==='trace'?speaker:!exploring&&guideSpeaker} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
           inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={exploring?undefined:studioTools} onInkTarget={exploring?undefined:inkContext}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);if(exploring)trace(caption||'Explain '+leaf(file));else inkContext([file],null,caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
@@ -325,11 +326,11 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       </aside>
       </div>
       <section className="native-dialogue" hidden={exploring} aria-label="Shared canvas conversation">
-        <NativeTurns {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
+        <NativeTurns setGuideSpeaker={setGuideSpeaker} {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
           covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} {...{handoffRequest,inkTurn}}
           onOpenSource={(file,n)=>open(file,n)} onPlan={publishNativePlan}
           onResult={next=>{if(next?.steps?.length){setResult(next);setOverlay(true);setQuestion(next.question||'')}}}
-          onReviewDiff={(file,text)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text)}}
+          onReviewDiff={(file,text,candidate)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text,candidate)}}
           onVoice={reviewVoice} onInterrupt={cancelPlan} onClearSelection={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}/>
       </section>
     </main>
