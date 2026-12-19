@@ -34,6 +34,7 @@ export function approvedBody(repo,review){
   if(sentHistory.some(m=>sensitive(m.text)))throw Error('The selected conversation contains possible credentials.')
   const facts=review.includeLearning?compatibleFacts(review.facts||[],packs):[]
   return {...pinOf(repo),turnMode:review.handoff?'handoff':'canvas',...(review.orientation?{orientation:true}:{}),
+    ...(!review.handoff&&review.styles?.length?{styleConsent:true,stylePreferences:review.styles}:{}),
     ...(facts.length?{learningContext:facts,learningConsent:true}:{}),consent:true,requestId:crypto.randomUUID(),question,context:JSON.stringify(packs),
     linksConsent:!!review.includeLinks&&reviewedLinks(repo,packs).length>0,...(hasBoard?{board,boardConsent:true}:{}),
     ...(sentHistory.length?{history:sentHistory,historyConsent:true}:{})}

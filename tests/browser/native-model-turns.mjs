@@ -16,12 +16,20 @@ test('native turns share only reviewed context; model decides question, action, 
     requests.push(wire)
     const key=wire.context[0]?.key
     const kind=requests.length===1?'clarify':requests.length===2?'answer':'suggestChange'
+    if(requests.length===6)return {stopReason:'max_tokens',usage:{inputTokens:12,outputTokens:34}}
     if(requests.length===4){
       return new Promise((_,reject)=>abortSignal.addEventListener('abort',()=>reject(abortSignal.reason),{once:true}))
     }
     const out={replyKind:kind,text:['Which call site do you mean?','The store adds the line items.','Consider isolating rounding.'][requests.length-1],
       citations:key?[{evidence:key,line:1,label:'static',caption:'Reviewed indexed code.'}]:[],
       actions:kind==='answer'?[{type:'circle',id:key}]:[],tools:[]}
+    if(requests.length===5){
+      const pack=wire.context.find(p=>p.id==='src/prices.js')
+      Object.assign(out,{text:'Here is a draft.',preference:'I prefer descriptive names',
+        citations:[{evidence:pack.key,line:1,label:'static',caption:'This multiplies price by quantity.'}],
+        proposal:{evidence:pack.key,summary:'Name the unit price',tests:['Check totals'],rollback:'Restore price',
+          edits:[{find:'total(price,quantity){return price*quantity}',replace:'total(unitPrice,quantity){return unitPrice*quantity}'}]}})
+    }
     return {stopReason:'end_turn',usage:{inputTokens:30,outputTokens:12},output:{message:{content:[{text:JSON.stringify(out)}]}}}
   }
   t.after(()=>{BedrockRuntimeClient.prototype.send=original})
@@ -76,5 +84,19 @@ test('native turns share only reviewed context; model decides question, action, 
   await button(rail,'Stop').click()
   await rail.getByText(/Stopped waiting/).waitFor()
   assert.equal(requests.length,4)
+  await begin('I prefer descriptive names. Rename price in prices.js to unitPrice.')
+  await rail.getByLabel(/Enable AI across/).check()
+  await button(rail,'Send to model').click()
+  await rail.getByText(/Proposed diff/).click()
+  await rail.locator('pre').filter({hasText:'unitPrice'}).waitFor()
+  await rail.getByRole('button',{name:/^Open source /}).last().click()
+  await field.fill('How is the total computed?')
+  await button(rail,'Send message').click()
+  await rail.getByText(/AI stopped early/).waitFor()
+  assert.deepEqual(requests[5].stylePreferences,['I prefer descriptive names'])
+  assert.equal(requests.length,6)
+  await button(rail,'Revoke').click()
+  await begin('Can we start again?')
+  assert.equal(requests.length,6)
   assert.deepEqual(errors,[])
 })

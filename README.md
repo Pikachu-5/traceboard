@@ -27,6 +27,14 @@ An AI turn may answer, ask you to clarify, or show a possible change. The model 
 
 When Bedrock is off, the local index still helps you locate source; AI-written reports are unavailable. Model requests use reviewed source and session context. See [the first-hour flow](docs/FIRST-HOUR.md).
 
+### Teach and review together
+
+- Choose a narration voice beside the message box. Polly reads approved responses using AWS. Device voice uses a local voice when available.
+- The first review offers **Enable AI across this revision**. Subsequent questions can use fresh excerpts, two recent turns and your stated coding preferences. Each request can incur charges. Forget preferences in **Memory** or revoke session access.
+- Ask for a concrete edit. Inspect the proposed diff and suggested checks before exporting. Traceboard leaves the original files untouched. Text, patch and handoff requests allow up to 16,384 output tokens. A timeout or cutoff in chat falls back to indexed evidence.
+- On a hosted board, both members open the same revision. In **Live board**, the guest copies their member ID. The owner chooses **Share with one member**, grants access and privately shares the code. Both join using that code.
+- Use **Shared overview** to align layouts, then **Present** and **Follow** to move together. Pan to break away. **Send location** offers a jump to the selected file and line. Use **Shared pen** for joint markup. Personal drawings and conversations stay separate. Leave and reopen **Live board → Manage access** to revoke a grant.
+
 ## Quick start
 
 **Node.js 22.14+ and npm. No AWS credentials needed for this walkthrough.** Run from the repository root in PowerShell:
