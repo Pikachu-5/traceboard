@@ -368,7 +368,12 @@ export default function Diagram({
     if(choices.length>1){setChoices(choices);return}
     if(targets.length){
       setSelection(targets,edge)
-      if(d.mode!=='lasso'&&d.mode!=='label')onInkTarget?.(targets,edge)
+      if(onInkTarget&&d.mode!=='label'){
+        choose('inspect')
+        onInkTarget(targets,edge)
+        setHint(truncated?'First 12 files selected. Narrow the lasso to refine.':'')
+        return
+      }
       setHint(truncated?'First 12 files selected. Narrow the lasso to refine.':edge?'Connection selected. Ask a question below.':targets.length+' selected. Ask a question below.')
     }else if(d.mode==='lasso') setHint(grouped?'Open a folder before selecting files.':'Circle the center of a file or a link.')
   }
@@ -465,7 +470,7 @@ export default function Diagram({
       onClickCapture={e=>{
         if(live.tool && e.detail!==0){e.stopPropagation();return}
         if(e.detail!==0&&(moved.current||!['inspect','hand'].includes(tool)))e.stopPropagation()
-        else if(e.target===ref.current)setSelection([])
+        else if(e.target===ref.current||onInkTarget&&!e.target.closest('[role=button]'))setSelection([])
       }}>
       <defs>{[['arrow','#38303f'],['inkarrow','#c14620'],['proposed-arrow','#11624d']].map(([id,color])=>
         <marker key={id} id={id} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">

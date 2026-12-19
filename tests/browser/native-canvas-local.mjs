@@ -71,9 +71,10 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
       const marked=page.locator('svg.diagram .box[tabindex]').first()
       await marked.waitFor()
       await question.fill('Keep my unsent draft')
-      const fromInk=page.waitForResponse(res=>res.url().endsWith('/api/investigate')&&res.ok())
+      const beforeInk=calls.length
       await marked.press('b')
-      assert((await (await fromInk).json()).steps?.length)
+      await button(page,'Clear selection').waitFor()
+      assert.equal(calls.length,beforeInk)
       assert.equal(await question.inputValue(),'Keep my unsent draft')
       assert.equal(await board.getAttribute('data-real-local-fixture'),'same-canvas')
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)

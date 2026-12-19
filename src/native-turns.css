@@ -70,8 +70,24 @@
 @media(max-width:700px){.ntv .ntv-empty{margin:12px 0}.ntv .ntv-empty h3{font-size:22px;margin:5px 0}.ntv .ntv-empty p{margin:0}.ntv .ntv-start{margin:6px 0 2px;padding:6px 10px}.ntv .ntv-review{max-height:min(30vh,250px)}.ntv-report-body{padding:18px}.ntv .ntv-entry{display:none}}
 @media(prefers-reduced-motion:reduce){.ntv-turn,.ntv-report[open]{animation:none}}
 
-.guide-voice{font:inherit;font-size:12px;color:#264e3c;border:1px solid #bfd1c1;border-radius:6px;background:#f5f9f3;padding:5px;max-width:110px}
+
 .ntv-response pre{font-size:12px;overflow:auto;max-height:220px;padding:8px;background:#f4f7ef}
 .ntv-response details{min-width:0;max-width:100%;margin:8px 0}
 .ntv-response summary{cursor:pointer;color:#20563e;font-weight:600}
 .ntv-row>div{flex-wrap:wrap}
+
+.ntv-context{display:flex;align-items:center;flex-wrap:wrap}
+.ntv-context>div{flex-basis:100%}
+.ntv-context>button:first-child{max-width:calc(100% - 34px);border-radius:7px 0 0 7px;border-right:0}
+.ntv-context>button:nth-child(2){border-radius:0 7px 7px 0}
+.ntv-context>button:hover,.ntv-row .voice-trigger:hover,.ntv-row .voice-trigger[aria-expanded=true]{background:#edf5ed}
+.ntv-permissions{color:#35594e;font-size:12px}
+.ntv-compose{position:relative}
+.ntv-row .voice-trigger{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:5px 7px;border-radius:7px}
+.voice-list{position:absolute;bottom:43px;left:5px;width:min(302px,calc(100% - 10px));z-index:8;max-height:min(315px,42dvh);overflow:auto;background:#fffef9;border:1px solid #c7d5cb;border-radius:13px;box-shadow:0 8px 30px #193d3024;padding:12px;font-size:13px}
+.voice-list>div{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:9px 0}
+.voice-list small{display:block;font:11px/1.4 system-ui;color:#53695f}
+.ntv-row .voice-list button{display:flex;align-items:center;text-align:left;justify-content:space-between;border-radius:7px;padding:6px 9px;font-size:13px;font-weight:600;color:#204738}
+.ntv-row .voice-list button:hover{background:#f0f4eb}
+.ntv-row .voice-list button[aria-pressed=true]{background:#dceee2;color:#124432}
+@media(max-width:700px){.voice-list{max-height:min(325px,39dvh)}}

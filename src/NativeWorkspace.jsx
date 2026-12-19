@@ -27,6 +27,7 @@ function Options({exploring,onTools,openHelp,refresh,disabled}) {
 
 export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onTools,onHandoff,left,exploring,refresh}) {
   return <header className="native-top top" aria-label="Workspace">
+    <button className="studio-files" onClick={()=>browse(!left)} aria-pressed={left} title="Browse files (Ctrl+K)" aria-label={exploring?'Explorer':'Browse files'}><FolderClosed/><span>Files</span></button>
     <BoardBrand/><span className="native-divider" aria-hidden="true">/</span>
     <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label="Open repo" title={'Switch repository: '+repo.name}>
       <GitFork aria-hidden="true"/><span>{repo.name}</span><ChevronDown aria-hidden="true"/>
@@ -34,7 +35,6 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
     {repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}
     <div className="spacer"/>
     {exploring&&<button className="studio-return" onClick={onTools}><ArrowLeftToLine/>Shared canvas</button>}
-    <button className="studio-files" onClick={()=>browse(!left)} aria-pressed={left} title="Browse files (Ctrl+K)" aria-label={exploring?'Explorer':'Browse files'}><FolderClosed/><span>Files</span></button>
     <button className="studio-handoff" onClick={onHandoff} aria-haspopup="dialog" aria-label="Handoff" title="Generate a handoff for the next engineer"><NotebookPen/><span>Handoff</span></button>
     <Options {...{exploring,onTools,openHelp,refresh}} disabled={!!busy}/>
   </header>
