@@ -4,7 +4,7 @@ import {BoardBrand} from './BoardBrand.jsx'
 import {WatchBadge} from './SourcePickers.jsx'
 import './native-workspace.css'
 
-export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onTool,onHandoff,left,tab,tabs,refresh}) {
+export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh}) {
   return <header className="native-top top" aria-label="Workspace">
     <button className="studio-files" onClick={()=>browse(!left)} aria-pressed={left} title="Browse files (Ctrl+K)" aria-label="Browse files"><FolderClosed/><span>Files</span></button>
     <BoardBrand/><span className="native-divider" aria-hidden="true">/</span>
@@ -13,9 +13,6 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
     </button>
     {repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}
     <div className="spacer"/>
-    <nav className="workspace-tools" aria-label="Inspector views">
-      {tabs.map(([name,label])=><button key={name} type="button" aria-pressed={tab===name} onClick={()=>onTool(name)}>{label}</button>)}
-    </nav>
     <button disabled={busy||covered} title="Re-index source" aria-label="Re-index source" onClick={refresh}><RefreshCw/></button>
     <button title="Quick tour" data-welcome-help aria-label="Help: quick tour" onClick={openHelp}><CircleHelp/></button>
     <button className="studio-handoff" onClick={onHandoff} aria-haspopup="dialog" aria-label="Handoff" title="Generate a handoff for the next engineer"><NotebookPen/><span>Handoff</span></button>

@@ -31,7 +31,7 @@ When Bedrock is off, the local index still helps you locate source; AI-written r
 
 - Choose a narration voice beside the message box. Polly reads approved responses using AWS. Device voice uses a local voice when available.
 - **Chat** uses the current selection automatically. Sending a question to Bedrock includes up to six source excerpts, their links, two recent turns and your stated style preferences. **Memory** lets you forget preferences, turn off conversation recall or use the source index only.
-- Switch among **Architecture**, **Flow**, **Dependencies**, **Sequence**, **Impact** and **Compare** above the map. Open **Source**, **Trace**, **Plan** or **Patch** in the header without leaving the conversation.
+- Switch among **Architecture**, **Flow**, **Dependencies**, **Sequence**, **Impact** and **Compare** above the map. Click a selected filename or a chat citation to inspect code. Review suggested changes from Chat.
 - Ask for a concrete edit. Inspect the proposed diff and suggested checks before exporting. Traceboard leaves the original files untouched. Text, patch and handoff requests allow up to 16,384 output tokens. A timeout or cutoff in chat falls back to indexed evidence.
 - On a hosted board, both members open the same revision. In **Live board**, the guest copies their member ID. The owner chooses **Share with one member**, grants access and privately shares the code. Both join using that code.
 - Use **Shared overview** to align layouts, then **Present** and **Follow** to move together. Pan to break away. **Send location** offers a jump to the selected file and line. Use **Shared pen** for joint markup. Personal drawings and conversations stay separate. Leave and reopen **Live board → Manage access** to revoke a grant.
