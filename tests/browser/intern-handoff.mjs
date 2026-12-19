@@ -56,7 +56,7 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   const field=rail.getByRole('textbox',{name:'Message Traceboard'}),sameQuestion='Explain the ledger code.'
   const sendSame=async(q=sameQuestion)=>{await field.fill(q);await button(rail,'Send message').click()}
   const base=calls.length
-  await sendSame();await rail.getByText('Follow-up permission',{exact:true}).click()
+  await sendSame();await rail.getByText('Review sources and permissions').click();await rail.getByText('Follow-up permission',{exact:true}).click()
   await rail.getByRole('checkbox',{name:/Send follow-ups on these exact excerpts/}).check()
   await button(rail,'Send to model').click();await rail.getByText('Begin at this import.',{exact:true}).first().waitFor()
   const sent=page.waitForResponse(r=>r.url()===origin+'/api/ask'&&r.ok())

@@ -60,7 +60,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const [request,run]=useState(null),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
   const [proposal,setProposal]=useState(null),[compare,setCompare]=useState(true)
   const [edit,setEdit]=useState(null),[patch,setPatch]=useState(null)
-  const [handoffRequest,setHandoffRequest]=useState(0),[inkTurn,setInkTurn]=useState(null)
+  const [handoffRequest,setHandoffRequest]=useState(0)
   const [canvasExpanded,setCanvasExpanded]=useState(false)
   const [speakingFocus,setSpeakingFocus]=useState(null)
   const [guideSpeaker,setGuideSpeaker]=useState(false)
@@ -95,7 +95,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   function inkContext(targets,link,caption=''){
     if(!targets?.length)return
     setCanvasExpanded(false);setTab('');setLeft(false)
-    setInkTurn({token:++nonce.current,targets,edge:link||null,caption})
+    nativePrompt(caption)
   }
   function show(name) {
     setTab(name)
@@ -132,7 +132,14 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     setTargets([source,target]);setEdge({source,target,line:e.line,kind:e.kind})
     show('source')
   }
+  function deselect(){
+    clearSelection()
+    navigate(null)
+    if(tab==='source')show('')
+    if(actionPlan)cancelPlan()
+  }
   function select(paths,link) {
+    if(!paths.length&&!exploring&&id)return deselect()
     setTargets(paths);setEdge(link||null)
     if(paths.length) {
       navigate(link?.source||paths[0],link?.line||1)
@@ -177,6 +184,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   function openFromBoard(path,number,panel) {
     if(exploring||number!=null||panel){open(path,number,panel);return}
     if(!Object.hasOwn(repo.files,path))return
+    if(path===id&&selection.length<=1)return deselect()
     clearSelection();navigate(path);show('')
     if(actionPlan)cancelPlan()
   }
@@ -257,14 +265,14 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   useEffect(()=>{
     function key(e){
       if(covered||e.target.closest?.('input, textarea, select, [contenteditable], dialog'))return
-      if(e.key==='Escape'){if(tab)setTab('');else setLeft(false)}
+      if(e.key==='Escape'){if(tab)setTab('');else if(left)setLeft(false);else if(!exploring&&id)deselect()}
       if(e.key==='/'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){
         e.preventDefault();browse();requestAnimationFrame(()=>searchRef.current?.focus())
       }
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  },[tab,covered,exploring,board.canvas.camera,actionPlan])
+  },[tab,covered,exploring,board.canvas.camera,actionPlan,left,id])
   const noFile=<div className="panel-body"><h3>Choose a starting point</h3>
     <p>Pick a file on the map or browse the indexed source.</p>
     <button className="secondary" onClick={()=>browse()}><PanelLeft/>Explorer</button>
@@ -327,11 +335,11 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       </div>
       <section className="native-dialogue" hidden={exploring} aria-label="Shared canvas conversation">
         <NativeTurns setGuideSpeaker={setGuideSpeaker} {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
-          covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} {...{handoffRequest,inkTurn}}
+          covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} handoffRequest={handoffRequest}
           onOpenSource={(file,n)=>open(file,n)} onPlan={publishNativePlan}
           onResult={next=>{if(next?.steps?.length){setResult(next);setOverlay(true);setQuestion(next.question||'')}}}
           onReviewDiff={(file,text,candidate)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text,candidate)}}
-          onVoice={reviewVoice} onInterrupt={cancelPlan} onClearSelection={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}/>
+          onVoice={reviewVoice} onInterrupt={cancelPlan} onClearSelection={deselect}/>
       </section>
     </main>
   </>
