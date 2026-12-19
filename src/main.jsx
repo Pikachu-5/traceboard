@@ -47,7 +47,6 @@ const initialView=({repo,entry})=>initBoard({
   ...emptyCanvas(),...(repo.nodes.length>6&&entry?.neighbors?.length?{layer:layerName(entry.id)}:{})
 })
 const brand=<BoardBrand/>
-const tabs=[['source','Source'],['trace','Trace'],['plan','Plan'],['patch','Patch']]
 
 function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf}) {
   const [left,setLeft]=useState(!!repo.ticket),[tab,setTab]=useState('')
@@ -198,7 +197,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     setAgentPeek(null);setOverlay(false)
     if(!saved)return
     navigate(saved.id,saved.line)
-    if(saved.tab===''||tabs.some(([name])=>name===saved.tab))show(saved.tab)
+    if(['','source','trace','plan','patch'].includes(saved.tab))show(saved.tab)
   }
   function trace(text){
     setCanvasExpanded(false)
@@ -240,11 +239,6 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(typeof requestText==='string'&&requestText)navigate(target,1)
     show('patch')
   }
-  function switchTab(next) {
-    if(next==='plan')plan()
-    else if(next==='patch'&&!edit&&!patch)beginEdit(proposal?.id||id)
-    else show(next)
-  }
   function refresh() {
     if(['restore','folder','archive'].includes(repo.mode))openDialog()
     else load(repo.mode,repo.mode==='github'?{url:repo.url,scope:repo.scope,side:repo.side,access:repo.access}:{})
@@ -266,7 +260,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     {(repo.suggestions||repo.nodes).slice(0,4).map(n=><button key={n.id} onClick={()=>open(n.id,n.line)}>{n.id}</button>)}
   </div>
   return <>
-    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh,tabs,tab}} onTool={name=>tab===name?show(''):switchTab(name)} onHandoff={openHandoff}/>
+    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh}} onHandoff={openHandoff}/>
     <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
       <div className="native-stage">
       <CanvasHeading focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>

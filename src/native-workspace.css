@@ -136,7 +136,7 @@ main.tb-auth{background:#eef0e7;color:#273e32}.tb-auth .tb-auth-sheet{border-col
 .native-workbench .diagram>g>rect[fill="#fffdfb"]{fill:#fffef9;stroke:#ced9c9}
 @media(max-width:700px){.native-board-heading .studio-first-source{margin:0;min-height:19px}.studio-first-source>code{font-size:10px}.studio-first-source>span{display:none}.studio-first-source>svg{width:10px;height:10px}}
 
-.workspace-tools,.trace-search{display:flex;align-items:center;gap:4px}
+.trace-search{display:flex;align-items:center;gap:4px}
 .trace-search input{min-width:0;flex:1}
 .native-workbench .repo-views{order:-1;background:#fffef9;border-bottom:1px solid #dbe2da;border-radius:11px 11px 0 0;padding:4px 9px 0}
 .native-workbench .rv-modes{display:flex;overflow:auto;scrollbar-width:thin}
@@ -150,15 +150,12 @@ main.tb-auth{background:#eef0e7;color:#273e32}.tb-auth .tb-auth-sheet{border-col
 .native-workbench .native-focus{background:transparent;border:0}
 @media(max-width:960px){
  .native-top.top{flex-wrap:wrap;gap:2px;padding-block:4px;height:auto}
- .native-top.top .workspace-tools{order:5;flex:1 0 100%;justify-content:center;gap:12px}
- .native-top.top .workspace-tools button{min-height:27px;padding:4px 8px;font-size:12px}
  .native-top.top .native-repo{flex:1;min-width:0}
  .native-top.top>.spacer{display:none}
  .native-workbench .rv-modes button{padding:6px 8px}
 }
 @media(max-width:420px){
  .native-top.top .studio-handoff span{display:none}
- .native-top.top .workspace-tools{gap:4px}
  .native-top.top .logo.tb-board-brand{display:none}
 }
 
