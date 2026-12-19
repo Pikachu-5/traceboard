@@ -17,10 +17,10 @@ function CopyValue({value,label,report}) {
   </div>
 }
 
-export default function WalkthroughAccess({repo,post,preview,pending,inspect,report}) {
+export default function WalkthroughAccess({repo,post,preview,pending,inspect,report,boardOnly=false}) {
   const [member,setMember]=useState(''),[recipient,setRecipient]=useState(''),[code,setCode]=useState('')
   const [fork,setFork]=useState(false),[issued,setIssued]=useState(null),[busy,setBusy]=useState(false)
-  const [allowLive,setLive]=useState(false)
+  const [allowLive,setLive]=useState(boardOnly)
   const restricted=repo.access==='installation' || repo.connector==='github-app'
   function live(code) {
     // Prefill only. Each participant must opt into sending a cursor separately.
@@ -73,7 +73,7 @@ export default function WalkthroughAccess({repo,post,preview,pending,inspect,rep
     <strong><LockKeyhole size={14}/> Team access</strong>
     <p>Only an invited account with the same project, files and commit can open a walkthrough. No source snapshot is transferred.</p>
     {restricted ? <p>GitHub App imports stay private. Existing grants can still be revoked below.</p> : <>
-    <details>
+    {!boardOnly && <details>
       <summary><ChevronDown/>Open a teammate’s walkthrough</summary>
       <button disabled={busy} onClick={()=>run(async()=>setMember((await call('identity')).memberId))}>Show my member ID</button>
       {member && <CopyValue value={member} label="member ID" report={report}/>}
@@ -82,17 +82,21 @@ export default function WalkthroughAccess({repo,post,preview,pending,inspect,rep
       </label>
       <button disabled={busy || pending || !code.trim()} onClick={()=>run(accept)}>Open read-only</button>
       <button disabled={busy || pending || !code.trim()} onClick={()=>live(code.trim())}>Join live board if permitted</button>
-    </details>
+    </details>}
+    {boardOnly && <>
+      <button disabled={busy} onClick={()=>run(async()=>setMember((await call('identity')).memberId))}>Show my member ID</button>
+      {member && <CopyValue value={member} label="member ID" report={report}/>}
+    </>}
     <details>
       <summary><ChevronDown/>Share with one member</summary>
-      <p>The reviewed JSON above may contain private notes, paths and captions. Access lasts up to 24 hours or until the workspace closes. Revocation cannot erase existing copies.</p>
+      {boardOnly?<p>Shares only the repository identity and a blank live board for up to 24 hours. Your source, chat and private drawings stay separate.</p>:<p>The reviewed JSON above may contain private notes, paths and captions. Access lasts up to 24 hours or until the workspace closes. Revocation cannot erase existing copies.</p>}
       <label className="nt-field">Recipient’s member ID
         <input value={recipient} autoComplete="off" onChange={e=>setRecipient(e.target.value)} maxLength={40}/>
       </label>
-      <label className="nt-check"><input type="checkbox" checked={fork} onChange={e=>setFork(e.target.checked)}/>
+      {!boardOnly && <><label className="nt-check"><input type="checkbox" checked={fork} onChange={e=>setFork(e.target.checked)}/>
         Allow an independent fork they can keep and export</label>
       <label className="nt-check"><input type="checkbox" checked={allowLive} onChange={e=>setLive(e.target.checked)}/>
-        Allow a live board with named cursors and shared ink</label>
+        Allow a live board with named cursors and shared ink</label></>}
       {allowLive && <p>Each person joins explicitly. Only shared strokes are stored with the grant. Revoking ends the session and deletes the shared layer, not existing copies.</p>}
       <button disabled={busy || !preview || pending || !recipient.trim()} onClick={()=>run(issue)}>Grant access</button>
       {issued && grantRow(issued)}

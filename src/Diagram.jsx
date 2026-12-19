@@ -177,7 +177,9 @@ export default function Diagram({
   const graph=useMemo(()=>raw&&place(raw,pin?[...pins,pin]:pins),[raw,pins,pin])
   const insights=useInsights(repo,graph,insightRuns)
   const ready=graph?.layoutKey===layoutKey
-  const live=useLiveBoard({repo,post,mode,point,graph:ready&&!pin?graph:null,
+  const live=useLiveBoard({repo,post,mode,point,view,set,cursor,open,
+    overview:()=>{tour.free();dispatch({type:'layer',layer:layerName(),camera:initialCamera()})},
+    graph:ready&&!pin?graph:null,
     onUse:()=>{tour.free();resetGesture();choose('inspect');showSketch(false)}})
   useTourTiming(tour,graph,ready,controls)
   useEffect(()=>{
@@ -284,11 +286,13 @@ export default function Diagram({
     return [clamp(p.x),clamp(p.y)]
   }
   function zoom(amount,p=[view.x+w/view.k/2,view.y+h/view.k/2]) {
+    live.detach()
     const v=tour.free()
     const k=Math.max(.2,Math.min(16,v.k*amount))
     set({x:p[0]-(p[0]-v.x)*v.k/k,y:p[1]-(p[1]-v.y)*v.k/k,k})
   }
   function down(e){
+    live.detach()
     if(live.start(e))return
     if(e.button!==0&&e.button!==1)return
     const current=tour.free()

@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'reac
 import {UsersRound,Pencil,Move,Eraser,Undo2,RefreshCw} from 'lucide-react'
 import {initialLive,liveClient} from './liveClient.js'
 import './liveBoard.css'
+import WalkthroughAccess from './WalkthroughAccess.jsx'
+import {identity} from './evidence.js'
 
 const colors={owner:'#036d72',guest:'#c13e25'}
 const roles={owner:'Owner',guest:'Guest'}
@@ -46,7 +48,7 @@ function sample(d,p) {
   return d.points
 }
 
-export function useLiveBoard({repo,post,graph,mode,point,onUse}) {
+export function useLiveBoard({repo,post,graph,mode,point,onUse,view,set,overview,cursor,open}) {
   const enabled=!!(repo.hosted && repo.snapshotId && repo.digest && repo.access!=='installation' && repo.connector!=='github-app')
   const [state,setState]=useState(initialLive),[tool,setTool]=useState('')
   const [notice,tell]=useState(''),gesture=useRef(null)
@@ -57,6 +59,42 @@ export function useLiveBoard({repo,post,graph,mode,point,onUse}) {
   }),[repo.snapshotId,post,stream])
   const layer=useLayer(enabled && !!state.board,graph,mode)
   const marks=useMemo(()=>state.board?.marks.filter(m=>m.layer===layer)||[],[state.board,layer])
+  const [sharing,share]=useState(false),[following,follow]=useState(false)
+  const files=useMemo(()=>state.board?Object.keys(repo.files).sort():[],[repo.files,!!state.board])
+  const invited=files[state.location?.file]
+  function jump(){
+    follow(false);reset();onUse()
+    open(invited,state.location.line)
+    client.dismiss()
+  }
+  function invite(){
+    client.inviteTo(files.indexOf(cursor.id),cursor.line||1)
+    tell('Sent a source location to '+state.peer.name+'.')
+  }
+  const offer=state.offer
+  const matching=!!layer && layer===offer?.layer
+  const pose=useRef()
+  pose.current=[view.x,view.y,view.k]
+  useEffect(()=>{
+    if(!state.peer){share(false);follow(false)}
+  },[state.peer])
+  useEffect(()=>{
+    if(!sharing || !layer || !state.peer)return
+    let last=''
+    const publish=()=>{
+      const key=pose.current.join(',')
+      if(key!==last){client.present(layer,pose.current);last=key}
+    }
+    publish()
+    const timer=setInterval(publish,100)
+    return ()=>{clearInterval(timer);client.present(layer,null)}
+  },[sharing,layer,client,state.peer])
+  useEffect(()=>{
+    if(!matching){follow(false);return}
+    if(!following)return
+    const [x,y,k]=offer.camera
+    set({x,y,k})
+  },[matching,following,offer])
   function cancel() {
     gesture.current=null
     stream.set({preview:null})
@@ -74,7 +112,7 @@ export function useLiveBoard({repo,post,graph,mode,point,onUse}) {
     return ()=>window.removeEventListener('beforeunload',warn)
   },[state.pending])
   function choose(next) {
-    reset();onUse()
+    follow(false);reset();onUse()
     if(tool!==next)setTool(next)
   }
   function start(e) {
@@ -121,13 +159,16 @@ export function useLiveBoard({repo,post,graph,mode,point,onUse}) {
     const preview=action.kind==='move' && mark?moved(mark.points,action.dx,action.dy):action.points
     client.submit(action,preview)
   }
-  return {enabled,state,tool,client,layer,marks,stream,notice,choose,reset,undo,start,move,up,
+  return {cursor,invited,jump,invite,repo,post,overview,matching,following,sharing,detach:()=>follow(false),
+    present:()=>{follow(false);share(!sharing)},
+    track:()=>{if(!following){reset();onUse();share(false)}follow(!following)},
+    enabled,state,tool,client,layer,marks,stream,notice,choose,reset,undo,start,move,up,
     cancel,leave:()=>client.pointer(layer,null),snapshotId:repo.snapshotId}
 }
 
 export function LiveJoin({live}) {
   const dialog=useRef(null),code=useRef(null)
-  const [inkOnly,setInkOnly]=useState(false)
+  const [inkOnly,setInkOnly]=useState(false),[note,report]=useState('')
   const {enabled,state,snapshotId,client}=live
   const available=enabled && ['idle','denied'].includes(state.phase)
   useEffect(()=>{
@@ -135,6 +176,7 @@ export function LiveJoin({live}) {
     function invite(e) {
       if(e.detail?.snapshotId!==snapshotId || !dialog.current)return
       code.current.value=e.detail.code
+      code.current.focus()
       dialog.current.showModal()
     }
     window.addEventListener('traceboard-live',invite)
@@ -142,20 +184,24 @@ export function LiveJoin({live}) {
   },[available,snapshotId])
   if(!available)return null
   return <>
-    <button onClick={()=>dialog.current.showModal()}><UsersRound/>Live board</button>
+    <button aria-label="Live board" title="Invite or join a teammate" onClick={()=>dialog.current.showModal()}><UsersRound/>Live board</button>
     <dialog className="live-join" ref={dialog} aria-labelledby="live-title">
+      <h2 id="live-title">Live board</h2>
+      <p>Open the same repository revision in both accounts. Exchange member IDs privately, then join with the same code.</p>
+      <WalkthroughAccess repo={live.repo} post={live.post} boardOnly report={report}
+        preview={{type:'handoff',version:2,...identity(live.repo),brief:{title:'Live board'},steps:[]}}/>
+      <p role="status">{note}</p>
       <form onSubmit={e=>{
         e.preventDefault()
         const data=new FormData(e.currentTarget)
         dialog.current.close()
         client.join(data.get('invite'),data.get('alias'),data.has('sync'))
       }}>
-        <h2 id="live-title">Join a live board</h2>
-        <p>Both members open the same snapshot. In Handoff → Share, the owner grants live access to one member.</p>
+        <strong>Join a live board</strong>
         <label>Walkthrough code<input ref={code} required name="invite" maxLength={73} minLength={73} autoComplete="off" spellCheck={false}/></label>
         {!inkOnly && <label>Display name<input name="alias" required maxLength={20} autoComplete="off"
           pattern="[\p{L}\p{N}][\p{L}\p{N} _\-]{0,19}" title="Start with a letter or number. Up to 20 letters, spaces, numbers, hyphens or underscores."/></label>}
-        <p>Live cursors share your name and pointer while connected. Shared strokes last until revocation or expiry. Your source, personal drawings and selections stay out of this layer.</p>
+        <p>Live cursors share your name and pointer while connected. Present also shares pan and zoom until stopped. Shared strokes last until revocation or expiry. Your source, personal drawings and selections stay private unless you send a source location.</p>
         <label className="live-option"><input type="checkbox" name="sync" checked={inkOnly} onChange={e=>setInkOnly(e.target.checked)}/>Sync ink only, without my name or cursor</label>
         <div><button type="button" onClick={()=>dialog.current.close()}>Cancel</button>
           <button className="primary" type="submit">Join board</button></div>
@@ -186,6 +232,18 @@ export function LiveStatus({live}) {
         {s.peer ? s.peer.name+' · '+roles[s.peer.role] : 'Waiting for teammate'}
       </span> : offline ? <small>Last synced ink. Draft one move before reconnecting.</small> :
         <button disabled={s.busy} onClick={client.refresh} title="Refresh ink now. Automatic sync every 20 seconds."><RefreshCw/>Ink sync</button>}
+      {s.peer && <>
+        {live.cursor.id&&<button onClick={live.invite} title={live.cursor.id+':'+(live.cursor.line||1)}>Send location</button>}
+        {live.invited&&<span className="live-invite" role="status">
+          <button onClick={live.jump} title={live.invited}>Open {live.invited.split('/').at(-1)}:{s.location.line}</button>
+          <button onClick={client.dismiss}>Dismiss</button>
+        </span>}
+        <button disabled={!layer&&!live.sharing} aria-pressed={live.sharing} onClick={live.present}>{live.sharing?'Stop presenting':'Present'}</button>
+        {s.offer && (live.matching?
+          <button aria-pressed={live.following} onClick={live.track}>{live.following?'Stop following':'Follow '+s.peer.name}</button>:
+          <small>Different layout. Both return to overview with matching pins.</small>)}
+      </>}
+      <button onClick={()=>{live.detach();live.overview()}}>Shared overview</button>
       <small title="Only identical map layouts share a layer. Match the view, focus and pins.">
         r{s.board.revision} · {marks.length} here{s.board.marks.length>marks.length?' · '+(s.board.marks.length-marks.length)+' on other layouts':''}
       </small>
