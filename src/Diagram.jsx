@@ -500,7 +500,7 @@ export default function Diagram({
     <div className="map-bottom">
       <div className="scope">
         <span title={pivot||scope||repo.name}>{pivot?'Near '+leaf(pivot):scope||'Overview'}</span>
-        <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} · {links.length} links{linkHint?' · Dashed = inferred':''}</small>
+        <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} · {links.length} {links.length===1?'link':'links'}{linkHint?' · Dashed = inferred':''}</small>
       </div>
       {proposal&&<button className="proposal-tag" title={proposal.alternative||proposal.title} onClick={plan}>
         {proposal.operation==='remove'?'Remove link':proposal.operation==='insert'?'Insert step':'Proposed edit'} · {leaf(proposal.id)}

@@ -98,7 +98,7 @@ export default function RepoViews({repo,graph,view='architecture',onView,open,pl
       id={panelId} ref={popover}>
       <header><strong>{p.title}</strong><button type="button" aria-label="Close map evidence" onClick={()=>{setExpanded(false);toggle.current?.focus()}}><X/></button></header>
       <p>{p.description}</p>
-      {!hasTrace&&<p>Import a run in Handoff → Traces to open its timeline.</p>}
+
       {!!p.omitted&&<p>{p.omitted} more files in this scope. Use Explorer to open any file.</p>}
       {!!p.hiddenLinks&&<p>{p.hiddenLinks} additional static links are hidden.</p>}
       {!!repo.unresolved?.length&&<p>{repo.unresolved.length} unresolved references in this snapshot.</p>}

@@ -3,7 +3,7 @@ import {ArrowUpRight,BookOpen,Loader2,X} from 'lucide-react'
 import {approvedBody,readHandoff} from './nativeTurnData.js'
 import {sensitive} from './investigation.js'
 import {compatibleFacts} from './repoLearning.js'
-import {reviewedModel,supports} from './workspace.js'
+import {supports} from './workspace.js'
 
 export default function GeneratedHandoff({repo,post,initial,report,onReport,onClose,onSource}){
   const ref=useRef(null),controller=useRef(null)
@@ -11,7 +11,7 @@ export default function GeneratedHandoff({repo,post,initial,report,onReport,onCl
   const ai=supports(repo,'text'),facts=compatibleFacts(review.facts,review.packs)
   useLayoutEffect(()=>{const el=ref.current,previous=document.activeElement;el.showModal();return()=>{el.close();if(previous?.isConnected)previous.focus()}},[])
   useEffect(()=>()=>{controller.current?.abort();controller.current=null},[])
-  function stop(){controller.current?.abort();controller.current=null;setLoading(false);setError('Stopped waiting. A sent request may still incur a charge.')}
+  function stop(){controller.current?.abort();controller.current=null;setLoading(false);setError('Stopped.')}
   async function generate(){
     if(!ai||!review.packs.length||controller.current)return
     const c=new AbortController();controller.current=c;setLoading(true);setError('')
@@ -45,7 +45,7 @@ export default function GeneratedHandoff({repo,post,initial,report,onReport,onCl
         {facts.length>0&&<details><summary>Learned here (optional)</summary>{facts.map((f,i)=><p key={i}>{f.text} / {f.id}:{f.line}</p>)}<label><input type="checkbox" checked={review.includeLearning} onChange={e=>change({includeLearning:e.target.checked})}/>Include these observations</label></details>}
         </fieldset>}
         {error&&<p className="ntv-notice" role="alert">{error}</p>}
-        {ai&&<div className="ntv-report-confirm"><small>One paid request to {reviewedModel(repo,'text')}. No raw drawing, automatic retry, or sharing.</small>{loading?<button type="button" onClick={stop}><Loader2 size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
+        {ai&&<div className="ntv-report-confirm">{loading?<button type="button" onClick={stop}><Loader2 size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
         </>}
     </div>
   </dialog>
