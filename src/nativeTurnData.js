@@ -93,8 +93,3 @@ export function readHandoff(repo,wire,packs){
   }
   return data
 }
-export function approvalSignature(repo,r){
-  // Only this exact source, selection and link set can be reused. Deliberately
-  // exclude history/memory: those can only be sent with an explicit review.
-  return JSON.stringify([pinOf(repo),r.packs,boardKeys(r.packs,r.focus,r.selection),r.includeLinks?reviewedLinks(repo,r.packs):[]])
-}

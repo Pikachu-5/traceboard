@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowLeft,ArrowRight,CircleHelp,Mic,PanelLeft,Route,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CircleHelp,PanelLeft,X} from 'lucide-react'
 import {changes,validateAnchor} from './evidence.js'
 import {boardReducer,emptyCanvas,initBoard} from './board.js'
 import {layerName,leaf,readFolder,startProposal,supports} from './workspace.js'
@@ -41,7 +41,7 @@ async function post(action,body={},signal) {
 
 const projectScope=repo=>JSON.stringify([repo.connector||null,repo.access||null,repo.name,repo.scope||'',repo.mode,!!repo.hosted])
 const identity=repo=>JSON.stringify([projectScope(repo),repo.digest||null,repo.revision,repo.commit||null,repo.hosted?repo.snapshotId:null])
-const desktop=()=>window.matchMedia('(min-width: 960px)').matches
+
 // Begin with one real, connected neighborhood, not a wall of filenames.
 const initialView=({repo,entry})=>initBoard({
   ...emptyCanvas(),...(repo.nodes.length>6&&entry?.neighbors?.length?{layer:layerName(entry.id)}:{})
@@ -49,35 +49,29 @@ const initialView=({repo,entry})=>initBoard({
 const brand=<BoardBrand/>
 const tabs=[['source','Source'],['trace','Trace'],['plan','Plan'],['patch','Patch']]
 
-function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf,exploring,setExploring}) {
-  const [left,setLeft]=useState(exploring&&!!repo.ticket),[tab,setTab]=useState('')
+function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf}) {
+  const [left,setLeft]=useState(!!repo.ticket),[tab,setTab]=useState('')
   const [history,nav]=useState({list:[{id:null,line:1}],at:0})
   const cursor=history.list[history.at], {id,line}=cursor
   const [selection,setTargets]=useState([]),[edge,setEdge]=useState(null)
   const entry=useMemo(()=>entryAnchor(repo),[repo])
   const [board,dispatch]=useReducer(boardReducer,{repo,entry},initialView)
   const [question,setQuestion]=useState(repo.ticket?.title?.slice(0,1000)||'')
-  const [request,run]=useState(null),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
+  const [voiceStart,startVoice]=useState(0),[result,setResult]=useState(null),[overlay,setOverlay]=useState(true)
   const [proposal,setProposal]=useState(null),[compare,setCompare]=useState(true)
   const [edit,setEdit]=useState(null),[patch,setPatch]=useState(null)
   const [handoffRequest,setHandoffRequest]=useState(0)
   const [canvasExpanded,setCanvasExpanded]=useState(false)
   const [speakingFocus,setSpeakingFocus]=useState(null)
   const [guideSpeaker,setGuideSpeaker]=useState(false)
-  const [lesson,setLesson]=useState(null),[speaker,setSpeaker]=useState(false)
+  const [lesson,setLesson]=useState(null)
   const [actionPlan,setActionPlan]=useState(null),[cancelRequest,setCancelRequest]=useState(0)
   const [pendingVoice,setPendingVoice]=useState(null)
   const memory=useMemo(()=>currentMemory(repo,readShelf(repo).book),[repo])
   const [agentPeek,setAgentPeek]=useState(null)
-  const searchRef=useRef(null),questionRef=useRef(null),nonce=useRef(0)
+  const searchRef=useRef(null),nonce=useRef(0)
   const [nativeIncoming,setNativeIncoming]=useState(null),[nativeVoice,setNativeVoice]=useState(null)
   const active=tab||null
-  function switchMode(next){
-    if(next===exploring)return
-    if(tab==='voice'||tab==='trace')cancelPlan()
-    setLeft(false);setTab('');setExploring(next)
-  }
-  function mode(){switchMode(!exploring)}
   const dirty=!!(proposal||patch||board.canvas.marks.length||board.canvas.pins.length||edit&&edit.text!==repo.files[edit.id])
   useLayoutEffect(()=>{
     // Refresh can finish after the user starts editing. The replacement guard
@@ -89,17 +83,17 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   },[dirty,dirtyRef])
   function openHandoff(){
     if(tab==='voice'||tab==='trace')cancelPlan()
-    setTab('');setLeft(false);setCanvasExpanded(false);setExploring(false)
+    setTab('');setLeft(false);setCanvasExpanded(false)
     setHandoffRequest(n=>n+1)
   }
-  function inkContext(targets,link,caption=''){
-    if(!targets?.length)return
+  function inkContext(targets,_link,caption=''){
+    if(!targets?.length||tab==='voice')return
     setCanvasExpanded(false);setTab('');setLeft(false)
     nativePrompt(caption)
   }
   function show(name) {
     setTab(name)
-    if(name&&(!desktop()||!exploring))setLeft(false)
+    if(name)setLeft(false)
   }
   function nativePrompt(text){
     const value=typeof text==='string'?text:''
@@ -108,7 +102,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }
   function browse(next=true) {
     setLeft(next)
-    if(next&&(!desktop()||!exploring))setTab('')
+    if(next)setTab('')
   }
   function clearSelection(){setTargets([]);setEdge(null)}
   function navigate(path,number=1) {
@@ -124,7 +118,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   function open(path,number=1,panel='source'){
     if(panel!=='trace')clearSelection()
     navigate(path,number)
-    show(!exploring&&panel==='trace'?(tab==='voice'?'voice':''):panel)
+    show(panel==='trace'&&tab==='voice'?'voice':panel)
   }
   function chooseEdge(e) {
     const source=e.anchor||e.source,target=e.targetId||e.target
@@ -139,7 +133,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(actionPlan)cancelPlan()
   }
   function select(paths,link) {
-    if(!paths.length&&!exploring&&id)return deselect()
+    if(!paths.length&&id)return deselect()
     setTargets(paths);setEdge(link||null)
     if(paths.length) {
       navigate(link?.source||paths[0],link?.line||1)
@@ -147,7 +141,6 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       else{
         if(actionPlan)cancelPlan()
         show('')
-        questionRef.current?.focus()
       }
     }
   }
@@ -171,20 +164,19 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     setActionPlan(null);setAgentPeek(null)
     setQuestion(text.slice(0,1000))
     setPendingVoice({text:text.slice(0,1000),model:model===true,context,anchor,audioReady,token:++nonce.current})
-    show(exploring?'trace':'voice')
+    show('voice')
   }
-  function reviewVoice() {
-    if(!supports(repo,'voice'))return
-    show(exploring?'trace':'voice')
-    requestAnimationFrame(()=>{
-      const panel=document.querySelector('.trace-panel .voice-panel')
-      if(panel){panel.open=true;panel.querySelector('summary')?.focus()}
-    })
+  function beginVoice(){
+    if(!supports(repo,'voice')||covered)return
+    cancelPlan()
+    show('voice')
+    startVoice(n=>n+1)
   }
   function openFromBoard(path,number,panel) {
-    if(exploring||number!=null||panel){open(path,number,panel);return}
+    if(number!=null||panel){open(path,number,panel);return}
     if(!Object.hasOwn(repo.files,path))return
     if(path===id&&selection.length<=1)return deselect()
+    if(tab==='voice'){select([path]);return}
     clearSelection();navigate(path);show('')
     if(actionPlan)cancelPlan()
   }
@@ -195,11 +187,8 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }
   function openAgentSource(path,number) {
     // A delayed guide cue must not unmount an editor the user just opened.
-    if(!exploring){
-      if(!tab||tab==='source'){navigate(path,number);show('source')}
-      return
-    }
     if(['plan','patch'].includes(tab))return
+    if(tab==='voice')return
     if(tab==='trace'){
       navigate(path,number)
       setAgentPeek({path,line:number})
@@ -211,16 +200,14 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     navigate(saved.id,saved.line)
     if(saved.tab===''||tabs.some(([name])=>name===saved.tab))show(saved.tab)
   }
-  function trace(text,typed=false) {
-    if(!exploring){setCanvasExpanded(false);nativePrompt(text);return}
-    setActionPlan(null);setPendingVoice(null);setAgentPeek(null)
-    if(typeof text==='string')setQuestion(text.slice(0,1000))
-    show('trace');run({typed})
+  function trace(text){
+    setCanvasExpanded(false)
+    nativePrompt(text)
   }
   function note(step) {
     if(!Object.hasOwn(repo.files,step.id))return
     // A cited source can become a conversation turn, never a manual chapter form.
-    setExploring(false);navigate(step.id,step.line);setTargets([step.id]);setEdge(null)
+    navigate(step.id,step.line);setTargets([step.id]);setEdge(null)
     inkContext([step.id],null,step.caption||'Explain this source line.')
   }
   function plan(replace=false) {
@@ -265,41 +252,32 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   useEffect(()=>{
     function key(e){
       if(covered||e.target.closest?.('input, textarea, select, [contenteditable], dialog'))return
-      if(e.key==='Escape'){if(tab)setTab('');else if(left)setLeft(false);else if(!exploring&&id)deselect()}
+      if(e.key==='Escape'){if(tab)setTab('');else if(left)setLeft(false);else if(id)deselect()}
       if(e.key==='/'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){
         e.preventDefault();browse();requestAnimationFrame(()=>searchRef.current?.focus())
       }
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  },[tab,covered,exploring,board.canvas.camera,actionPlan,left,id])
+  },[tab,covered,board.canvas.camera,actionPlan,left,id])
   const noFile=<div className="panel-body"><h3>Choose a starting point</h3>
     <p>Pick a file on the map or browse the indexed source.</p>
     <button className="secondary" onClick={()=>browse()}><PanelLeft/>Explorer</button>
     {(repo.suggestions||repo.nodes).slice(0,4).map(n=><button key={n.id} onClick={()=>open(n.id,n.line)}>{n.id}</button>)}
   </div>
   return <>
-    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,exploring,refresh}} onTools={mode} onHandoff={openHandoff}/>
-    <main className={exploring?'review-workspace exploring native-advanced':'native-workbench'} data-canvas-expanded={canvasExpanded||undefined}>
-      <div className={exploring?'native-advanced-shell':'native-stage'}>
-      {!exploring&&<CanvasHeading repo={repo} focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>}
+    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh,tabs,tab}} onTool={name=>tab===name?show(''):switchTab(name)} onHandoff={openHandoff}/>
+    <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
+      <div className="native-stage">
+      <CanvasHeading focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
       {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
-        <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={exploring?plan:()=>nativePrompt('')} setSelection={select}
-          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={covered?false:tab==='voice'||exploring&&tab==='trace'?speaker:!exploring&&guideSpeaker} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
-          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={exploring?undefined:studioTools} onInkTarget={exploring?undefined:inkContext}
-          onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);if(exploring)trace(caption||'Explain '+leaf(file));else inkContext([file],null,caption||'Explain '+leaf(file))}}
+        <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={plan} setSelection={select}
+          speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={!covered&&tab!=='voice'&&guideSpeaker} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
+          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={studioTools} onInkTarget={inkContext}
+          onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);inkContext([file],null,caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
         <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>
-        {exploring&&tab!=='trace'&&<form className="ask" onSubmit={e=>{e.preventDefault();trace(undefined,true)}}>
-          {(selection.length||id)?<button type="button" className="chip" title="Clear focus" onClick={()=>{clearSelection();navigate(null);if(tab==='source')show('')}}>
-            <span>{selection.length>1?selection.length+' files':leaf(id)}</span><X/>
-          </button>:null}
-          <input aria-label="Ask about this map" ref={questionRef} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}
-            placeholder={selection.length?'Ask about your selection…':id?'What would break if this changed?':'Ask about this map or trace a path…'}/>
-          {supports(repo,'voice')&&<button type="button" title="Review microphone access" aria-label="Review microphone access" onClick={reviewVoice}><Mic/></button>}
-          <button className="primary" title={supports(repo,'text')?'Ask AI about the map':'Investigate in indexed source'} aria-label="Investigate map"><Route/><span>{supports(repo,'text')?'Ask AI':'Investigate'}</span></button>
-        </form>}
       </div>
       <aside hidden={!active} className="inspector" aria-label="Inspector">
         <header className="crumb">
@@ -308,16 +286,13 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           <strong title={id||repo.name}>{id?id+':'+line:repo.name}</strong>
           <button title="Close panel" aria-label="Close panel" onClick={()=>show('')}><X/></button>
         </header>
-        {exploring?<div className="tabs" role="group" aria-label="Inspector views">
-          {tabs.map(([name,label])=><button key={name} aria-pressed={tab===name} onClick={()=>switchTab(name)}>{label}</button>)}
-        </div>:tab==='source'?<h2 className="review-pane-title">Source evidence</h2>:null}
-        {tab==='source'&&(id?<Source key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={exploring?plan:()=>nativePrompt('')}/>:noFile)}
-        <div className={'pane'+(!exploring?' native-voice':'')} hidden={tab!=='trace'&&tab!=='voice'}>
-          <Investigate {...{repo,id,line,post,open,note,request,question,selection,edge,result,overlay,setOverlay,plan,refresh,clearSelection}}
+        {tab==='source'&&(id?<Source key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={plan}/>:noFile)}
+        <div className="pane" hidden={tab!=='trace'&&tab!=='voice'}>
+          <Investigate {...{repo,id,line,post,open,note,voiceStart,question,selection,edge,result,overlay,setOverlay,plan,refresh}}
             setQuestion={tab==='voice'?value=>{setQuestion(value);nativePrompt(value)}:setQuestion}
-            setResult={value=>{setResult(value);if(!exploring&&tab==='voice'&&value?.steps?.length)setNativeVoice({token:++nonce.current,text:value.question,result:value})}}
+            setResult={value=>{setResult(value);if(tab==='voice'&&value?.steps?.length)setNativeVoice({token:++nonce.current,text:value.question,result:value})}}
             active={(tab==='trace'||tab==='voice')&&!covered}
-            setSpeakingFocus={setSpeakingFocus} speaker={speaker} setSpeaker={setSpeaker} onPlan={(plan,steps)=>{setLesson(steps?{plan,steps}:null);setActionPlan(plan)}} cancelRequest={cancelRequest} pendingVoice={pendingVoice} memory={memory}
+            setSpeakingFocus={setSpeakingFocus} voiceMode={tab==='voice'} onPlan={(plan,steps)=>{setLesson(steps?{plan,steps}:null);setActionPlan(plan)}} cancelRequest={cancelRequest} pendingVoice={pendingVoice} memory={memory}
             onVoiceTranscript={onVoiceTranscript} onVoiceInterrupt={cancelPlan}/>
           {agentPeek&&<section className="panel-body source-peek" aria-label="Source opened by walkthrough">
             <div className="row"><h3>Source reference</h3>
@@ -333,13 +308,13 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
         </div>
       </aside>
       </div>
-      <section className="native-dialogue" hidden={exploring} aria-label="Shared canvas conversation">
+      <section className="native-dialogue" aria-label="Shared canvas conversation">
         <NativeTurns setGuideSpeaker={setGuideSpeaker} {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
-          covered={!!(covered||exploring||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} handoffRequest={handoffRequest}
+          covered={!!(covered||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} handoffRequest={handoffRequest}
           onOpenSource={(file,n)=>open(file,n)} onPlan={publishNativePlan}
           onResult={next=>{if(next?.steps?.length){setResult(next);setOverlay(true);setQuestion(next.question||'')}}}
           onReviewDiff={(file,text,candidate)=>{if(Object.hasOwn(repo.files,file))beginEdit(file,text,candidate)}}
-          onVoice={reviewVoice} onInterrupt={cancelPlan} onClearSelection={deselect}/>
+          onVoice={beginVoice} onInterrupt={cancelPlan} onClearSelection={deselect}/>
       </section>
     </main>
   </>
@@ -349,7 +324,6 @@ function App() {
   const [repo,setRepo]=useState(null),[auth,signIn]=useState(false)
   const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState('')
   const dirtyRef=useRef(false),pending=useRef(null)
-  const [exploring,setExploring]=useState(false)
   const [continuity,setContinuity]=useState(quietContinuity),[shelf,setShelf]=useState([])
   const guide=useWelcomeGuide(!auth&&repo?.capabilities?.welcomeGuide===true,!!repo?.hosted)
   function openDialog(){guide.skipAutomatic();setIssue('');setModal(true)}
@@ -392,7 +366,7 @@ function App() {
   useEffect(()=>{
     const login=()=>{
       pending.current?.abort();pending.current=null
-      guide.reset();setExploring(false)
+      guide.reset()
       setBusy('');setModal(false);setRepo(null);setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
     }
     window.addEventListener('login',login)
@@ -402,7 +376,7 @@ function App() {
   // Sign-in and workspace have disjoint hook trees, including a mid-session 401.
   if(auth)return <Login post={post} onSuccess={()=>{signIn(false);load('workspace')}}/>
   return <>
-    {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf,exploring,setExploring}} openHelp={guide.replay} covered={modal||guide.open}/>:
+    {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf}} openHelp={guide.replay} covered={modal||guide.open}/>:
       <div className="welcome">{brand}{!busy&&<><button className="welcome-help" type="button" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={guide.replay}><CircleHelp aria-hidden="true"/></button><button className="primary" onClick={openDialog}>Open repo</button></>}</div>}
     {guide.open&&<WelcomeGuide onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
     {modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:
