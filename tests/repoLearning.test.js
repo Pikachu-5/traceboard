@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {checkedFacts,compatibleFacts,entryAnchor,loadLearning,mergeFacts,saveLearning} from '../src/repoLearning.js'
-import {approvedBody,approvalSignature,readHandoff,reportPacks} from '../src/nativeTurnData.js'
+import {approvedBody,readHandoff,reportPacks} from '../src/nativeTurnData.js'
 const repo={hosted:false,digest:'abc',snapshotId:'session',revision:'r1',commit:null,name:'Example',files:{'src/main.js':'import x from "./f.js"\nx()','src/f.js':'export default () => 2'},nodes:[{id:'src/f.js'},{id:'src/main.js'}],edges:[{source:'src/main.js',target:'src/f.js',line:1}]}
 const fact={text:'Main imports the helper.',id:'src/main.js',line:1}
 const packs=reportPacks(repo,[{status:'done',steps:[fact]}],[],null)
@@ -27,7 +27,6 @@ test('exact approval excludes implicit memory/history; no duplicate remembered a
   assert.equal(approvedBody(repo,r).learningContext,undefined)
   assert.deepEqual(approvedBody(repo,{...r,includeLearning:true}).learningContext,[fact])
   assert.equal(approvedBody(repo,{...r,includeLearning:true}).history,undefined)
-  assert.notEqual(approvalSignature(repo,r),approvalSignature(repo,{...r,selection:[fact.id]}))
   assert.deepEqual(entryAnchor(repo),{id:'src/main.js',line:1,neighbors:['src/f.js']})
 })
 test('handoff is a Bedrock report, not template prose or unreviewed citations',()=>{

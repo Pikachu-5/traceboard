@@ -45,7 +45,7 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
       const question=page.getByRole('textbox',{name:'Message Traceboard'})
       await question.waitFor()
       assert.equal(await page.getByRole('navigation',{name:'Change review stages'}).count(),0)
-      const obsolete=page.getByRole('button',{name:/^(Plan|Patch|Trace this change|Sketch change|Share handoff)$/})
+      const obsolete=page.getByRole('button',{name:/^(Explore repo|Advanced tools|Trace this change|Sketch change|Share handoff)$/})
       assert.equal(await obsolete.count(),0)
       const graph=page.locator('svg.diagram').first()
       await graph.waitFor()
@@ -73,7 +73,7 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
       await question.fill('Keep my unsent draft')
       const beforeInk=calls.length
       await marked.press('b')
-      await button(page,'Clear selection').waitFor()
+      await page.getByRole('button',{name:/Inspect selected source/}).waitFor()
       assert.equal(calls.length,beforeInk)
       assert.equal(await question.inputValue(),'Keep my unsent draft')
       assert.equal(await board.getAttribute('data-real-local-fixture'),'same-canvas')

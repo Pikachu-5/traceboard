@@ -31,8 +31,8 @@ test('first path learns automatically, explicitly recalls, and exports an actual
     assert.equal(req.epoch,accountState.epoch);accountState={enabled:req.op!=='disable',facts:[],available:true,epoch:req.op==='disable'?null:'generation-'+accountCalls.length}
   }return route.fulfill({json:{learning:accountState}})})
   const button=(scope,name)=>scope.getByRole('button',{name,exact:true}),rail=page.getByRole('region',{name:'Canvas conversation',exact:true})
-  await page.goto(origin);await button(rail,'Show me where to start').click();assert.equal(calls.length,0)
-  await button(rail,'Send to model').click();await rail.getByText('Begin at this import.',{exact:true}).waitFor()
+  await page.goto(origin);await button(rail,'Show me where to start').click()
+  await rail.getByText('Begin at this import.',{exact:true}).waitFor()
   assert.equal(calls[0].context[0].id,'src/main.js');assert(!calls[0].history&&!calls[0].learningContext)
   await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText('Main imports the ledger helper.',{exact:false}).first().waitFor()
   await rail.getByRole('button',{name:/^Memory/}).click()
@@ -40,7 +40,7 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   assert.equal(calls.length,1);assert.equal(await dialog.getByRole('textbox').count(),0)
   await dialog.getByText('Learned here (optional)',{exact:true}).click();await dialog.getByRole('checkbox',{name:'Include these observations'}).check()
   await button(dialog,'Generate with Bedrock').click();await dialog.getByRole('heading',{name:'From entry to ledger'}).waitFor()
-  assert.equal(calls.length,2);assert(calls[1].learningContext?.length);assert.equal(calls[1].history,undefined)
+  assert.equal(calls.length,2);assert(calls[1].learningContext?.length);assert.equal(calls[1].history.length,2)
   if(process.env.TRACEBOARD_TEST_SCREENSHOTS==='1'){await mkdir('output',{recursive:true});await page.screenshot({path:'output/intern-handoff-mocked.png'})}
   const download=page.waitForEvent('download');await button(dialog,'Download handoff').click()
   const file=await download;assert.equal(file.suggestedFilename(),'traceboard-handoff.txt');const content=await readFile(await file.path(),'utf8');assert.match(content,/src\/main.js:1/);assert.match(content,/Snapshot digest:/)
@@ -51,19 +51,19 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   assert.equal(await button(dialog,'Download handoff').count(),0);await button(dialog,'Close handoff').click()
   await rail.getByRole('button',{name:/^Memory/}).click();await button(rail,'Turn off and clear').click()
   await page.reload();await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText(/Memory is off for this revision/).waitFor()
-  // Permission covers user-sent questions on these exact sources only.
-  await rail.getByRole('button',{name:/^Memory/}).click();shouldFail=false
-  const field=rail.getByRole('textbox',{name:'Message Traceboard'}),sameQuestion='Explain the ledger code.'
-  const sendSame=async(q=sameQuestion)=>{await field.fill(q);await button(rail,'Send message').click()}
+  await rail.getByLabel(/Remember two recent/).uncheck()
+  await button(rail,'Memory').click()
+  shouldFail=false
   const base=calls.length
-  await sendSame();await rail.getByText('Review sources and permissions').click();await rail.getByText('Follow-up permission',{exact:true}).click()
-  await rail.getByRole('checkbox',{name:/Send follow-ups on these exact excerpts/}).check()
-  await button(rail,'Send to model').click();await rail.getByText('Begin at this import.',{exact:true}).first().waitFor()
-  const sent=page.waitForResponse(r=>r.url()===origin+'/api/ask'&&r.ok())
-  await sendSame('Explain the ledger code again.');await sent;await rail.locator('.ntv-response>p').filter({hasText:'Begin at this import.'}).nth(1).waitFor()
-  assert.equal(calls.length,base+2);assert.equal(calls.at(-1).history,undefined);assert.equal(calls.at(-1).learningContext,undefined)
-  await button(rail,'Revoke').click();await sendSame();await rail.getByRole('region',{name:'Review model request'}).waitFor()
-  assert.equal(calls.length,base+2);await button(rail,'Cancel review').click()
+  for(const q of ['Explain the ledger code.','Explain the ledger code again.']){
+    const sent=page.waitForResponse(r=>r.url()===origin+'/api/ask'&&r.ok())
+    await rail.getByLabel('Message Traceboard').fill(q)
+    await button(rail,'Send message').click()
+    await sent
+    assert.equal(calls.at(-1).history,undefined)
+    assert.equal(calls.at(-1).learningContext,undefined)
+  }
+  assert.equal(calls.length,base+2)
   // The hosted read/controls contract is isolated from local profile storage.
   hostedView=true;await page.reload();await rail.getByRole('button',{name:/^Memory/}).click()
   await button(rail,'Enable memory').click();await rail.getByText(/saved privately to your account/).waitFor()
