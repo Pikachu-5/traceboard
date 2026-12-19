@@ -19,3 +19,16 @@
   .live-strip button{padding:4px 5px;gap:3px}
   .live-name{margin-right:5px}
 }
+
+.live-join {width:440px;max-height:88dvh;overflow:auto;background:#fffef9;color:#203d32;border:1px solid #bbcbbb;box-shadow:0 12px 54px #12291d26}
+.live-join .nt-item {display:grid;gap:10px;padding:12px;background:#eff4eb;border-radius:10px;overflow-wrap:anywhere}
+.live-join details>* {margin:6px 0}
+.live-join summary {cursor:pointer;font-weight:600}
+.live-join p {font-size:13px;line-height:1.45}
+.live-join .nt-copy {display:flex;min-width:0}
+.live-join .nt-copy input {min-width:0}
+.live-join .nt-access {display:grid;min-width:0}
+.live-join button,.live-strip button {justify-content:center;cursor:pointer}
+.native-workbench .map-head .live-join button {background:#fff;border-color:#b9cabe;padding:7px}
+.native-workbench .map-head .live-join .primary,.live-strip button[aria-pressed=true]{background:#20563e;color:white}
+.live-strip {order:1;background:#eff6ed;border-color:#b5cbb8;max-height:26dvh;overflow:auto}

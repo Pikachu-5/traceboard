@@ -116,6 +116,7 @@ export function connectCollaboration(server,port,cache) {
       await recordOperation(user,'/api/live',{op:'join'},{status:'joined'},signal)
       if(signal.aborted || expiresAt<=Date.now())return leave(4403)
       clearTimeout(joinTimer)
+      p.lines=Object.keys(repo.files).sort().map(id=>repo.files[id].split('\n').length)
       p.role=role;p.expiresAt=expiresAt
       authorizedUntil=Date.now()+30_000
       expires=setTimeout(()=>leave(4403),expiresAt-Date.now())
@@ -156,6 +157,24 @@ export function connectCollaboration(server,port,cache) {
         if(!p.ready)return m?.type==='join'?await join(m):leave(4400)
         if(!available())return leave(4403)
         if(m?.type==='edit' && keys(m,['type','edit']) && validEdit(m.edit))return await write(m.edit)
+        // An explicit location invitation resolves independently on both pinned snapshots.
+        if(m?.type==='location'){
+          if(!keys(m,['type','file','line']) || !Number.isSafeInteger(m.file) || m.file<0 ||
+            m.file>=p.lines.length || !Number.isSafeInteger(m.line) ||
+            m.line<1 || m.line>p.lines[m.file])return leave(4400)
+          for(const q of neighbours())q.send(m)
+          return
+        }
+        // Ephemeral camera offers contain only a layout fingerprint and map coordinates.
+        if(m?.type==='present') {
+          if(!keys(m,['type','camera','layer']) || !validLayer(m.layer))return leave(4400)
+          const c=m.camera
+          if(c!==null && (!Array.isArray(c) || c.length!==3 ||
+            !c.every(Number.isFinite) || Math.abs(c[0])>200000 || Math.abs(c[1])>200000 ||
+            c[2]<.001 || c[2]>16))return leave(4400)
+          for(const q of neighbours())q.send(m)
+          return
+        }
         if(m?.type!=='pointer' || !keys(m,['type','point','layer']) || !validLayer(m.layer) ||
           (m.point!==null && !validPoint(m.point)))return leave(4400)
         if(m.point!==null && now-last<50)return

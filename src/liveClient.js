@@ -1,6 +1,6 @@
 // One in-memory client per mounted snapshot. No URL credentials, local cache,
 // automatic reconnect, or replay of a draft without explicit confirmation.
-export const initialLive=()=>({phase:'idle',board:null,role:null,peer:null,pointer:null,
+export const initialLive=()=>({phase:'idle',board:null,role:null,peer:null,pointer:null,offer:null,location:null,
   pending:null,issue:null,busy:false,note:'',expiresAt:0,canEdit:false})
 
 function openSocket() {
@@ -88,7 +88,9 @@ export function liveClient(repo,post,notify,connect=openSocket) {
   function packet(m) {
     if(m.type==='ready')return ready(m,'live')
     if(m.type==='checked')return alive()
-    if(m.type==='peer')return update({peer:m.peer,pointer:null})
+    if(m.type==='peer')return update({peer:m.peer,pointer:null,offer:null,location:null})
+    if(m.type==='location')return update({location:m})
+    if(m.type==='present')return update({offer:m.camera?m:null})
     if(m.type==='pointer') {
       clearTimeout(cursor)
       update({pointer:m.point?m:null})
@@ -173,6 +175,12 @@ export function liveClient(repo,post,notify,connect=openSocket) {
     last=now
     send({type:'pointer',layer,point})
   }
-  return {join,resume,stop,submit,retry,pointer,refresh:()=>{if(state.phase==='sync'&&!state.busy)sync()},
+  function present(layer,camera) {
+    if(state.phase==='live' && state.peer && layer)send({type:'present',layer,camera})
+  }
+  function inviteTo(file,line){
+    if(state.phase==='live'&&state.peer)send({type:'location',file,line})
+  }
+  return {inviteTo,dismiss:()=>update({location:null}),present,join,resume,stop,submit,retry,pointer,refresh:()=>{if(state.phase==='sync'&&!state.busy)sync()},
     discard:()=>{if(!state.busy)update({pending:null,issue:null})}}
 }

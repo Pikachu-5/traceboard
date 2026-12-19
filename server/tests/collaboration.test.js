@@ -152,6 +152,12 @@ test('authenticated sockets, HTTPS fallback, role gates, revoke and stale snapsh
   assert.deepEqual((await a.take('peer')).peer,{role:'guest',name:'Brook'})
   assert.equal((await b.take('peer')).peer.name,'River')
   const size=rows.size
+  a.send({type:'location',file:0,line:1})
+  assert.deepEqual(await b.take('location'),{type:'location',file:0,line:1})
+  for(const camera of [[30,-2,1.75],null]){
+    a.send({type:'present',layer,camera})
+    assert.deepEqual(await b.take('present'),{type:'present',layer,camera})
+  }
   a.send({type:'pointer',layer,point:[31,79]})
   assert.deepEqual(await b.take('pointer'),{type:'pointer',layer,point:[31,79]})
   assert.equal(rows.size,size)
