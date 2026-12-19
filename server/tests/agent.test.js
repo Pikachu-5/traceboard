@@ -54,6 +54,7 @@ test('static walkthroughs use repository roles and actual links, never invent a 
 })
 
 test('accepts one fenced object, not surrounding prose, malformed or multiple values',async t=>{
+  assert.deepEqual(structuredResponse('{\"index\":1}}'),{index:1})
   assert.deepEqual(structuredResponse('   '+fence+'JSON\r\n{"index":1}\r\n'+fence+'  '),{index:1})
   for (const value of ['null','[]','42','{} {}','Please run: {}',fence+'\n{}\n'+fence+'\nExtra',fence+'js\n{}\n'+fence,'x'.repeat(100001)])
     assert.throws(()=>structuredResponse(value),rejected)
@@ -139,7 +140,7 @@ test('HTTP retry is actor/snapshot scoped, rejects stale pins and never invokes 
   const sdk=mock(t,async (cmd,{abortSignal})=>{
     assert(cmd instanceof ConverseCommand)
     assert.equal(cmd.input.modelId,models.text)
-    assert(cmd.input.inferenceConfig.maxTokens<=8192)
+    assert(cmd.input.inferenceConfig.maxTokens<=16384)
     assert(!abortSignal.aborted)
     return result({steps,actions,tools})
   })

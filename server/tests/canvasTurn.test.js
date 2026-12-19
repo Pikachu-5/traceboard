@@ -136,3 +136,23 @@ test('actual HTTP endpoint pins the actor snapshot before dispatch and honors ex
     snapshotId:snap.snapshotId,question:next.question,id:'book.js',line:2})
   assert.equal(local.provenance.provider,'index');assert.equal(sdk.mock.callCount(),2)
 })
+
+test('session styles require consent and proposed edits stay inside cited source',async t=>{
+  const preference='Use descriptive names'
+  const proposal={evidence:'E1',summary:'Rename book',edits:[{find:'const book=',replace:'const bookAppointment='}],tests:['Check callers'],rollback:'Restore book'}
+  const out={...base,replyKind:'suggestChange',preference,proposal}
+  const sdk=mock(t,async()=>reply(out))
+  const req={...body,question:preference+' for the booking function.',stylePreferences:['Prefer const']}
+  await fails('INVALID_INPUT',()=>ask(req,repo))
+  assert.equal(sdk.mock.callCount(),0)
+  const answer=await ask({...req,styleConsent:true},repo)
+  assert.match(answer.proposal.diff,/bookAppointment/)
+  assert.equal(answer.preference,preference)
+  assert.equal(answer.proposal.verified,false)
+  assert.doesNotMatch(repo.files['book.js'],/bookAppointment/)
+  proposal.edits[0].find='unreviewed'
+  const rejected=await ask(body,repo)
+  assert.equal(rejected.preference,undefined)
+  assert.equal(rejected.proposal,undefined)
+  assert.equal(rejected.draftRejected,true)
+})
