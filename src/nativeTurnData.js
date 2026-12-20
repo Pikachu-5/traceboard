@@ -6,6 +6,19 @@ import {validateActionPlan,actionTargets} from './canvasActions.js'
 export function pinOf(repo) {
   return {snapshotId:repo.snapshotId,revision:repo.revision,digest:repo.digest,commit:repo.commit??null}
 }
+// Local orientation uses the direct link cited in the starter reply. A wider
+// index search may have found additional matches outside this reading path.
+export function starterPlan(repo,first,neighbor){
+  const actions=[neighbor?
+    {type:'highlight',ids:[first.id,neighbor],text:'Start with the two files cited below.'}:
+    {type:'focus',id:first.id,text:'Begin at the first cited source line.'}]
+  if(neighbor)actions.push(
+    {type:'trace',ids:[first.id,neighbor],text:'Follow the indexed connection between these files.'},
+    {type:'highlight',ids:[first.id,neighbor],text:'Open either citation to read the code.'}
+  )
+  return validateActionPlan(repo,{revision:repo.revision,...(repo.digest?{digest:repo.digest}:{}),commit:repo.commit||null,actions})
+}
+
 export function prepareExcerpts(repo,focus,selected,question) {
   if(sensitive(question))throw Error('Remove possible credentials before sending this question to the model.')
   const first=focus?.id&&Object.hasOwn(repo.files,focus.id)?focus:null
@@ -61,6 +74,10 @@ export function readReply(repo,wire,model,packs=[]){
   return {model,replyKind,text,steps,plan,kind:model?'Model interpretation':'Static investigation'}
 }
 
+// Handoff limits apply to the serialized excerpts, including paths and keys.
+export const handoffByteLimit=15500
+export const handoffBytes=packs=>new TextEncoder().encode(JSON.stringify(packs)).length
+
 // Recreate only the bounded source windows this session explored. Never send
 // the whole index, raw ink, decision author, or transcript as report context.
 export function reportPacks(repo,turns,facts,focus){
@@ -72,7 +89,7 @@ export function reportPacks(repo,turns,facts,focus){
     const start=Math.max(0,s.line-6),window=lines.slice(start,start+18)
     if(sensitive(s.id+'\n'+window.join('\n')))continue
     const p={key:'E'+(packs.length+1),id:s.id,line:s.line,text:window.map((line,i)=>(i+start+1)+' '+line.slice(0,100)).join('\n')}
-    if(new TextEncoder().encode(JSON.stringify([...packs,p])).length>15500)continue
+    if(handoffBytes([...packs,p])>handoffByteLimit)continue
     seen.add(s.id);packs.push(p);if(packs.length===6)break
   }
   return packs

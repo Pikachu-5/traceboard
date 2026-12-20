@@ -1,5 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowUpRight,BookOpen,Loader2,X} from 'lucide-react'
+import ContextMeter from './micro/ContextMeter.jsx'
+import {Glyph} from './art/Icons.jsx'
+import {ArrowUpRight,Loader2,X} from 'lucide-react'
 import {approvedBody,readHandoff} from './nativeTurnData.js'
 import {sensitive} from './investigation.js'
 import {compatibleFacts} from './repoLearning.js'
@@ -29,23 +31,22 @@ export default function GeneratedHandoff({repo,post,initial,report,onReport,onCl
   }
   const change=values=>setReview(prev=>({...prev,...values}))
   return <dialog className="ntv-report" ref={ref} aria-labelledby="ntv-report-label" onCancel={e=>{e.preventDefault();onClose()}}>
-    <header><div><BookOpen size={17}/><span id="ntv-report-label">Engineer handoff</span></div><button type="button" aria-label="Close handoff" onClick={onClose}><X size={18}/></button></header>
+    <header><div><Glyph name="handoff"/><span id="ntv-report-label">Engineer handoff</span></div><button type="button" aria-label="Close handoff" onClick={onClose}><X size={18}/></button></header>
     <div className="ntv-report-body">
     {report?<><small>WRITTEN BY BEDROCK / THIS REVISION</small><h2>{report.title}</h2><p className="ntv-report-intro">A reading guide for the next engineer. Open a citation to inspect the original code.</p>
       {report.sections.map(s=><section key={s.heading}><h3>{s.heading}</h3>{s.items.map((item,i)=><div className="ntv-report-item" key={i}><p>{item.text}</p>
         {item.citations.map(c=><button type="button" key={c.id+':'+c.line} onClick={()=>{onClose();onSource?.(c.id,c.line)}}>{c.id}:{c.line}<ArrowUpRight size={12}/></button>)}</div>)}</section>)}
       <footer><button type="button" onClick={download}>Download handoff</button><small>This report stays in this tab until the next turn or reload. Download a copy to keep it. Nothing is shared automatically.</small></footer></>:
-      <><small>{repo.name} / CURRENT REVISION</small><h2>Pick up where we left off.</h2><p className="ntv-report-intro">Bedrock can turn the code you explored into a short, cited guide. You don't have to write one.</p>
+      <><small>{repo.name} / CURRENT REVISION</small><h2>Pick up where we left off.</h2><p className="ntv-report-intro">{ai?'Choose the source excerpts for a short, cited guide. You can review the draft before sharing it.':'Review the code you explored in this session. Generating a handoff requires Bedrock.'}</p>
       {!ai&&<p className="ntv-notice" role="status">Bedrock is off. No report was generated.</p>}
-      {!initial.packs.length?<p className="ntv-notice">Explore a source file or ask a question first. Your handoff needs a line of code to point to.</p>:
+      {!initial.packs.length?<p className="ntv-report-empty">Open a file or ask a question to collect source excerpts here.</p>:
         <fieldset disabled={loading}><legend>Sources for this handoff</legend>
-        {initial.packs.map(p=><details key={p.key}><summary>{p.id}:{p.line}</summary><pre>{p.text}</pre><label><input type="checkbox"
-          checked={review.packs.some(x=>x.key===p.key)} onChange={e=>change({packs:initial.packs.filter(x=>x.key===p.key?e.target.checked:review.packs.some(y=>y.key===x.key))})}/>Include this excerpt</label></details>)}
+        <ContextMeter available={initial.packs} included={review.packs} onChange={packs=>change({packs})}/>
         {review.history.length>0&&<details><summary>Recent conversation (optional)</summary>{review.history.map((h,i)=><p key={i}><strong>{h.role}: </strong>{h.text}</p>)}<label><input type="checkbox" checked={review.includeHistory} disabled={review.history.some(h=>sensitive(h.text))} onChange={e=>change({includeHistory:e.target.checked})}/>Include these messages</label></details>}
         {facts.length>0&&<details><summary>Learned here (optional)</summary>{facts.map((f,i)=><p key={i}>{f.text} / {f.id}:{f.line}</p>)}<label><input type="checkbox" checked={review.includeLearning} onChange={e=>change({includeLearning:e.target.checked})}/>Include these observations</label></details>}
         </fieldset>}
         {error&&<p className="ntv-notice" role="alert">{error}</p>}
-        {ai&&<div className="ntv-report-confirm">{loading?<button type="button" onClick={stop}><Loader2 size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
+        {ai&&<div className="ntv-report-confirm">{loading?<button type="button" onClick={stop}><Loader2 className="spin" size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
         </>}
     </div>
   </dialog>
