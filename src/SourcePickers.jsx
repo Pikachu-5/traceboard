@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {CircleArrowUp,FileArchive,GitBranch} from 'lucide-react'
+import {ImportCard} from './micro/ImportCards.jsx'
+import {CircleArrowUp,GitBranch} from 'lucide-react'
 
 export function RemotePicker({repo,load}) {
   const [url,setUrl]=useState(repo?.url||'')
@@ -10,7 +11,7 @@ export function RemotePicker({repo,load}) {
   const hasGrant=repo?.hosted && repo?.capabilities?.privateGitHub && provider==='GitHub'
   const installed=hasGrant && privateApp
   return <>
-    <p>Open a public GitHub, GitLab.com or Bitbucket Cloud project, branch or commit. GitHub issues and pull requests work too. No source code is run.</p>
+    <p>Paste a public GitHub, GitLab.com or Bitbucket Cloud URL. Branches, commits, GitHub issues and pull requests work too. Traceboard never runs code on import.</p>
     <form onSubmit={e=>{
       e.preventDefault()
       load('github',{url:url.trim(),scope:scope.trim(),side:'head',access:installed?'installation':'public'})
@@ -48,7 +49,7 @@ export function ZipPicker({repo,load}) {
     }
     task.readAsDataURL(file)
   }
-  return <div>
+  return <div className={file||error?'zip-selected':'zip-choice'}>
     <input hidden ref={picker} type="file" aria-label="Local ZIP" accept=".zip,application/zip" onChange={e=>{
       const next=e.target.files[0]
       e.target.value=''
@@ -57,7 +58,7 @@ export function ZipPicker({repo,load}) {
       if (!/\.zip$/i.test(next.name) || !next.size || next.size>10_000_000) setError('Choose a nonempty ZIP up to 10 MB.')
       else setFile(next)
     }}/>
-    {!file&&<button onClick={()=>picker.current.click()}><FileArchive/>Choose ZIP</button>}
+    {!file&&<ImportCard archive onClick={()=>picker.current.click()}>Choose ZIP</ImportCard>}
     {file&&<>
       <strong>{file.name} ({(file.size/1e6).toFixed(2)} MB)</strong>
       <p>The entire archive, including excluded files, goes to {repo?.hosted?'Traceboard in '+repo.hostingRegion:'this local server'}. Remove secrets first. To select individual files, choose a folder instead.</p>

@@ -39,6 +39,14 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
       await button(page,'Open repo').click()
       const dialog=page.getByRole('dialog',{name:'Open repository'})
       await dialog.getByLabel('Local folder').setInputFiles(folder)
+      if(!process.env.TRACEBOARD_NATIVE_FOLDER){
+        const firstFile=dialog.getByRole('checkbox',{name:'src/checkout.js'})
+        await firstFile.press('Space')
+        assert.equal(await firstFile.isChecked(),false)
+        await dialog.getByText(/1 selected ·/).waitFor()
+        await firstFile.press('Space')
+        assert.equal(await firstFile.isChecked(),true)
+      }
       await button(dialog,'Map selected files').click()
       await dialog.waitFor({state:'hidden'})
       await button(page,'Open repo').getByText(basename(folder),{exact:true}).waitFor()

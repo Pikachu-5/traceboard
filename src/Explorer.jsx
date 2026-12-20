@@ -1,9 +1,12 @@
 import React,{useDeferredValue,useMemo,useState} from 'react'
 import {ChevronRight,FileCode2,Folder,Search,X} from 'lucide-react'
+import SwipeRow from './micro/SwipeRow.jsx'
+import GlideSelect from './micro/GlideSelect.jsx'
+import {Glyph} from './art/Icons.jsx'
 import {rank} from './investigation.js'
 import {searchFiles,leaf} from './workspace.js'
 
-function Tree({items,open,focus,level=0}) {
+function Tree({items,open,ask,focus,level=0}) {
   const folders=new Map(),files=[]
   for (const n of items) {
     const parts=n.id.split('/')
@@ -17,11 +20,11 @@ function Tree({items,open,focus,level=0}) {
   return <>
     {[...folders].map(([key,children])=><details key={key} open={(level===0&&items.length<100)||children.some(n=>n.id===focus)}>
       <summary title={key}><ChevronRight/><Folder/><span>{key}</span><small>{children.length}</small></summary>
-      <Tree items={children} open={open} focus={focus} level={level+1}/>
+      <Tree items={children} ask={ask} open={open} focus={focus} level={level+1}/>
     </details>)}
-    {files.map(n=><button title={n.id} key={n.id} aria-current={focus===n.id?'location':undefined} onClick={()=>open(n.id)}>
+    {files.map(n=><SwipeRow key={n.id} id={n.id} ask={ask}><button title={n.id} aria-current={focus===n.id?'location':undefined} onClick={()=>open(n.id)}>
       <FileCode2/><span>{leaf(n.id)}</span>
-    </button>)}
+    </button></SwipeRow>)}
   </>
 }
 
@@ -69,23 +72,23 @@ function Coverage({repo,open}) {
   </details>
 }
 
-export default function Explorer({repo,focus,open,close,load,searchRef}) {
+export default function Explorer({repo,focus,open,close,load,searchRef,ask}) {
   const [term,search]=useState(''),[language,setLanguage]=useState(''),[kind,setKind]=useState('')
   const query=useDeferredValue(term)
   const languages=useMemo(()=>[...new Set(repo.nodes.map(n=>n.language||n.ext).filter(Boolean))].sort(),[repo])
   const results=useMemo(()=>query.trim()||language||kind?searchFiles(repo,query,language,kind):null,[repo,query,language,kind])
   const starts=useMemo(()=>repo.ticket?rank(repo,repo.ticket.title):repo.suggestions||[],[repo])
   return <aside className="tree" aria-label="Explorer">
-    <header><h2>Explorer</h2><button aria-label="Close explorer" onClick={close}><X/></button></header>
+    <header><h2><Glyph name="folder"/>Explorer</h2><button aria-label="Close explorer" onClick={close}><X/></button></header>
     <div className="search">
       <label><Search/><input type="search" ref={searchRef} value={term} onChange={e=>search(e.target.value)} aria-label="Search repository" placeholder="Find files, code or symbols"/></label>
       <div className="fields">
-        <select aria-label="Language" value={language} onChange={e=>setLanguage(e.target.value)}>
-          <option value="">All languages</option>{languages.map(lang=><option key={lang}>{lang}</option>)}
-        </select>
-        <select aria-label="Match type" value={kind} onChange={e=>setKind(e.target.value)}>
-          <option value="">Everything</option><option value="path">Paths</option><option value="symbol">Symbols</option><option value="code">Code</option>
-        </select>
+        <GlideSelect value={language} ariaLabel="Language" options={[
+          {value:'',label:'All languages'},...languages.map(value=>({value,label:value}))
+        ]} size="sm" menuWidth={172} onChange={setLanguage}/>
+        <GlideSelect value={kind} ariaLabel="Match type" options={[
+          {value:'',label:'Everything'},{value:'path',label:'Paths'},{value:'symbol',label:'Symbols'},{value:'code',label:'Code'}
+        ]} size="sm" menuWidth={142} align="right" onChange={setKind}/>
       </div>
     </div>
     <div className="tree-scroll">
@@ -104,10 +107,10 @@ export default function Explorer({repo,focus,open,close,load,searchRef}) {
         {starts.length>0&&<details className="starts" open>
           <summary><ChevronRight/>{repo.ticket?'Likely starting points':'Start here'}</summary>
           {starts.slice(0,3).map(s=><button key={s.id} onClick={()=>open(s.id,s.line)}>
-            <strong>{leaf(s.id)}:{s.line}</strong><small>{s.reason||'Matched '+s.hits.join(', ')}</small>
+            <strong>{s.id}:{s.line}</strong><small>{s.reason||'Matched '+(s.hits||[]).join(', ')}</small>
           </button>)}
         </details>}
-        <nav aria-label="Files"><Tree items={repo.nodes} focus={focus} open={open}/></nav>
+        <nav aria-label="Files"><Tree items={repo.nodes} ask={ask} focus={focus} open={open}/></nav>
       </>}
       <Coverage {...{repo,open}}/>
     </div>

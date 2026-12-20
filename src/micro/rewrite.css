@@ -1,0 +1,13 @@
+dialog.rewrite-diff{width:min(760px,96vw);padding:clamp(14px,3vw,26px);background:var(--paper);border:1px solid var(--edge);border-radius:16px;max-height:95dvh;color:var(--ink);box-shadow:var(--shadow);overflow-wrap:anywhere}
+.rewrite-diff h2{font-size:24px;letter-spacing:-.04em}
+.rewrite-diff .row{margin-top:14px}
+.rewrite-diff .fields{gap:4px}
+.rewrite-diff .fields button{flex:none;white-space:nowrap}
+.rewrite-diff pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2;font-size:13px;max-height:50dvh;min-height:100px;background:var(--sheet);margin:12px 0;padding:14px;overscroll-behavior:contain}
+.rewrite-diff pre button{display:inline;min-height:0;border-radius:3px;padding:2px 0;white-space:inherit;font:inherit;color:inherit}
+.rewrite-diff pre button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.rewrite-diff pre button:focus-visible{outline-offset:3px}
+.rewrite-diff del{color:#ffb6aa;background:#5e2937}
+.rewrite-diff ins{color:#c4ffe6;background:#205348;text-decoration:none}
+.rewrite-diff .resolved{animation:resolve-edit .32s ease-out}
+@keyframes resolve-edit{from{background:var(--primary)}to{background:transparent}}

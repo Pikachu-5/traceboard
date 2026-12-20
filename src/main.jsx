@@ -264,7 +264,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
       <div className="native-stage">
       <CanvasHeading focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
-      {left&&<Explorer {...{repo,open,load,searchRef}} focus={id} close={()=>browse(false)}/>}
+      {left&&<Explorer {...{repo,open,load,searchRef}} ask={path=>{select([path]);inkContext([path])}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={plan} setSelection={select}
           speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={!covered&&tab!=='voice'&&guideSpeaker} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
@@ -280,7 +280,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           <strong title={id||repo.name}>{id?id+':'+line:repo.name}</strong>
           <button title="Close panel" aria-label="Close panel" onClick={()=>show('')}><X/></button>
         </header>
-        {tab==='source'&&(id?<Source key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={plan}/>:noFile)}
+        {tab==='source'&&(id?<Source editCopy={()=>beginEdit(id)} key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={plan}/>:noFile)}
         <div className="pane" hidden={tab!=='trace'&&tab!=='voice'}>
           <Investigate {...{repo,id,line,post,open,note,voiceStart,question,selection,edge,result,overlay,setOverlay,plan,refresh}}
             setQuestion={tab==='voice'?value=>{setQuestion(value);nativePrompt(value)}:setQuestion}

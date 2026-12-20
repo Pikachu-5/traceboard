@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Download,Square,WandSparkles} from 'lucide-react'
 import {download} from './evidence.js'
+import RewriteDiff from './micro/RewriteDiff.jsx'
 import Experiment from './Experiment.jsx'
 import {applyPatch,createTwoFilesPatch} from 'diff'
 import {sensitive} from './investigation.js'
@@ -58,6 +59,7 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
   liveCopy.current=edit
   const p=proposal?.id===id?proposal:null
   const preview=useMemo(()=>edit?editPreview(repo,id,edit.text):null,[repo,id,edit])
+  const [review,setReview]=useState(null)
   const [hashError,setHashError]=useState('')
   const tests=useMemo(()=>p?.tests||suggestedTests(repo,id).slice(0,4),[repo,id,p])
   useEffect(()=>{
@@ -113,6 +115,9 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
       {diff&&<p>+{preview.added} / −{preview.removed} · Diff applies to the indexed text in memory. This does not verify behavior.</p>}
     </>}
     {diff&&<>
+      {edit&&<button className="secondary" onClick={()=>setReview(edit)}>Review individual edits</button>}
+      {review&&edit===review&&<RewriteDiff id={id} original={source} suggestion={preview.after}
+        close={()=>setReview(null)} update={text=>{if(text!==preview.after)change(text)}}/>}
       <Diff text={diff}/>
       {matching&&<details><summary>SHA-256 of this diff</summary><code>{patch.hash}</code></details>}
       {diff.length>125000&&<p>Export this large patch separately.</p>}

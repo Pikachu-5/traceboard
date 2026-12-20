@@ -1,8 +1,11 @@
 import {RemotePicker,ZipPicker,SyncWatch} from './SourcePickers.jsx'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {Check,FolderOpen,LoaderCircle,Workflow,X} from 'lucide-react'
+import {ImportCard,SpringCheck} from './micro/ImportCards.jsx'
+import StatusMark from './micro/StatusMark.jsx'
+import {Check,FolderOpen,X} from 'lucide-react'
 import {folderOf} from './workspace.js'
 import {inventoryFolder,reviewPage} from './inventory.js'
+import {Glyph,TraceMark} from './art/Icons.jsx'
 import Governance from './Governance.jsx'
 
 function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
@@ -23,7 +26,7 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
     setExcluded(next)
   }
   return <>
-    <header><b><FolderOpen/>{preview.name}</b><button disabled={busy} onClick={clear}>Change folder</button></header>
+    <header><b className="folder-name"><FolderOpen/>{preview.name}</b><button disabled={busy} onClick={clear}>Change folder</button></header>
     <p>{preview.items.length} of {preview.total} files supported. {preview.reasons.map(([why,count])=>why+': '+count).join(' · ')}</p>
     <div className="fields">
       {groups.length<=200?<select aria-label="Folder scope" value={path} onChange={e=>{setPath(e.target.value);setPage(0)}}>
@@ -45,9 +48,8 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
       <button disabled={shown.page+1>=shown.pages} onClick={()=>setPage(shown.page+1)}>Next files</button>
     </div>}
     <div className="checklist" key={shown.page}>
-      {shown.items.map(i=><label key={i.id}>
-        <input type="checkbox" checked={!excluded.has(i.id)} onChange={e=>toggle([i],e.target.checked)}/>{i.id}
-      </label>)}
+      {shown.items.map(i=><SpringCheck key={i.id} checked={!excluded.has(i.id)}
+        onChange={e=>toggle([i],e.target.checked)}>{i.id}</SpringCheck>)}
     </div>
     {!!declarations.length&&<div className="row"><small>Selected CODEOWNERS may contain names or email addresses.</small>
       <button onClick={()=>toggle(declarations,false)}>Exclude ownership files</button></div>}
@@ -103,20 +105,20 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
     try {await post('login',{logout:true});location.reload()}
     catch (e) {setError(e.message)}
   }
-  return <dialog className="modal" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();busy?cancel():close()}}>
-    <header><h2 id="open-title">Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
+  return <dialog className="modal repo-picker" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();busy?cancel():close()}}>
+    <header><h2 id="open-title"><Glyph name="repository"/>Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
     <fieldset disabled={!!busy||saving||!!scanStatus}>
       {preview?<Selection {...{preview,load,busy}} hosted={!!repo?.hosted} hostingRegion={repo?.hostingRegion} clear={()=>setPreview(null)}/>:<>
         <RemotePicker {...{repo,load}}/>
         {repo?.hosted&&repo.capabilities?.githubSync&&<SyncWatch {...{repo,load,post}}/>}
-        <div className="divider">or</div>
-        <div className="row">
+        <div className="divider">Or open from your device</div>
+        <div className="local-pickers">
           <input hidden ref={picker} type="file" aria-label="Local folder" webkitdirectory="" multiple onChange={e=>review(e.target)}/>
-          <button className="secondary" onClick={()=>picker.current.click()}><FolderOpen/>Choose folder</button>
-          <button onClick={()=>load('workspace')}><Workflow/>Explore Traceboard</button>
+          <ImportCard onClick={()=>picker.current.click()}>Choose folder</ImportCard>
+          {(repo||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&<ZipPicker {...{repo,load}}/>}
         </div>
-        {(repo||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&<ZipPicker {...{repo,load}}/>}
-        <p>Up to 1,500 files and 8 MB of text. For large repositories, choose a smaller local folder. Review the file list before importing.</p>
+        <p>Review up to 1,500 files and 8 MB of text. For larger projects, choose a subfolder.</p>
+        <button className="repo-demo" onClick={()=>load('workspace')}><TraceMark/>Explore Traceboard</button>
         {repo?.hosted&&<>
           <hr/>
           <h3>Private snapshots</h3>
@@ -133,9 +135,9 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
         </>}
       </>}
     </fieldset>
-    {scanStatus&&<div className="row"><span role="status">{scanStatus}</span>
+    {scanStatus&&<div className="row"><span role="status"><StatusMark status="pending"/>{scanStatus}</span>
       <button onClick={()=>{scan.current?.abort();setStatus('Folder review canceled. No files sent.')}}>Cancel review</button></div>}
-    {busy&&<div className="row"><span role="status"><LoaderCircle className="spin"/>{busy}</span><button onClick={cancel}>Cancel</button></div>}
+    {busy&&<div className="row"><span role="status"><StatusMark status="pending"/>{busy}</span><button onClick={cancel}>Cancel</button></div>}
     {!!status&&<p role="status">{status}</p>}
     {(issue||error)&&<p role="alert">{error||issue}</p>}
   </dialog>

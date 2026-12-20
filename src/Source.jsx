@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {MessageSquarePlus,ExternalLink,Route,Waypoints} from 'lucide-react'
+import ScrubField from './micro/ScrubField.jsx'
+import {Glyph} from './art/Icons.jsx'
 import {sourceLink} from './sourceLinks.js'
 import {leaf,nearby} from './workspace.js'
 
@@ -17,7 +19,7 @@ export function Impact({impact,open}) {
   })}</div>
 }
 
-export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdge}) {
+export default function Source({editCopy,repo,id,line,open,trace,note,plan,edge,chooseEdge}) {
   const anchor=useRef(null),scroll=useRef(null)
   const code=useMemo(()=>repo.files[id].split('\n'),[repo,id])
   const [go,setGo]=useState(String(line))
@@ -46,7 +48,7 @@ export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdg
           {file.symbols.map((s,i)=><option key={i} value={s.line}>{s.name} · L{s.line}</option>)}
         </select>
         <form onSubmit={e=>{e.preventDefault();open(id,Number(go))}}>
-          <input type="number" min={1} max={code.length} aria-label="Line number" required value={go} onChange={e=>setGo(e.target.value)}/>
+          <ScrubField max={code.length} value={go} setValue={setGo} jump={n=>open(id,n)}/>
           <button>Go</button>
         </form>
       </div>
@@ -70,6 +72,7 @@ export default function Source({repo,id,line,open,trace,note,plan,edge,chooseEdg
         <button onClick={plan}>What if?</button>
         <button onClick={()=>note({id,line,caption:''})}><MessageSquarePlus/>Ask about line</button>
       </div>
+      <button className="edit-source" onClick={editCopy}><Glyph name="edit"/>Edit a copy</button>
       <Impact {...{impact,open}}/>
       {!!calls.length&&<details><summary>Inferred calls · {calls.length}</summary>
         {calls.slice(0,40).map((c,i)=><button key={i} onClick={()=>chooseEdge(c)}>L{c.line} · {c.symbol} → {c.target}</button>)}
