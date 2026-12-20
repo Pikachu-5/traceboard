@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
-import {ArrowRight} from 'lucide-react'
+import {ArrowRight,Ticket} from 'lucide-react'
 import {InvitationLayout} from './EntryHome.jsx'
 import {judgeLimitMessage} from './judgeLimits.js'
 
@@ -71,7 +71,11 @@ export default function JudgeAccess({takeInvite,onSuccess,leaving,onLeave}){
   useEffect(()=>{if(issue)input.current?.focus()},[issue])
   return <InvitationLayout entryLink="signin" {...{leaving,onLeave}}>
         <h1 id="tb-auth-title">Judge access</h1>
-        <p className="tb-auth-intro" id="tb-judge-help">Use your private invitation code. No account needed.</p>
+        <p className="tb-auth-intro" id="tb-judge-help">{fromLink?'Your judge code is ready. Open the workspace to continue.':'Enter your judge code below, or get a personal pass.'}</p>
+        {!fromLink&&<a className="tb-judge-link" href="/judge-pass/">
+          <Ticket aria-hidden="true"/>Get a judge pass<ArrowRight aria-hidden="true"/>
+        </a>}
+        <p className="tb-judge-privacy">AI usage: 15 requests per session and 50 shared per day (IST). You can still browse source after the limit.</p>
         <p className="tb-judge-privacy">For usage analytics, the organizer sees which features you use and when, under a random session ID. No prompts or code are included.</p>
         <form onSubmit={e=>{e.preventDefault();void redeem(code)}} aria-busy={busy}>
           <label htmlFor="tb-judge-code">Judge access code

@@ -34,6 +34,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
         assert.equal(u.origin,origin)
         assert.equal(u.hash,'', 'the HTTP request must not carry the fragment')
         if(path==='/favicon.ico')return route.fulfill({status:204})
+        if(path==='/judge-pass/')return route.fulfill({contentType:'text/html',body:'<h1>Create my demo link</h1>'})
         if(['/', '/demo', '/judge', '/judge/'].includes(path)||/^\/assets\/[\w.-]+\.(?:css|js)$/.test(path)){
           const html=['/', '/demo', '/judge', '/judge/'].includes(path)
           return route.fulfill({body:await readFile(join(dist,html?'index.html':path.slice(1))),
@@ -88,6 +89,15 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
       if(output)await page.screenshot({path:join(output,phone?'judge-phone.png':'judge-desktop.png')})
       assert.equal(new URL(page.url()).pathname,'/judge')
       assert(await page.getByRole('button',{name:'Open workspace'}).isDisabled())
+      const pass=page.getByRole('link',{name:'Get a judge pass',exact:true})
+      await pass.waitFor()
+      assert.equal(await pass.getAttribute('href'),'/judge-pass/')
+      await page.getByText(/15 requests per session and 50 shared per day/).waitFor()
+      assert.equal(await page.getByText(/December 30/).count(),0)
+      await pass.click()
+      await page.getByRole('heading',{name:'Create my demo link'}).waitFor()
+      await page.goBack()
+      await codeFor(page).waitFor()
       for(const [code,pattern] of [['wrong-code',/invalid or has expired/],['full-invite',/access limit/],['used-allowance',/judge limit reached.*midnight IST/]]){
         await codeFor(page).fill(code)
         await codeFor(page).press('Enter')
@@ -108,6 +118,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
         await page.goto(origin+'/judge/#invite=pass-for-judge')
         await page.getByRole('heading',{name:'Judge access'}).waitFor()
         assert.equal(await codeFor(page).inputValue(),'pass-for-judge')
+        assert.equal(await page.getByRole('link',{name:'Get a judge pass',exact:true}).count(),0)
         assert.equal(new URL(page.url()).hash,'')
         assert.deepEqual(posts,['wrong-code','full-invite','used-allowance'],'opening the invite URL alone does not redeem it')
       }
