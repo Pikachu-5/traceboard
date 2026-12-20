@@ -1,0 +1,35 @@
+/* A neutral editor surface keeps syntax colors legible next to the winter canvas. */
+.source-view .source-code {
+  --source-bg:#1e1e1e;
+  --source-ink:#d4d4d4;
+  --source-hover:#252526;
+  --source-line:#273342;
+  --source-gutter:#1c1f24;
+  --source-gutter-text:#aab4c0;
+  --source-active:#95c7ff;
+  background:var(--source-bg);
+  color:var(--source-ink);
+  font-family:Consolas,"Cascadia Code",var(--mono),monospace;
+  tab-size:4;
+}
+.source-view .source-code > div:hover {background:var(--source-hover)}
+.source-view .source-code > div.current {background:var(--source-line)}
+.source-view .source-code > div > button {background:var(--source-gutter);color:var(--source-gutter-text);font-family:inherit}
+.source-view .source-code > div.current > button{
+  background:var(--source-line);color:var(--source-active);box-shadow:inset 3px 0 var(--source-active)
+}
+.source-view .source-code > div > button:focus-visible {outline:2px solid var(--source-active);outline-offset:-2px}
+.source-view .source-code button.more {color:var(--source-active)}
+.source-view .source-code .source-token-keyword {color:#c586c0}
+.source-view .source-code .source-token-string {color:#ce9178}
+.source-view .source-code .source-token-number {color:#b5cea8}
+.source-view .source-code .source-token-comment {color:#93b287}
+.source-view .source-code .source-token-function {color:#dcdcaa}
+.source-view .source-code .source-token-type {color:#4ec9b0}
+.source-view .source-code .source-token-property {color:#9cdcfe}
+.source-view .source-code .source-token-tag {color:#76b9ef}
+.source-view .source-code .source-token-regex {color:#d78d89}
+.source-view .source-code .source-token-operator,.source-view .source-code .source-token-punctuation {color:var(--source-ink)}
+@media (forced-colors:active){
+  .source-view .source-code > div.current > button {outline:1px solid Highlight;outline-offset:-1px}
+}

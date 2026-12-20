@@ -18,7 +18,15 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
   if(!process.env.TRACEBOARD_NATIVE_FOLDER){
     await mkdir(join(folder,'src'),{recursive:true})
     await writeFile(join(folder,'src','checkout.js'),"import { subtotal } from './prices.js'\nexport function checkout(cart){return subtotal(cart.items)}\n")
-    await writeFile(join(folder,'src','prices.js'),'export function subtotal(items){return items.reduce((n,x)=>n+x.priceCents*x.quantity,0)}\n')
+    await writeFile(join(folder,'src','prices.js'),[
+      '// Keep money in cents until formatting.',
+      'export function subtotal(items) {',
+      '  return items.reduce((total, item) =>',
+      '    total + item.priceCents * item.quantity, 0)',
+      '}',
+      '',
+      'export const currency = "INR"',''
+    ].join('\n'))
   }
   const server=createTraceboardServer()
   server.listen(0,'127.0.0.1')
@@ -75,6 +83,17 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
       const opening=page.getByRole('button',{name:/^(Open source|Open .*?:\d+$)/i}).last()
       await opening.click()
       await page.locator('.source-view').waitFor()
+      if(!process.env.TRACEBOARD_NATIVE_FOLDER){
+        const code=page.getByRole('region',{name:'Source lines'})
+        await code.locator('.source-token-keyword').first().waitFor()
+        assert.equal(await code.locator('.current button[aria-current=location]').count(),1)
+        assert.equal(await code.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(30, 30, 30)')
+        const active=code.locator('.current button[aria-current=location]')
+        await active.focus()
+        assert(await active.evaluate(e=>e===document.activeElement))
+        if(process.env.TRACEBOARD_SOURCE_SCREENSHOT)
+          await page.screenshot({path:join(process.env.TRACEBOARD_SOURCE_SCREENSHOT,'source-colors-'+width+'.png')})
+      }
       const follow=await ask(process.env.TRACEBOARD_NATIVE_FOLLOWUP||'How are prices and quantity combined?')
       assert(follow.steps?.length)
       const marked=page.locator('svg.diagram .box[tabindex]').first()

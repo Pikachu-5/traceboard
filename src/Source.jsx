@@ -4,6 +4,8 @@ import ScrubField from './micro/ScrubField.jsx'
 import {Glyph} from './art/Icons.jsx'
 import {sourceLink} from './sourceLinks.js'
 import {leaf,nearby} from './workspace.js'
+import {useSourceColors} from './useSourceColors.js'
+import './source-editor.css'
 
 export function Impact({impact,open}) {
   return <div className="impact">{[['upstream','Used by'],['downstream','Depends on']].map(([name,label])=>{
@@ -21,7 +23,9 @@ export function Impact({impact,open}) {
 
 export default function Source({editCopy,repo,id,line,open,trace,note,plan,edge,chooseEdge}) {
   const anchor=useRef(null),scroll=useRef(null)
-  const code=useMemo(()=>repo.files[id].split('\n'),[repo,id])
+  const source=repo.files[id]
+  const code=useMemo(()=>source.split('\n'),[source])
+  const colors=useSourceColors(id,source)
   const [go,setGo]=useState(String(line))
   const file=repo.nodes.find(n=>n.id===id)
   const impact=useMemo(()=>nearby(repo,id),[repo,id])
@@ -61,7 +65,8 @@ export default function Source({editCopy,repo,id,line,open,trace,note,plan,edge,
           if (!window.getSelection()?.toString()) open(id,n)
         }}>
           <button aria-label={'Select line '+n} aria-current={n===line?'location':undefined} tabIndex={n===line?0:-1}
-            onClick={e=>{e.stopPropagation();open(id,n)}}>{n}</button>{s}
+            onClick={e=>{e.stopPropagation();open(id,n)}}>{n}</button>{colors?.[n-1]?.map(([tone,value],index)=>tone?
+            <span key={index} className={"source-token-"+tone}>{value}</span>:value)??s}
         </div>
       })}
       {end<code.length&&<button className="more" onClick={()=>open(id,Math.min(code.length,end+100))}>Later lines</button>}
