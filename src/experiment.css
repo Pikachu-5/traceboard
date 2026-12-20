@@ -6,12 +6,12 @@
 .experiment label.experiment-consent{display:flex;gap:9px;align-items:flex-start;font-weight:500}
 .experiment .experiment-pair{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
 .experiment .experiment-pair section{align-content:start;padding:10px;border-radius:8px;background:var(--soft)}
-.experiment-pair section[data-outcome=pass]{background:#e3f8ef;color:var(--good)}
-.experiment-pair section[data-outcome=fail]{background:#ffe9eb;color:var(--bad)}
-.experiment .experiment-pair pre{background:#fffc;white-space:pre-wrap;overflow-wrap:anywhere}
+.experiment-pair section[data-outcome=pass]{background:#19382f;color:var(--good)}
+.experiment-pair section[data-outcome=fail]{background:#432432;color:var(--bad)}
+.experiment .experiment-pair pre{background:var(--sheet);white-space:pre-wrap;overflow-wrap:anywhere}
 .experiment .experiment-pair section>small{font-variant-numeric:tabular-nums}
 .experiment-results{border-top:1px solid var(--line);padding-top:12px}
-.experiment[open]>.warning{padding:10px;border-radius:8px;background:#fff4df}
+.experiment[open]>.warning{padding:10px;border-radius:8px;background:var(--wash)}
 .experiment pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px}
 .plan .review{display:grid;gap:6px}
 .experiment-profile,.experiment-measures{display:grid;gap:5px;min-width:0;font-variant-numeric:tabular-nums}

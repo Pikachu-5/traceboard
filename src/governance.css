@@ -1,12 +1,12 @@
-.modal .governance {border:1px solid #d7ccdf;border-radius:10px;overflow-wrap:anywhere}
-.modal .governance summary {padding:10px 12px;font-weight:650;color:#512296}
+.modal .governance {border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.modal .governance summary {padding:10px 12px;font-weight:650;color:var(--accent)}
 .modal .governance summary svg:first-child {transform:none}
 .modal .governance summary svg:last-child {margin-left:auto}
 .modal .governance[open] summary svg:last-child {transform:rotate(180deg)}
 .modal .governance fieldset {padding:0 12px 12px;gap:9px}
 .modal .governance .row {justify-content:flex-start;gap:4px}
 .modal .governance .gov-toggle {display:flex;align-items:center;gap:8px}
-.modal .governance input[type=checkbox] {width:16px;height:16px;accent-color:#6334ad}
-.modal .governance article {border-top:1px solid #e8e0ef;padding-top:9px;display:grid;gap:4px;font-size:13px}
-.modal .governance article small,.modal .governance small {display:block;font-size:12px;line-height:1.5;color:#62556f}
+.modal .governance input[type=checkbox] {width:16px;height:16px;accent-color:var(--accent)}
+.modal .governance article {border-top:1px solid var(--line);padding-top:9px;display:grid;gap:4px;font-size:13px}
+.modal .governance article small,.modal .governance small {display:block;font-size:12px;line-height:1.5;color:var(--muted)}
 .modal .governance [role=status] {background:var(--wash);padding:8px;border-radius:6px}

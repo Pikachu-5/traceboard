@@ -23,9 +23,9 @@ import {useWelcomeGuide} from './useWelcomeGuide.js'
 import './style.css'
 import './diagram.css'
 import {CanvasHeading,NativeHeader,studioTools} from './NativeWorkspace.jsx'
+import {Winter} from './Winter.jsx'
 import NativeTurns from './NativeTurns.jsx'
 import {BoardBrand} from './BoardBrand.jsx'
-import './review-workspace.css'
 
 async function post(action,body={},signal) {
   const res=await fetch('/api/'+action,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -378,4 +378,4 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')).render(<App/>)
+createRoot(document.getElementById('root')).render(<Winter><App/></Winter>)

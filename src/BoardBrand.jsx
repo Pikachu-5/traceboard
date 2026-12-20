@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef} from 'react'
-import {Workflow} from 'lucide-react'
+import {TraceMark} from './art/Icons.jsx'
 import './signin.css'
 
 const reduce=()=>window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -44,5 +44,5 @@ export function BoardBrand({signIn=false,brandRef}){
     }
   },[signIn])
   return <div className={signIn?'tb-auth-brand':'logo tb-board-brand'} aria-label="Traceboard"
-    ref={brandRef||root}><Workflow aria-hidden="true"/><span>Traceboard</span></div>
+    ref={brandRef||root}><TraceMark/><span>Traceboard</span></div>
 }
