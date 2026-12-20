@@ -21,6 +21,19 @@ It’s winter break, the maintainer is away, and you’ve picked up your first i
 
 **Judges:** use the private invitation supplied separately, or choose **If you’re a judge, click here** on the [workspace sign-in page](https://d4i3q6neejv3w.cloudfront.net/demo). A judge pass opens the real board without an account. It includes cited answers, sketches and handoffs on the bundled source, not other people’s repos or saves. When the AI allowance runs out, you can still explore the code. The hosted event workspace is scheduled to close **December 30, 2026, at 13:50 UTC**; the local version below remains available.
 
+## Which view should I use?
+
+| View | Question it helps answer |
+| --- | --- |
+| **Architecture** | Where should I start? See files grouped by their likely role or location. |
+| **Flow** | Where does this request go next? Follow a path of source references from the selected file. |
+| **Dependencies** | What does this file rely on, and what references it? Inspect imports, references, and callers. Dashed links are inferred. |
+| **Sequence** | In what order should I read these files? Step through a chain of source references one link at a time. |
+| **Impact** | What might be affected if I change this file? See potential dependents within two hops. |
+| **Compare** | How would this proposal change the current design? Put the proposal next to the existing source without applying it. |
+
+Flow and Sequence show relationships inferred from the index, not a recorded execution order. Impact can miss dynamic references.
+
 ## Run locally without AWS
 
 From the repository root, with **Node.js 22.14+** and npm:
