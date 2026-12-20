@@ -21,11 +21,12 @@ Traceboard turns source files and their relationships into a map. Circle a file,
 
 ## Judge access
 
-**[Get a judge pass](https://d4i3q6neejv3w.cloudfront.net/judge-pass/)** and choose **Create my demo link**. The portal is public: no account or invitation code is required. Open your personal link in the browser you plan to use and return in that same browser. An unused link expires after one hour.
+> [!NOTE]
+> **[Get a judge pass](https://d4i3q6neejv3w.cloudfront.net/judge-pass/)** and choose **Create my demo link**. Use the same browser to open the link and return to Traceboard. Unused links expire after one hour.
 
 You’ll explore Traceboard’s own repository and can ask for explanations, drawings and cited handoffs. Each judge session gets 15 AI requests, with 50 shared across guests per day (IST). Source browsing still works after the AI allowance runs out. Voice, private imports and saves require an invited account.
 
-If an organizer sent you a private invitation, you can still open it directly or use the [judge code page](https://d4i3q6neejv3w.cloudfront.net/judge). The hosted demo is scheduled to close on **December 30, 2026 at 13:50 UTC**. Anyone can [run Traceboard locally](#run-locally-without-aws) without AWS or an account.
+Anyone can [run Traceboard locally](#run-locally-without-aws) without AWS or an account.
 
 ## Can a failed save leave a file behind?
 
