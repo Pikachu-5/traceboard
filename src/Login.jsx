@@ -2,11 +2,10 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,Ticket} from 'lucide-react'
 import StatusMark from './micro/StatusMark.jsx'
 import {InvitationLayout} from './EntryHome.jsx'
-import {beginBrandArrival} from './BoardBrand.jsx'
 
 export default function Login({post,onSuccess}){
   const [user,setUser]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(''),[issue,setIssue]=useState('')
-  const [busy,setBusy]=useState(false),pending=useRef(false),brand=useRef(null),secret=useRef(null)
+  const [busy,setBusy]=useState(false),pending=useRef(false),secret=useRef(null)
   useEffect(()=>{if(session)secret.current?.focus()},[session])
   async function submit(e){
     e.preventDefault()
@@ -16,11 +15,11 @@ export default function Login({post,onSuccess}){
       const result=await post('login',{user,password,session})
       setPassword('')
       if(result.session){setUser(result.user);setSession(result.session)}
-      else {beginBrandArrival(brand.current);onSuccess()}
+      else onSuccess()
     }catch(error){setIssue(error.message||'Sign-in failed. Please try again.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <InvitationLayout brandRef={brand} showcase={!session}>
+  return <InvitationLayout showcase={!session}>
         <h1 id="tb-auth-title">{session?'Set your password':'Open your workspace'}</h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Use the email from your invitation.'}</p>
         <form onSubmit={submit} aria-busy={busy}>

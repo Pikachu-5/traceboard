@@ -6,17 +6,12 @@ import TiltedCard from './micro/TiltedCard.jsx'
 
 // Winter owns the only illustration. A separate sheet keeps input and focus
 // states independent of the moving landscape.
-export function InvitationLayout({children,brandRef,entryLink,showcase=false}) {
+export function InvitationLayout({children,entryLink,showcase=false}) {
   return <main className="tb-auth">
-    <header className="tb-entry-signature">
-      <BoardBrand signIn brandRef={brandRef}/>
-      {entryLink==='signin'&&<a className="tb-judge-return" href="/" aria-label="Back to workspace sign-in"><ArrowLeft aria-hidden="true"/>
-        <span className="tb-entry-link-full">Back to workspace sign-in</span><span className="tb-entry-link-short">Workspace sign-in</span>
-      </a>}
-    </header>
     <div className="tb-auth-spread">
       <div className="tb-entry-story">
         <div>
+          <BoardBrand signIn/>
           <p className="tb-entry-question">{showcase?<>
             <span className="sr-only">Where does this repo start?</span>
             <span aria-hidden="true"><BlurText text="Where does" delay={55}/><br/><em><BlurText text="this repo start?" delay={55}/></em></span>
@@ -25,7 +20,10 @@ export function InvitationLayout({children,brandRef,entryLink,showcase=false}) {
           {showcase&&<EntryTrace/>}
         </div>
       </div>
-      <section className="tb-auth-entry" aria-labelledby="tb-auth-title"><div className="tb-auth-fields">{children}</div></section>
+      <section className="tb-auth-entry" aria-labelledby="tb-auth-title"><div className="tb-auth-fields">
+        {children}
+        {entryLink==='signin'&&<a className="tb-judge-return" href="/"><ArrowLeft aria-hidden="true"/>Back to workspace sign-in</a>}
+      </div></section>
     </div>
   </main>
 }

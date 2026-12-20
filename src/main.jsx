@@ -1,10 +1,11 @@
-import React,{useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
+import React,{useCallback,useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowLeft,ArrowRight,PanelLeft,X} from 'lucide-react'
 import {changes,validateAnchor} from './evidence.js'
 import {boardReducer,emptyCanvas,initBoard} from './board.js'
 import {layerName,leaf,readFolder,startProposal,supports} from './workspace.js'
 import Login from './Login.jsx'
+import {BrandArrival,canBrandArrive} from './BoardBrand.jsx'
 import {EntryEmpty} from './EntryHome.jsx'
 import JudgeAccess,{takeJudgeInvite} from './JudgeAccess.jsx'
 import {judgeLimitMessage,untilNextISTDay} from './judgeLimits.js'
@@ -360,15 +361,17 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   </>
 }
 
-function App() {
+function App({afterJudge=false}) {
   const [source,setRepo]=useState(null),[auth,signIn]=useState(false)
   const [judgeLimit,setJudgeLimit]=useState('')
   const repo=useMemo(()=>source?.capabilities?.judgeGuest&&judgeLimit?
     {...source,judgeLimit:judgeLimitMessage(judgeLimit),capabilities:{...source.capabilities,text:false,patch:false,sketch:false}}:source,[source,judgeLimit])
-  const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState('')
+  const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState(afterJudge?'Indexing source.':'')
+  const [arrival,setArrival]=useState(()=>afterJudge&&canBrandArrive())
+  const finishArrival=useCallback(()=>setArrival(false),[])
   const dirtyRef=useRef(false),pending=useRef(null)
   const [continuity,setContinuity]=useState(quietContinuity),[shelf,setShelf]=useState([])
-  const guide=useWelcomeGuide(!auth&&repo?.capabilities?.welcomeGuide===true,!!repo?.hosted)
+  const guide=useWelcomeGuide(!auth&&!arrival&&repo?.capabilities?.welcomeGuide===true,!!repo?.hosted)
   function openDialog(){guide.skipAutomatic();setIssue('');setModal(true)}
   function cancel(){
     pending.current?.abort();pending.current=null
@@ -410,7 +413,7 @@ function App() {
     const login=()=>{
       pending.current?.abort();pending.current=null
       guide.reset()
-      setBusy('');setModal(false);setRepo(null);setJudgeLimit('');setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
+      setArrival(false);setBusy('');setModal(false);setRepo(null);setJudgeLimit('');setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
     }
     const cap=e=>setJudgeLimit(e.detail)
     window.addEventListener('login',login)
@@ -424,16 +427,25 @@ function App() {
     return ()=>clearTimeout(timer)
   },[judgeLimit])
   // Sign-in and workspace have disjoint hook trees, including a mid-session 401.
-  if(auth)return <Login post={post} onSuccess={()=>{signIn(false);load('workspace')}}/>
+  if(auth)return <Login post={post} onSuccess={()=>{setArrival(canBrandArrive());signIn(false);load('workspace')}}/>
   return <>
     {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf}} openHelp={guide.replay} covered={modal||guide.open}/>:
       <EntryEmpty busy={busy} onHelp={guide.replay} onOpen={openDialog}/>}
+    {arrival&&<BrandArrival ready={!!repo||!busy} onComplete={finishArrival}/>}
     {guide.open&&<WelcomeGuide repoName={repo?.name} onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
     {modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:
       busy&&<div className="loading" role="status">{busy}<button onClick={cancel}>Cancel</button></div>}
   </>
 }
 
-const judgePath=location.pathname==='/judge'||location.pathname==='/judge/'
-const takeInvite=judgePath?takeJudgeInvite():null
-createRoot(document.getElementById('root')).render(<Winter>{judgePath?<JudgeAccess takeInvite={takeInvite}/>:<App/>}</Winter>)
+const initialJudgePath=location.pathname==='/judge'||location.pathname==='/judge/'
+const takeInvite=initialJudgePath?takeJudgeInvite():null
+function Root(){
+  const [judgePath,setJudgePath]=useState(initialJudgePath)
+  const enterJudge=useCallback(()=>{
+    history.replaceState(history.state,'','/')
+    setJudgePath(false)
+  },[])
+  return <Winter>{judgePath?<JudgeAccess takeInvite={takeInvite} onSuccess={enterJudge}/>:<App afterJudge={initialJudgePath}/>}</Winter>
+}
+createRoot(document.getElementById('root')).render(<Root/>)

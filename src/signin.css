@@ -3,25 +3,19 @@
 #root:has(> .tb-auth){
   --entry-art-width:56%;
   --entry-gutter:clamp(24px,5.8vw,104px);
-  --entry-header:76px;
 }
 #root:has(> .tb-auth) > .winter-scene{
-  inset:var(--entry-header) auto 0 0;width:var(--entry-art-width);height:auto;
+  inset:0 auto 0 0;width:var(--entry-art-width);height:auto;
 }
 #root:has(> .tb-auth) > .winter-scene img{width:100%;object-fit:cover;object-position:84% center}
 main.tb-auth{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto;isolation:isolate;padding:0;gap:0}
-.tb-entry-signature{
-  flex:none;min-height:var(--entry-header);padding:8px var(--entry-gutter);
-  gap:16px;background:color-mix(in srgb,var(--night) 83%,var(--paper));border-bottom:1px solid var(--line);
-}
-.tb-entry-signature .tb-auth-brand{margin:0;gap:8px;font-size:20px;letter-spacing:-.04em}
-.tb-entry-signature .trace-mark,.tb-entry-signature .trace-mark svg{width:30px;height:30px}
+.tb-entry-story .tb-auth-brand{margin-bottom:clamp(20px,4vh,42px);gap:8px;font-size:20px;letter-spacing:-.04em}
+.tb-auth-brand .trace-mark,.tb-auth-brand .trace-mark svg{width:30px;height:30px}
 .tb-judge-return{
-  min-height:44px;padding:0 3px;gap:8px;text-align:end;line-height:1.22;
+  width:fit-content;min-height:44px;margin-top:10px;padding:0 3px;gap:8px;line-height:1.22;
   color:var(--muted);text-decoration:none;font-weight:580;
 }
 .tb-judge-return svg{width:16px}
-.tb-entry-link-short{display:none}
 .tb-judge-return:hover{color:var(--ink);text-decoration:underline}
 .tb-auth-spread{flex:1 0 auto;display:grid;grid-template-columns:minmax(0,var(--entry-art-width)) minmax(0,1fr)}
 .tb-entry-story{
@@ -80,7 +74,13 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
 .tb-entry-empty section .primary{width:fit-content;gap:20px;min-height:46px;margin-top:24px;padding-inline:18px}
 .welcome .tb-board-brand{position:absolute;top:15px;left:clamp(15px,1.8vw,34px)}
 .welcome.tb-entry-empty .welcome-help{position:absolute;top:13px;right:18px}
-.tb-board-brand[data-arriving]{z-index:29;pointer-events:none}
+.tb-brand-arrival{position:fixed;inset:0;z-index:35;display:grid;place-items:center;pointer-events:none}
+.tb-brand-arrival .trace-mark,.tb-brand-arrival .trace-mark svg{width:56px;height:56px}
+#root:has(> .tb-brand-arrival) .tb-board-brand{opacity:0}
+@media(prefers-reduced-motion:reduce){
+ .tb-brand-arrival{display:none}
+ #root:has(> .tb-brand-arrival) .tb-board-brand{opacity:1}
+}
 @media(prefers-reduced-motion:no-preference){
  .tb-entry-question .blur-text>span[aria-hidden]{animation-name:tb-entry-word;animation-duration:.55s}
  .tb-entry-trace{animation:tb-entry-trace-in .58s var(--ease) 120ms backwards}
@@ -90,13 +90,12 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
 @keyframes tb-entry-trace-in{from{opacity:.55;transform:translateY(8px)}}
 @keyframes tb-entry-trace-draw{from{stroke-dashoffset:1}}
 @media(max-width:760px){
- #root:has(> .tb-auth){--entry-gutter:clamp(16px,5.6vw,44px);--entry-header:62px;--entry-art-height:clamp(148px,27dvh,246px)}
+ #root:has(> .tb-auth){--entry-gutter:clamp(16px,5.6vw,44px);--entry-art-height:clamp(148px,27dvh,246px)}
  #root:has(> .tb-auth) > .winter-scene{width:100%;height:var(--entry-art-height)}
  #root:has(> .tb-auth) > .winter-scene img{object-position:74% 72%}
- .tb-entry-signature{padding:0 var(--entry-gutter);gap:8px}
- .tb-entry-signature .tb-auth-brand{font-size:18px;gap:6px}
- .tb-entry-signature .trace-mark,.tb-entry-signature .trace-mark svg{width:25px;height:25px}
- .tb-judge-return{font-size:12px;gap:6px;padding:0}
+ .tb-entry-story .tb-auth-brand{margin-bottom:11px;font-size:16px;gap:6px}
+ .tb-auth-brand .trace-mark,.tb-auth-brand .trace-mark svg{width:22px;height:22px}
+ .tb-judge-return{font-size:13px;gap:6px;padding:0}
  .tb-auth-spread{grid-template-columns:1fr;grid-template-rows:var(--entry-art-height) 1fr}
  .tb-entry-story{align-items:center;padding:18px var(--entry-gutter);background:linear-gradient(90deg,rgba(25,18,33,.85),rgba(25,18,33,.48) 60%,rgba(25,18,33,.06))}
  .tb-entry-question{font-size:clamp(30px,8.5vw,48px)}
@@ -110,11 +109,8 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
  .tb-entry-empty h1{font-size:clamp(38px,8vw,54px)}
 }
 @media(max-width:760px) and (max-height:640px){
- #root:has(> .tb-auth){--entry-header:55px;--entry-art-height:clamp(100px,20dvh,126px)}
+ #root:has(> .tb-auth){--entry-art-height:clamp(116px,22dvh,140px)}
+ .tb-entry-story{padding-block:9px}
  .tb-auth-entry{padding-block:23px 29px}
  .tb-auth-entry form{gap:12px;margin-top:18px}
-}
-@media(max-width:374px){
- .tb-entry-link-full{display:none}
- .tb-entry-link-short{display:inline}
 }

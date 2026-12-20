@@ -2,47 +2,46 @@ import React,{useLayoutEffect,useRef} from 'react'
 import {TraceMark} from './art/Icons.jsx'
 import './signin.css'
 
-const reduce=()=>window.matchMedia('(prefers-reduced-motion: reduce)')
-let flight=null
+const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)')
+export const canBrandArrive=()=>!reducedMotion().matches&&typeof Element.prototype.animate==='function'
 
-// Only a successful explicit sign-in arms the transition. Never store identity,
-// credentials or animation state in browser storage.
-export function beginBrandArrival(element){
-  flight=null
-  const mark=element?.querySelector('svg')
-  if(!mark||reduce().matches)return
-  const {left,top,height}=mark.getBoundingClientRect()
-  if(height>0)flight={left,top,height,until:performance.now()+620}
+export function BoardBrand({signIn=false}){
+  return <div className={signIn?'tb-auth-brand':'logo tb-board-brand'} aria-label="Traceboard">
+    <TraceMark/><span>Traceboard</span>
+  </div>
 }
 
-export function BoardBrand({signIn=false,brandRef}){
-  const root=useRef(null)
+// Stage a single decorative mark at viewport center while the authenticated
+// workspace loads. Then land it on the real header mark without a page reload.
+export function BrandArrival({ready,onComplete}){
+  const layer=useRef(null)
   useLayoutEffect(()=>{
-    if(signIn||!flight)return
-    const el=root.current,mark=el?.querySelector('svg'),start=flight
-    const remaining=start.until-performance.now(),pref=reduce()
-    if(!mark||remaining<32||pref.matches||!el.animate){flight=null;return}
-    const dest=mark.getBoundingClientRect()
-    if(!dest.height){flight=null;return}
-    const dx=start.left-dest.left,dy=start.top-dest.top,scale=start.height/dest.height
-    el.dataset.arriving='true'
-    const anim=el.animate([
-      {transform:`translate(${dx}px,${dy}px) scale(${scale})`},
-      {transform:'translate(0px,0px) scale(1)'}
-    ],{duration:remaining,easing:'cubic-bezier(.22,.85,.27,1)',fill:'none'})
-    const finish=()=>{delete el.dataset.arriving;if(flight===start)flight=null}
-    const stop=()=>{if(pref.matches){anim.cancel();finish()}}
-    anim.onfinish=finish;pref.addEventListener('change',stop)
-    return ()=>{
-      // A fast workspace load replaces its loading header during the flight.
-      // Resume from the mark's current on-screen position rather than jumping.
-      if(flight===start&&anim.playState==='running'){
-        const r=mark.getBoundingClientRect()
-        flight=r.height?{left:r.left,top:r.top,height:r.height,until:start.until}:null
-      }
-      anim.onfinish=null;anim.cancel();delete el.dataset.arriving;pref.removeEventListener('change',stop)
+    const root=layer.current?.parentElement
+    const mark=layer.current?.querySelector('.trace-mark')
+    if(!mark||!canBrandArrive()){onComplete();return}
+    const motion=reducedMotion()
+    let animation
+    const finish=()=>onComplete()
+    const preferenceChanged=()=>{if(motion.matches)finish()}
+    motion.addEventListener('change',preferenceChanged)
+    if(ready){
+      const dock=root?.querySelector('.tb-board-brand .trace-mark')
+      const start=mark.getBoundingClientRect(),end=dock?.getBoundingClientRect()
+      if(!end?.width||!start.width){motion.removeEventListener('change',preferenceChanged);finish();return}
+      const x=end.left+end.width/2-start.left-start.width/2
+      const y=end.top+end.height/2-start.top-start.height/2
+      animation=mark.animate([
+        {transform:'translate(0px, 0px) scale(1)'},
+        {transform:`translate(${x}px, ${y}px) scale(${end.width/start.width})`}
+      ],{delay:110,duration:570,easing:'cubic-bezier(.45,0,.19,1)',fill:'both'})
+      animation.onfinish=finish
+      window.addEventListener('resize',finish,{once:true})
     }
-  },[signIn])
-  return <div className={signIn?'tb-auth-brand':'logo tb-board-brand'} aria-label="Traceboard"
-    ref={brandRef||root}><TraceMark/><span>Traceboard</span></div>
+    return ()=>{
+      motion.removeEventListener('change',preferenceChanged)
+      window.removeEventListener('resize',finish)
+      if(animation){animation.onfinish=null;animation.cancel()}
+    }
+  },[ready,onComplete])
+  return <div ref={layer} className="tb-brand-arrival" aria-hidden="true"><TraceMark/></div>
 }

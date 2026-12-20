@@ -6,6 +6,7 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {analyze} from '../../server/analyze.js'
+import {watchArrival,checkArrival} from './brand-arrival-checks.mjs'
 
 const origin='https://traceboard.invalid'
 const dist=process.env.TRACEBOARD_SIGNIN_DIST||'dist'
@@ -20,9 +21,11 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
   if(output)await mkdir(output,{recursive:true})
   const browser=await chromium.launch({channel:process.env.TRACEBOARD_BROWSER||(process.platform==='win32'?'msedge':undefined),headless:true})
   t.after(()=>browser.close())
-  for(const phone of [false,true]){
-    const context=await browser.newContext({viewport:phone?{width:320,height:660}:{width:1280,height:800},reducedMotion:phone?'reduce':'no-preference',serviceWorkers:'block'})
+  for(const [width,height,reduced] of [[1280,800,false],[390,844,false],[320,660,true]]){
+    const phone=width<760
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:reduced?'reduce':'no-preference',serviceWorkers:'block'})
     const page=await context.newPage(),errors=[],posts=[]
+    await watchArrival(page)
     let modelCalls=0,staticCalls=0
     page.on('pageerror',err=>errors.push(err.message));page.setDefaultTimeout(7500)
     await page.route('**/*',async route=>{
@@ -81,6 +84,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
       assert(await judge.isVisible())
       await judge.press('Enter')
       await page.getByRole('heading',{name:'Judge access'}).waitFor()
+      assert.equal(await page.locator('header,[role=banner]').count(),0,'judge sign-in has no header')
       if(output)await page.screenshot({path:join(output,phone?'judge-phone.png':'judge-desktop.png')})
       assert.equal(new URL(page.url()).pathname,'/judge')
       assert(await page.getByRole('button',{name:'Open workspace'}).isDisabled())
@@ -110,6 +114,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
       await page.getByText(/For usage analytics/).waitFor()
       await page.getByRole('button',{name:'Open workspace'}).click()
       await page.getByRole('heading',{name:'Repository map'}).waitFor()
+      await checkArrival(page,reduced)
       assert.equal(page.url(),origin+'/')
       assert.equal(await page.locator('.native-repo').innerText(),'traceboard')
       assert.deepEqual(posts,['wrong-code','full-invite','used-allowance','pass-for-judge'])

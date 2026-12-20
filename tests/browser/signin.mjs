@@ -7,6 +7,7 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {analyze} from '../../server/analyze.js'
+import {watchArrival,checkArrival} from './brand-arrival-checks.mjs'
 
 const output=process.env.TRACEBOARD_SIGNIN_SCREENSHOTS
 const dist=process.env.TRACEBOARD_SIGNIN_DIST||'dist'
@@ -23,17 +24,7 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
     const errors=[],payloads=[]
     let grant=false
     page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000)
-    await page.addInitScript(()=>{
-      window.brandFlights=[]
-      const original=Element.prototype.animate
-      Element.prototype.animate=function(frames,opts){
-        if(this.classList.contains('tb-board-brand')){
-          const {left,top}=this.querySelector('svg').getBoundingClientRect()
-          window.brandFlights.push({frames,duration:opts.duration,left,top})
-        }
-        return original.call(this,frames,opts)
-      }
-    })
+    await watchArrival(page)
     await page.route('**/*',async route=>{
       const u=new URL(route.request().url()),path=u.pathname
       try{
@@ -58,6 +49,7 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
     try{
       await page.goto(origin)
       await page.getByRole('heading',{name:'Open your workspace'}).waitFor()
+      assert.equal(await page.locator('header,[role=banner]').count(),0,'sign-in has no header')
       const email=page.getByLabel('Email',{exact:true}),pass=page.getByLabel('Password',{exact:true})
       const signin=page.getByRole('button',{name:'Sign in',exact:true})
       const judge=page.getByRole('link',{name:'Enter with a judge code',exact:true})
@@ -99,24 +91,10 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       const replacement=page.getByLabel('New password',{exact:true})
       await replacement.waitFor();assert(await replacement.evaluate(el=>el===document.activeElement));assert.equal(await replacement.inputValue(),'')
       assert(!await email.count());assert(!await judge.count())
-      const start=await page.locator('.tb-auth-brand svg').boundingBox()
+      assert.deepEqual(await page.evaluate(()=>window.brandFlights),[],'password challenge does not animate')
       await replacement.fill('fake-new-password')
       await replacement.press('Enter')
-      const dock=page.locator('header.top .tb-board-brand')
-      await dock.waitFor()
-      await page.waitForFunction(()=>!document.querySelector('.tb-board-brand[data-arriving]'))
-      const bound=await dock.boundingBox()
-      assert(bound&&bound.x<90&&bound.y<90,'logo docks at the top left, including phone')
-      const motions=await page.evaluate(()=>window.brandFlights)
-      if(reduced)assert.deepEqual(motions,[])
-      else {
-        assert(motions.length>0)
-        assert(motions.every(m=>m.duration>0&&m.duration<=620))
-        const first=motions[0].frames[0].transform.match(/translate\(([-.\d]+)px,([-.\d]+)px\)/)
-        assert(first&&Math.abs(start.x-motions[0].left-Number(first[1]))<1&&Math.abs(start.y-motions[0].top-Number(first[2]))<1,
-          'logo should depart from its sign-in position: '+JSON.stringify({start,first:motions[0]}))
-        assert(Math.hypot(Number(first[1]),Number(first[2]))>=3,'visibly travels before docking')
-      }
+      await checkArrival(page,reduced)
       assert.deepEqual(payloads.map(b=>b.session),['','','fake-challenge'])
       assert(payloads.every(b=>b.user==='owner@example.invalid'))
       await page.getByRole('button',{name:'Chat options',exact:true}).click()
@@ -130,7 +108,24 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       assert(await check.evaluate(el=>el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none'))
       await page.emulateMedia({forcedColors:'active'})
       assert.equal(await check.evaluate(el=>getComputedStyle(el).appearance),'auto')
+      if(width===1280){
+        await page.reload()
+        await dockedWithoutArrival(page)
+        grant=false
+        await page.reload()
+        await email.fill('owner@example.invalid')
+        await pass.fill('fake-new-password')
+        await signin.press('Enter')
+        await checkArrival(page,false)
+        assert.equal(payloads.at(-1).session,'','ordinary sign-in also docks without a password challenge')
+      }
       assert.deepEqual(errors,[])
     }finally{await context.close()}
   }
 })
+
+async function dockedWithoutArrival(page){
+  await page.locator('header.top .tb-board-brand').waitFor()
+  assert.equal(await page.locator('.tb-brand-arrival').count(),0,'an authenticated reload does not replay the animation')
+  assert.deepEqual(await page.evaluate(()=>window.brandFlights),[])
+}

@@ -30,7 +30,7 @@ function failure(status,code){
   return 'Couldn’t open the workspace. Check your connection and try again.'
 }
 
-export default function JudgeAccess({takeInvite}){
+export default function JudgeAccess({takeInvite,onSuccess}){
   const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[issue,setIssue]=useState('')
   const pending=useRef(false),input=useRef(null)
   const redeem=useCallback(async raw=>{
@@ -44,11 +44,11 @@ export default function JudgeAccess({takeInvite}){
         cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',body:JSON.stringify({code:value})
       })
       const data=await response.json().catch(()=>null)
-      if(response.ok&&data?.success===true){location.replace('/');return}
+      if(response.ok&&data?.success===true){onSuccess();return}
       setIssue(failure(response.status,data?.code))
     }catch{setIssue(failure())}
     pending.current=false;setBusy(false)
-  },[])
+  },[onSuccess])
   useEffect(()=>{
     const invite=takeInvite()
     if(invite.length>limit)setIssue(invalid)
