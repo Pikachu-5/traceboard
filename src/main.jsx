@@ -73,6 +73,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const memory=useMemo(()=>currentMemory(repo,readShelf(repo).book),[repo])
   const [agentPeek,setAgentPeek]=useState(null)
   const searchRef=useRef(null),nonce=useRef(0)
+  const inspectorRef=useRef(null),sourceOpener=useRef(null),enterSource=useRef(false),historyFocus=useRef('')
   const [nativeIncoming,setNativeIncoming]=useState(null),[nativeVoice,setNativeVoice]=useState(null)
   const active=tab||null
   const dirty=!!(proposal||patch||board.canvas.marks.length||board.canvas.pins.length||edit&&edit.text!==repo.files[edit.id])
@@ -94,9 +95,40 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     setCanvasExpanded(false);setTab('');setLeft(false)
     nativePrompt(caption)
   }
-  function show(name) {
+  function show(name,focusSource=true) {
+    if(name==='source'&&tab!=='source'){
+      const from=document.activeElement
+      sourceOpener.current=focusSource?{from,fallback:from?.closest('.ntv')?'.chat-toggle':
+        from?.closest('.tree')?'button.studio-files':'.native-focus'}:null
+      enterSource.current=focusSource
+    }
     setTab(name)
     if(name)setLeft(false)
+  }
+  useLayoutEffect(()=>{
+    if(tab!=='source'||(!enterSource.current&&!historyFocus.current))return
+    enterSource.current=false
+    const panel=inspectorRef.current
+    // Across files React remounts the reader. Keep keyboard history navigation
+    // on the same control, or land on the new file when the history ends.
+    const target=(historyFocus.current&&panel?.querySelector('button[aria-label="'+historyFocus.current+'"]:not(:disabled)'))||
+      panel?.querySelector('.source-heading h3')||panel
+    historyFocus.current=''
+    target?.focus({preventScroll:true})
+  },[tab,id,line])
+  function closeInspector(){
+    const opener=tab==='source'?sourceOpener.current:null
+    const wasInside=inspectorRef.current?.contains(document.activeElement)
+    show('')
+    if(!opener&&!wasInside)return
+    requestAnimationFrame(()=>{
+      // A source opened from Explorer or a collapsed citation has no visible trigger left.
+      const targets=[opener?.from,opener&&document.querySelector(opener.fallback),document.querySelector('button.studio-files')]
+      for(const el of targets)if(el&&el!==document.body&&el.getClientRects().length&&!el.matches(':disabled')){
+        el.focus({preventScroll:true})
+        if(document.activeElement===el)break
+      }
+    })
   }
   function nativePrompt(text){
     const value=typeof text==='string'?text:''
@@ -149,6 +181,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }
   function jump(by) {
     clearSelection()
+    if(tab==='source')historyFocus.current=by<0?'Back':'Forward'
     nav(prev=>({...prev,at:Math.max(0,Math.min(prev.list.length-1,prev.at+by))}))
   }
   function stopWalkthrough(){
@@ -195,7 +228,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(tab==='trace'){
       navigate(path,number)
       setAgentPeek({path,line:number})
-    } else open(path,number)
+    } else {clearSelection();navigate(path,number);show('source',false)}
   }
   function restoreAgentView(saved) {
     setAgentPeek(null);setOverlay(false)
@@ -249,8 +282,12 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }
   useEffect(()=>{
     function key(e){
-      if(covered||e.target.closest?.('input, textarea, select, [contenteditable], dialog'))return
-      if(e.key==='Escape'){if(tab)setTab('');else if(left)setLeft(false);else if(id)deselect()}
+      if(covered||e.defaultPrevented||e.isComposing||e.target.closest?.('dialog'))return
+      if(e.key==='Escape'&&tab==='source'&&inspectorRef.current?.contains(e.target)&&!e.target.closest?.('select')){
+        e.preventDefault();closeInspector();return
+      }
+      if(e.target.closest?.('input, textarea, select, [contenteditable]'))return
+      if(e.key==='Escape'){if(tab)closeInspector();else if(left)setLeft(false);else if(id)deselect()}
       if(e.key==='/'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){
         e.preventDefault();browse();requestAnimationFrame(()=>searchRef.current?.focus())
       }
@@ -263,11 +300,17 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     <button className="secondary" onClick={()=>browse()}><PanelLeft/>Explorer</button>
     {(repo.suggestions||repo.nodes).slice(0,4).map(n=><button key={n.id} onClick={()=>open(n.id,n.line)}>{n.id}</button>)}
   </div>
+  const sourceOpen=tab==='source'&&!!id
+  const historyControls=<>
+    <button type="button" title="Back" aria-label="Back" disabled={!history.at} onClick={()=>jump(-1)}><ArrowLeft/></button>
+    <button type="button" title="Forward" aria-label="Forward" disabled={history.at===history.list.length-1} onClick={()=>jump(1)}><ArrowRight/></button>
+  </>
+  const closeControl=<button type="button" title="Close panel" aria-label="Close panel" onClick={closeInspector}><X/></button>
   return <>
     <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh}} onHandoff={openHandoff}/>
     <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
       <div className="native-stage">
-      <CanvasHeading focus={id?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
+      <CanvasHeading focus={id&&!sourceOpen?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
       {left&&<Explorer {...{repo,open,load,searchRef}} ask={path=>{select([path]);inkContext([path])}} focus={id} close={()=>browse(false)}/>}
       <div className="board">
         <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={plan} setSelection={select}
@@ -277,14 +320,13 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
         {!repo.capabilities?.judgeGuest&&<Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>}
       </div>
-      <aside hidden={!active} className="inspector" aria-label="Inspector">
-        <header className="crumb">
-          <button title="Back" aria-label="Back" disabled={!history.at} onClick={()=>jump(-1)}><ArrowLeft/></button>
-          <button title="Forward" aria-label="Forward" disabled={history.at===history.list.length-1} onClick={()=>jump(1)}><ArrowRight/></button>
+      <aside hidden={!active} className="inspector" aria-label={sourceOpen?'Source':'Inspector'} ref={inspectorRef} tabIndex={-1}>
+        {!sourceOpen&&<header className="crumb">
+          {historyControls}
           <strong title={id||repo.name}>{id?id+':'+line:repo.name}</strong>
-          <button title="Close panel" aria-label="Close panel" onClick={()=>show('')}><X/></button>
-        </header>
-        {tab==='source'&&(id?<Source editCopy={()=>beginEdit(id)} key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={plan}/>:noFile)}
+          {closeControl}
+        </header>}
+        {tab==='source'&&(id?<Source navigation={<>{historyControls}{closeControl}</>} editCopy={()=>beginEdit(id)} key={id} {...{repo,id,line,open,trace,note,edge,chooseEdge}} plan={plan}/>:noFile)}
         <div className="pane" hidden={tab!=='trace'&&tab!=='voice'}>
           <Investigate {...{repo,id,line,post,open,note,voiceStart,question,selection,edge,result,overlay,setOverlay,plan,refresh}}
             setQuestion={tab==='voice'?value=>{setQuestion(value);nativePrompt(value)}:setQuestion}
@@ -307,7 +349,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       </aside>
       </div>
       <section className="native-dialogue" aria-label="Shared canvas conversation">
-        <NativeTurns setGuideSpeaker={setGuideSpeaker} {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
+        <NativeTurns sourceOpen={sourceOpen} setGuideSpeaker={setGuideSpeaker} {...{repo,post,selection,edge,memory}} focus={id?cursor:null} canvas={board.canvas}
           covered={!!(covered||tab==='voice')} cancelToken={cancelRequest} incoming={nativeIncoming} voiceTurn={nativeVoice} handoffRequest={handoffRequest}
           onOpenSource={(file,n)=>open(file,n)} onPlan={publishNativePlan}
           onResult={next=>{if(next?.steps?.length){setResult(next);setOverlay(true);setQuestion(next.question||'')}}}

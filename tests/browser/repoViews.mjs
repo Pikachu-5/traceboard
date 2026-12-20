@@ -75,6 +75,7 @@ try {
   await ready('dependencies')
   await button('model.py').click()
   await page.getByRole('button',{name:/Inspect selected source model\.py/}).click()
+  await button('Open full file').click()
   await button('What if?').click()
   await page.getByLabel('Proposed change').selectOption('insert')
   await page.getByLabel('New component or route').fill('Cache')

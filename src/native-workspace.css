@@ -25,7 +25,7 @@
 .native-top button:hover:not(:disabled),.native-top button[aria-expanded=true]{color:var(--accent)}
 .native-top button>svg{width:18px;height:18px}
 .native-top>button,.winter-settings>button{min-height:37px;padding-inline:10px;justify-content:center}
-.native-divider{margin-inline:11px 1px;font:300 22px var(--display);color:#816b81}
+@media(min-width:786px){.native-top .logo{margin-inline-end:12px}}
 .native-top .native-repo{max-width:min(28vw,370px);font-weight:680;font-size:14px;color:var(--ink)}
 .native-repo>svg:first-child{color:var(--accent)}
 .native-repo>svg:last-child{width:14px;color:var(--muted)}
@@ -152,7 +152,7 @@
  .native-workbench .diagram{width:calc(100% - 108px)}
 }
 @media(width < 786px){
- .native-top .logo>span:last-child,.native-divider,.studio-files span,.native-top .native-repo>svg:first-child{display:none}
+ .native-top .logo>span:last-child,.studio-files span,.native-top .native-repo>svg:first-child{display:none}
  .native-top .native-repo{max-width:min(39vw,270px)}
  .native-top>button,.winter-settings>button{padding-inline:8px}
  .native-workbench .repo-views{padding:6px 0}
@@ -254,6 +254,12 @@
  .studio-tool-shelf{overflow:visible}
 }
 /* Give an open file its own area while preserving the active map and guide. */
+.native-stage .inspector:has(.source-view[data-mode="peek"]){
+  bottom:auto;height:fit-content;max-height:calc(100% - 9px)
+}
+@media(max-width:785px){
+ .native-stage .inspector:has(.source-view[data-mode="peek"]){top:auto;bottom:0;max-height:calc(100% - 4px)}
+}
 @media(min-width:960px){
  .native-stage:has(.inspector:not([hidden])){--drawer:min(38vw,470px);padding-right:calc(var(--drawer) + var(--pad))}
  .native-stage .inspector{width:var(--drawer)}

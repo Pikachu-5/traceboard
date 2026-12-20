@@ -183,6 +183,7 @@ test('winter display, file actions, bottom chat, map and draft review use the sa
   await graph.waitFor()
   await capture('sources')
   await preview.locator('.ntv-cite').click()
+  await button('Open full file').click()
   const line=page.getByRole('spinbutton',{name:'Line number'})
   await line.waitFor()
   const original=Number(await line.inputValue())

@@ -27,7 +27,7 @@ function VoicePicker({voices,value,choose}){
     triggerContent={<>{value?<Volume2/>:<VolumeX/>}<span>{value==='device'?'Device':value||'Narrate'}</span></>}/>
 }
 
-export default function NativeTurns({repo,post,focus,selection=emptySelection,edge,canvas,covered,cancelToken,incoming,voiceTurn,
+export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=emptySelection,edge,canvas,covered,cancelToken,incoming,voiceTurn,
   setGuideSpeaker,onOpenSource,onPlan,onResult,onReviewDiff,onVoice,onInterrupt,onClearSelection,handoffRequest=0}){
   const [expanded,setExpanded]=useState(true)
   const judge=repo.capabilities?.judgeGuest===true
@@ -250,12 +250,12 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
     <div className="ntv-foot">
       {error&&<p role="alert" className="ntv-error">{error}</p>}
       {selected.length>0&&<div className="ntv-selection">
-        <Glyph name="source"/><span title={selected.join(', ')}>{file?file+':'+focus.line:brief(selected[0])}</span>
+        <Glyph name="source"/><span title={selected.join(', ')}>{sourceOpen?(repo.files[file]?'Line '+focus.line+' selected':'File selected'):file?file+':'+focus.line:brief(selected[0])}</span>
         {selected.length>1&&<strong>+{selected.length-1}</strong>}
         <button type="button" onClick={onClearSelection} aria-label="Clear selection">Clear</button>
       </div>}
       <PromptBar {...{repo,field,commands,draft,controls}} setDraft={value=>{setDraft(value);setError('')}} submit={ask}
-        cancel={()=>busy?stop(true):onClearSelection()} placeholder={selected.length?'Ask about '+(selected.length===1?brief(selected[0]):'these files')+'…':turns.length?'Ask a follow-up…':'Ask about the repo…'}>
+        cancel={()=>busy?stop(true):onClearSelection()} placeholder={selected.length?'Ask about '+(selected.length>1?'these files':sourceOpen?'this code':brief(selected[0]))+'…':turns.length?'Ask a follow-up…':'Ask about the repo…'}>
         <div className="ntv-row"><div>
           {!judge&&<button type="button" ref={memoryToggle} aria-label="Memory" title="Repository memory" className="ntv-learn-toggle" aria-expanded={showLearning} onClick={()=>setShowLearning(v=>!v)}><Glyph name="memory"/></button>}{!ai&&<small title="AI is off. Answers use indexed source links."><Glyph name="repository"/>Source index</small>}{!judge&&ai&&<VoicePicker voices={repo.capabilities?.voices} value={voice} choose={selectVoice}/>}{!judge&&onVoice&&!localOnly&&supports(repo,'voice')&&<button disabled={covered} aria-label="Start voice" title="Start voice with the current source context" type="button" onClick={onVoice}><Mic size={16}/></button>}
           {busy&&<button className="ntv-stop" aria-label="Stop" title="Stop response" type="button" onClick={()=>stop(true)}><Square size={12}/>Stop</button>}

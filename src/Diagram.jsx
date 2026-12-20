@@ -46,7 +46,7 @@ function Link({edge:e,focus,select,steps,proposal,overlay}) {
   const width=proposed?86:l?.width
   return <g transform={'translate('+e.offset.x+' '+e.offset.y+')'} onClick={action} onKeyDown={ev=>activate(ev,action)}
     role="button" className={'wire'+(index>=0?' ai-trace':'')+(dim?' ai-dim':'')} tabIndex={0} aria-label={e.source+' to '+e.target}>
-    <title>{e.anchor||e.source} · L{e.line} → {e.targetId||e.target}{proposed?' · Proposal only: '+(proposal.alternative||proposal.title):''}</title>
+    <title>{e.anchor||e.source}:{e.line} to {e.targetId||e.target}{proposed?'. Proposal only: '+(proposal.alternative||proposal.title):''}</title>
     {e.sections?.map((s,i)=><g key={s.id||i}>
       <path d={route(s)} fill="none" stroke="transparent" strokeWidth="17"/>
       <path d={route(s)} fill="none" stroke={shade} strokeWidth={proposed||traced?3.5:active?3:e.rail?2.1:1.7}
@@ -82,7 +82,7 @@ function Box({node:n,focus,open,expand,selected,step,proposed,overlay}) {
   return <g transform={'translate('+n.x+' '+n.y+')'} role="button" tabIndex={0} aria-label={n.id} onClick={action}
     aria-keyshortcuts={n.count?undefined:'B A Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown'}
     onKeyDown={ev=>activate(ev,action)} className={'box'+(current?' ai-focus':'')+(emphasis?' ai-highlight':'')+(dim?' ai-dim':'')}>
-    <title>{n.id}{n.role?' · '+n.role:''}{n.pinned?' · Manually positioned':''}</title>
+    <title>{n.id}{n.role?' ('+n.role+')':''}{n.pinned?'. Manually positioned':''}</title>
     <rect y="3" width={n.width} height={n.height} rx="10" fill="#1f1028" opacity=".42"/>
     <rect width={n.width} height={n.height} rx="10" fill={hub?fill:active||selected?'#533947':'#2b233a'} stroke={outline} strokeWidth={active||selected||step||proposed?3.5:1.3}/>
     {hub&&<path d="M3 3Q5-4 17-5L43-5Q54-12 65-8T89-6Q107-14 116-6L169-5Q182-12 195-6L215-5Q225-5 228 2L219 2Q212 10 207 3L185 3Q172 7 161 3L110 3Q98 8 87 3H56Q45 17 39 3H27Q15 8 3 3Z" fill="#fff1e0"/>}
@@ -93,7 +93,7 @@ function Box({node:n,focus,open,expand,selected,step,proposed,overlay}) {
     <g textAnchor="start">
       <text x="54" y={n.height/2-3} fontWeight="720" fontSize={hub?18:16} textLength={fitTitle?n.width-66:undefined} lengthAdjust="spacingAndGlyphs" fill={hub?'#2e1c29':'#fff5ea'}>{title}</text>
       <text x="54" y={n.height/2+16} fontSize="13" fill={hub?'#59333b':'#d0c1d0'}>
-        {n.count?n.count+(n.count===1?' file · ':' files · '):n.symbols.length?n.symbols.length+(n.symbols.length===1?' symbol · ':' symbols · '):''}
+        {n.count?n.count+(n.count===1?' file, ':' files, '):n.symbols.length?n.symbols.length+(n.symbols.length===1?' symbol in ':' symbols in '):''}
         {n.lines.toLocaleString('en-US')} {n.lines===1?'line':'lines'}
       </text>
     </g>
@@ -543,7 +543,7 @@ export default function Diagram({
     <div className="map-bottom">
       <div className="scope">
         <span title={pivot||scope||repo.name}>{pivot?'Near '+leaf(pivot):scope||'Overview'}</span>
-        <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} · {links.length} {links.length===1?'link':'links'}{linkHint?' · Dashed = inferred':''}</small>
+        <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} and {links.length} {links.length===1?'link':'links'}{linkHint?'. Dashed links are inferred.':''}</small>
       </div>
       <div className="map-actions">
         <LiveJoin live={live}/>
@@ -556,7 +556,7 @@ export default function Diagram({
         {ink.length>0&&!grouped&&supports(repo,'sketch')&&<button onClick={()=>showSketch(!sketch)}><WandSparkles/>Interpret ink</button>}
       </div>
       {proposal&&<button className="proposal-tag" title={proposal.alternative||proposal.title} onClick={plan}>
-        {proposal.operation==='remove'?'Remove link':proposal.operation==='insert'?'Insert step':'Proposed edit'} · {leaf(proposal.id)}
+        {proposal.operation==='remove'?'Remove link':proposal.operation==='insert'?'Insert step':'Proposed edit'}: {leaf(proposal.id)}
       </button>}
       <div className="tools zoom">
         <button data-tip="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>

@@ -10,7 +10,7 @@ import './native-workspace.css'
 export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh}) {
   const judge=repo.capabilities?.judgeGuest===true
   return <header className="native-top top" aria-label="Workspace">
-    <WarmTooltip/><BoardBrand/><span className="native-divider" aria-hidden="true">/</span>
+    <WarmTooltip/><BoardBrand/>
     <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label={judge?'Judge workspace options':'Open repo'} title={judge?'Judge workspace options':'Switch repository: '+repo.name}>
       <Glyph name="repository"/><span>{repo.name}</span><ChevronDown aria-hidden="true"/>
     </button>
