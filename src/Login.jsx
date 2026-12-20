@@ -3,7 +3,7 @@ import {ArrowRight,Ticket} from 'lucide-react'
 import StatusMark from './micro/StatusMark.jsx'
 import {InvitationLayout} from './EntryHome.jsx'
 
-export default function Login({post,onSuccess}){
+export default function Login({post,onSuccess,leaving,onLeave}){
   const [user,setUser]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(''),[issue,setIssue]=useState('')
   const [busy,setBusy]=useState(false),pending=useRef(false),secret=useRef(null)
   useEffect(()=>{if(session)secret.current?.focus()},[session])
@@ -19,7 +19,7 @@ export default function Login({post,onSuccess}){
     }catch(error){setIssue(error.message||'Sign-in failed. Please try again.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <InvitationLayout showcase={!session}>
+  return <InvitationLayout showcase={!session} {...{leaving,onLeave}}>
         <h1 id="tb-auth-title">{session?'Set your password':'Open your workspace'}</h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Use the email from your invitation.'}</p>
         <form onSubmit={submit} aria-busy={busy}>

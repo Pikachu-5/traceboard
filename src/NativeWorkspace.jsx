@@ -7,7 +7,7 @@ import {WatchBadge} from './SourcePickers.jsx'
 import {Glyph} from './art/Icons.jsx'
 import './native-workspace.css'
 
-export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh,toolsSlot}) {
+export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh,toolsSlot,revealing=false}) {
   const judge=repo.capabilities?.judgeGuest===true
   const toolsId=useId(),menu=useRef(null),trigger=useRef(null)
   const [expanded,setExpanded]=useState(false)
@@ -29,7 +29,7 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
     trigger.current?.focus({preventScroll:true})
     action()
   }
-  return <header className="native-top top" aria-label="Workspace">
+  return <header className="native-top top tb-arrival-content" aria-label="Workspace" inert={revealing}>
     <WarmTooltip/><BoardBrand/><i className="masthead-divider" aria-hidden="true"/>
     <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label={judge?'Judge workspace options':'Open repo'} title={judge?'Judge workspace options':'Switch repository: '+repo.name}>
       <span>{repo.name}</span><ChevronDown aria-hidden="true"/>

@@ -1,15 +1,28 @@
-import React from 'react'
+import React,{useLayoutEffect,useRef} from 'react'
 import {ArrowLeft,ArrowRight,CircleHelp} from 'lucide-react'
-import {BoardBrand} from './BoardBrand.jsx'
+import {BoardBrand,canBrandArrive} from './BoardBrand.jsx'
+import landscape from './art/dusk.webp?inline'
 import BlurText from './micro/BlurText.jsx'
 import TiltedCard from './micro/TiltedCard.jsx'
 
 // Winter owns the only illustration. A separate sheet keeps input and focus
 // states independent of the moving landscape.
-export function InvitationLayout({children,entryLink,showcase=false}) {
-  return <main className="tb-auth">
+export function InvitationLayout({children,entryLink,showcase=false,leaving=false,onLeave}) {
+  const sheet=useRef(null)
+  useLayoutEffect(()=>{
+    if(!leaving)return
+    if(!canBrandArrive()){onLeave();return}
+    const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    const anim=sheet.current.animate([{transform:'translateX(0)'},{transform:'translateX(-100%)'}],
+      {duration:340,easing:'cubic-bezier(.52,.03,.25,1)',fill:'forwards'})
+    const changed=()=>{if(media.matches)onLeave()}
+    anim.onfinish=onLeave
+    media.addEventListener('change',changed)
+    return ()=>{anim.onfinish=null;anim.cancel();media.removeEventListener('change',changed)}
+  },[leaving,onLeave])
+  return <main ref={sheet} className="tb-auth" data-leaving={leaving||undefined} inert={leaving}>
     <div className="tb-auth-spread">
-      <div className="tb-entry-story">
+      <div className="tb-entry-story" style={leaving?{"--entry-landscape":`url("${landscape}")`}:undefined}>
         <div>
           <BoardBrand signIn/>
           <p className="tb-entry-question">{showcase?<>
@@ -48,8 +61,8 @@ function EntryTrace(){
   </TiltedCard>
 }
 
-export function EntryEmpty({busy,onOpen,onHelp}) {
-  return <main className="welcome tb-entry-empty">
+export function EntryEmpty({busy,onOpen,onHelp,revealing=false}) {
+  return <main className="welcome tb-entry-empty tb-arrival-content" inert={revealing}>
     <BoardBrand/>
     {!busy&&<>
       <button className="welcome-help" type="button" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={onHelp}><CircleHelp aria-hidden="true"/></button>

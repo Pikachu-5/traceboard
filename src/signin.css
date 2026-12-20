@@ -4,11 +4,16 @@
   --entry-art-width:56%;
   --entry-gutter:clamp(24px,5.8vw,104px);
 }
-#root:has(> .tb-auth) > .winter-scene{
+#root:has(> .tb-auth:not([data-leaving])):not(:has(> .tb-brand-arrival)) > .winter-scene{
   inset:0 auto 0 0;width:var(--entry-art-width);height:auto;
 }
-#root:has(> .tb-auth) > .winter-scene img{width:100%;object-fit:cover;object-position:84% center}
+#root:has(> .tb-auth:not([data-leaving])):not(:has(> .tb-brand-arrival)) > .winter-scene img{width:100%;object-fit:cover;object-position:84% center}
 main.tb-auth{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto;isolation:isolate;padding:0;gap:0}
+main.tb-auth[data-leaving]{position:fixed;inset:0;z-index:40;background:var(--paper);box-shadow:8px 0 36px #100a17a3}
+.tb-auth[data-leaving] .tb-entry-story{
+  background:linear-gradient(150deg,rgba(25,18,33,.80),rgba(25,18,33,.43) 44%,rgba(25,18,33,.06) 82%) 0 0 / cover,
+    var(--entry-landscape) 84% center / cover;
+}
 .tb-entry-story .tb-auth-brand{margin-bottom:clamp(20px,4vh,42px);gap:8px;font-size:20px;letter-spacing:-.04em}
 .tb-auth-brand .trace-mark,.tb-auth-brand .trace-mark svg{width:30px;height:30px}
 .tb-judge-return{
@@ -76,10 +81,19 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
 .welcome.tb-entry-empty .welcome-help{position:absolute;top:13px;right:18px}
 .tb-brand-arrival{position:fixed;inset:0;z-index:35;display:grid;place-items:center;pointer-events:none}
 .tb-brand-arrival .trace-mark,.tb-brand-arrival .trace-mark svg{width:56px;height:56px}
-#root:has(> .tb-brand-arrival) .tb-board-brand{opacity:0}
+.tb-arrival-content{transition:opacity 175ms ease-out}
+#root:has(> .tb-brand-arrival:not([data-phase=reveal])) > .tb-arrival-content{opacity:0;visibility:hidden}
+#root:has(> .tb-brand-arrival) .tb-board-brand .trace-mark{opacity:0}
+#root:has(> .tb-brand-arrival) > .winter-scene{background:#211b29}
+#root:has(> .tb-brand-arrival) > .winter-scene img{opacity:.26}
+#root:has(> .tb-brand-arrival) > .winter-scene .pixel-snow{opacity:.20}
+.tb-arrival-status{
+ position:absolute;top:calc(50% + 54px);display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;
+}
+.tb-arrival-status button{pointer-events:auto;background:var(--paper)}
 @media(prefers-reduced-motion:reduce){
  .tb-brand-arrival{display:none}
- #root:has(> .tb-brand-arrival) .tb-board-brand{opacity:1}
+ .tb-arrival-content{transition:none}
 }
 @media(prefers-reduced-motion:no-preference){
  .tb-entry-question .blur-text>span[aria-hidden]{animation-name:tb-entry-word;animation-duration:.55s}
@@ -91,13 +105,22 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
 @keyframes tb-entry-trace-draw{from{stroke-dashoffset:1}}
 @media(max-width:760px){
  #root:has(> .tb-auth){--entry-gutter:clamp(16px,5.6vw,44px);--entry-art-height:clamp(148px,27dvh,246px)}
- #root:has(> .tb-auth) > .winter-scene{width:100%;height:var(--entry-art-height)}
- #root:has(> .tb-auth) > .winter-scene img{object-position:74% 72%}
- .tb-entry-story .tb-auth-brand{margin-bottom:11px;font-size:16px;gap:6px}
+ #root:has(> .tb-auth:not([data-leaving])):not(:has(> .tb-brand-arrival)) > .winter-scene{width:100%;height:var(--entry-art-height)}
+ #root:has(> .tb-auth:not([data-leaving])):not(:has(> .tb-brand-arrival)) > .winter-scene img{object-position:74% 72%}
+ main.tb-auth[data-leaving]{position:fixed;inset:0;z-index:40;background:var(--paper);box-shadow:8px 0 36px #100a17a3}
+.tb-auth[data-leaving] .tb-entry-story{
+  background:linear-gradient(150deg,rgba(25,18,33,.80),rgba(25,18,33,.43) 44%,rgba(25,18,33,.06) 82%) 0 0 / cover,
+    var(--entry-landscape) 84% center / cover;
+}
+.tb-entry-story .tb-auth-brand{margin-bottom:11px;font-size:16px;gap:6px}
  .tb-auth-brand .trace-mark,.tb-auth-brand .trace-mark svg{width:22px;height:22px}
  .tb-judge-return{font-size:13px;gap:6px;padding:0}
  .tb-auth-spread{grid-template-columns:1fr;grid-template-rows:var(--entry-art-height) 1fr}
  .tb-entry-story{align-items:center;padding:18px var(--entry-gutter);background:linear-gradient(90deg,rgba(25,18,33,.85),rgba(25,18,33,.48) 60%,rgba(25,18,33,.06))}
+ .tb-auth[data-leaving] .tb-entry-story{
+  background:linear-gradient(90deg,rgba(25,18,33,.85),rgba(25,18,33,.48) 60%,rgba(25,18,33,.06)) 0 0 / cover,
+    var(--entry-landscape) 74% 72% / cover;
+ }
  .tb-entry-question{font-size:clamp(30px,8.5vw,48px)}
  .tb-entry-caption{display:none}
  .tb-entry-preview{display:none}

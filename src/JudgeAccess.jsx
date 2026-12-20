@@ -30,7 +30,7 @@ function failure(status,code){
   return 'Couldn’t open the workspace. Check your connection and try again.'
 }
 
-export default function JudgeAccess({takeInvite,onSuccess}){
+export default function JudgeAccess({takeInvite,onSuccess,leaving,onLeave}){
   const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[issue,setIssue]=useState('')
   const pending=useRef(false),input=useRef(null)
   const redeem=useCallback(async raw=>{
@@ -55,7 +55,7 @@ export default function JudgeAccess({takeInvite,onSuccess}){
     else if(invite)setCode(invite)
   },[takeInvite])
   useEffect(()=>{if(issue)input.current?.focus()},[issue])
-  return <InvitationLayout entryLink="signin">
+  return <InvitationLayout entryLink="signin" {...{leaving,onLeave}}>
         <h1 id="tb-auth-title">Judge access</h1>
         <p className="tb-auth-intro" id="tb-judge-help">Use your private invitation code. No account needed.</p>
         <p className="tb-judge-privacy">For usage analytics, the organizer sees which features you use and when, under a random session ID. No prompts or code are included.</p>

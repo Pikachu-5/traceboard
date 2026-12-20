@@ -52,7 +52,7 @@ const initialView=({repo,entry})=>initBoard({
   ...emptyCanvas(),...(repo.nodes.length>6&&entry?.neighbors?.length?{layer:layerName(entry.id)}:{})
 })
 
-function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf}) {
+function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf,revealing=false}) {
   const [left,setLeft]=useState(!!repo.ticket),[tab,setTab]=useState('')
   const [history,nav]=useState({list:[{id:null,line:1}],at:0})
   const cursor=history.list[history.at], {id,line}=cursor
@@ -308,8 +308,8 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   </>
   const closeControl=<button type="button" title="Close panel" aria-label="Close panel" onClick={closeInspector}><X/></button>
   return <>
-    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh}} onHandoff={openHandoff} toolsSlot={setToolsSlot}/>
-    <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
+    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh,revealing}} onHandoff={openHandoff} toolsSlot={setToolsSlot}/>
+    <main className="native-workbench tb-arrival-content" inert={revealing} data-canvas-expanded={canvasExpanded||undefined}>
       <div className="native-stage">
       <CanvasHeading focus={id&&!sourceOpen?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
       {left&&<Explorer {...{repo,open,load,searchRef}} ask={path=>{select([path]);inkContext([path])}} focus={id} close={()=>browse(false)}/>}
@@ -361,13 +361,15 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   </>
 }
 
-function App({afterJudge=false}) {
+function App({afterJudge=false,judgeLeaving=false}) {
   const [source,setRepo]=useState(null),[auth,signIn]=useState(false)
   const [judgeLimit,setJudgeLimit]=useState('')
   const repo=useMemo(()=>source?.capabilities?.judgeGuest&&judgeLimit?
     {...source,judgeLimit:judgeLimitMessage(judgeLimit),capabilities:{...source.capabilities,text:false,patch:false,sketch:false}}:source,[source,judgeLimit])
   const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState(afterJudge?'Indexing source.':'')
   const [arrival,setArrival]=useState(()=>afterJudge&&canBrandArrive())
+  const [leaving,setLeaving]=useState(false)
+  const finishLeaving=useCallback(()=>setLeaving(false),[])
   const finishArrival=useCallback(()=>setArrival(false),[])
   const dirtyRef=useRef(false),pending=useRef(null)
   const [continuity,setContinuity]=useState(quietContinuity),[shelf,setShelf]=useState([])
@@ -413,7 +415,7 @@ function App({afterJudge=false}) {
     const login=()=>{
       pending.current?.abort();pending.current=null
       guide.reset()
-      setArrival(false);setBusy('');setModal(false);setRepo(null);setJudgeLimit('');setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
+      setArrival(false);setLeaving(false);setBusy('');setModal(false);setRepo(null);setJudgeLimit('');setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
     }
     const cap=e=>setJudgeLimit(e.detail)
     window.addEventListener('login',login)
@@ -426,26 +428,34 @@ function App({afterJudge=false}) {
     const timer=setTimeout(()=>setJudgeLimit(code=>code==='JUDGE_BUDGET'?'':code),untilNextISTDay()+500)
     return ()=>clearTimeout(timer)
   },[judgeLimit])
-  // Sign-in and workspace have disjoint hook trees, including a mid-session 401.
-  if(auth)return <Login post={post} onSuccess={()=>{setArrival(canBrandArrive());signIn(false);load('workspace')}}/>
+  const revealing=arrival||leaving||judgeLeaving
+  function enterWorkspace(){
+    const animate=canBrandArrive()
+    setLeaving(animate);setArrival(animate);signIn(false);load('workspace')
+  }
   return <>
-    {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf}} openHelp={guide.replay} covered={modal||guide.open}/>:
-      <EntryEmpty busy={busy} onHelp={guide.replay} onOpen={openDialog}/>}
-    {arrival&&<BrandArrival ready={!!repo||!busy} onComplete={finishArrival}/>}
-    {guide.open&&<WelcomeGuide repoName={repo?.name} onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
-    {modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:
-      busy&&<div className="loading" role="status">{busy}<button onClick={cancel}>Cancel</button></div>}
+    {(auth||leaving)&&<Login post={post} onSuccess={enterWorkspace} leaving={leaving} onLeave={finishLeaving}/>}
+    {!auth&&(repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf,revealing}} openHelp={guide.replay} covered={revealing||modal||guide.open}/>:
+      <EntryEmpty busy={busy} onHelp={guide.replay} onOpen={openDialog} revealing={revealing}/>)}
+    {arrival&&<BrandArrival waitingForSlide={leaving||judgeLeaving} ready={!!repo||!busy} onComplete={finishArrival} onCancel={cancel}/>}
+    {!auth&&!revealing&&(guide.open&&<WelcomeGuide repoName={repo?.name} onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>)}
+    {!auth&&!revealing&&(modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:
+      busy&&<div className="loading" role="status">{busy}<button onClick={cancel}>Cancel</button></div>)}
   </>
 }
 
 const initialJudgePath=location.pathname==='/judge'||location.pathname==='/judge/'
 const takeInvite=initialJudgePath?takeJudgeInvite():null
 function Root(){
-  const [judgePath,setJudgePath]=useState(initialJudgePath)
+  const [judgePath,setJudgePath]=useState(initialJudgePath),[judgeLeaving,setJudgeLeaving]=useState(false)
+  const finishJudgeSlide=useCallback(()=>setJudgeLeaving(false),[])
   const enterJudge=useCallback(()=>{
     history.replaceState(history.state,'','/')
-    setJudgePath(false)
+    setJudgeLeaving(canBrandArrive());setJudgePath(false)
   },[])
-  return <Winter>{judgePath?<JudgeAccess takeInvite={takeInvite} onSuccess={enterJudge}/>:<App afterJudge={initialJudgePath}/>}</Winter>
+  return <Winter>
+    {(judgePath||judgeLeaving)&&<JudgeAccess takeInvite={takeInvite} onSuccess={enterJudge} leaving={judgeLeaving} onLeave={finishJudgeSlide}/>}
+    {!judgePath&&<App afterJudge={initialJudgePath} judgeLeaving={judgeLeaving}/>}
+  </Winter>
 }
 createRoot(document.getElementById('root')).render(<Root/>)

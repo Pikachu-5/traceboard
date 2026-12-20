@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 export async function watchArrival(page){
   await page.addInitScript(()=>{
     window.brandFlights=[]
+    window.arrivalPhases=[]
+    const observe=new MutationObserver(()=>{
+      const phase=document.querySelector('.tb-brand-arrival')?.dataset.phase
+      if(phase&&window.arrivalPhases.at(-1)?.phase!==phase){
+        const workspace=[...document.querySelectorAll('.tb-arrival-content')]
+        window.arrivalPhases.push({phase,covered:workspace.length>0&&workspace.every(el=>
+          el.inert&&getComputedStyle(el).visibility==='hidden')})
+      }
+    })
+    observe.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['data-phase']})
     const original=Element.prototype.animate
     Element.prototype.animate=function(frames,opts){
       if(this.matches('.tb-brand-arrival .trace-mark')){
@@ -21,8 +31,11 @@ export async function checkArrival(page,reduced){
   await page.locator('.tb-brand-arrival').waitFor({state:'detached'})
   const bound=await dock.boundingBox()
   assert(bound&&bound.x<90&&bound.y<90,'logo docks at the top left, including on phones')
-  const motions=await page.evaluate(()=>window.brandFlights)
-  if(reduced){assert.deepEqual(motions,[]);return}
+  const {motions,phases}=await page.evaluate(()=>({motions:window.brandFlights,phases:window.arrivalPhases}))
+  if(reduced){assert.deepEqual(motions,[]);assert.deepEqual(phases,[]);return}
+  assert.deepEqual(phases.map(p=>p.phase).filter(p=>p!=='wait'),['slide','rotate','dock','reveal'])
+  assert(phases.filter(p=>p.phase!=='reveal').every(p=>p.covered),'workspace is hidden and inert until the logo lands')
+  assert.equal(phases.at(-1).covered,false,'workspace becomes visible only in the reveal phase')
   assert.equal(motions.length,1,'authentication plays one flight in this document')
   const {bounds,dock:target,frames,duration}=motions[0]
   const {width,height}=page.viewportSize()
