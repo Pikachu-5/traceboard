@@ -1,18 +1,28 @@
 import React from 'react'
-import {ArrowRight,CircleHelp} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CircleHelp,Ticket} from 'lucide-react'
 import {BoardBrand} from './BoardBrand.jsx'
 
-// The landscape comes from Winter once, behind both routes. Keep the text and
-// form on opaque surfaces where they overlap the ridgeline.
-export function InvitationLayout({children,brandRef}) {
+// Winter owns the only illustration. A separate sheet keeps input and focus
+// states independent of the moving landscape.
+export function InvitationLayout({children,brandRef,entryLink}) {
   return <main className="tb-auth">
-    <div className="tb-auth-sheet">
-      <div className="tb-entry-signature"><BoardBrand signIn brandRef={brandRef}/></div>
+    <header className="tb-entry-signature">
+      <BoardBrand signIn brandRef={brandRef}/>
+      {entryLink==='judge'&&<a className="tb-judge-link" href="/judge" aria-label="Enter with a judge code"><Ticket aria-hidden="true"/>
+        <span className="tb-entry-link-full">Enter with a judge code</span><span className="tb-entry-link-short">Judge code</span>
+      </a>}
+      {entryLink==='signin'&&<a className="tb-judge-return" href="/" aria-label="Back to workspace sign-in"><ArrowLeft aria-hidden="true"/>
+        <span className="tb-entry-link-full">Back to workspace sign-in</span><span className="tb-entry-link-short">Workspace sign-in</span>
+      </a>}
+    </header>
+    <div className="tb-auth-spread">
       <div className="tb-entry-story">
-        <h2>New repo.<br/><span>Where do I start?</span></h2>
-        <p>Ask about the code. Follow the answer to the file and line that explain it.</p>
+        <div>
+          <p className="tb-entry-question">Where does <br/><em>this repo</em> start?</p>
+          <p className="tb-entry-caption">Ask about unfamiliar code. Follow the answer across the map to the exact file and line.</p>
+        </div>
       </div>
-      <section className="tb-auth-entry" aria-labelledby="tb-auth-title">{children}</section>
+      <section className="tb-auth-entry" aria-labelledby="tb-auth-title"><div className="tb-auth-fields">{children}</div></section>
     </div>
   </main>
 }

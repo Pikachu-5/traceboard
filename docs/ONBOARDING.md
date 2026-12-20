@@ -4,8 +4,7 @@ The welcome card opens below the loaded map and names the current repository. **
 
 **Take the tour**, the chapter rail and the cable car open the optional three-step walkthrough. From its last step, return to the current board or choose **Open a repo** for the picker. Opening the picker does not upload source, start voice, or call a model.
 
-People can skip or press Escape from any automatic step. The **Help: quick
-tour** button in the toolbar always replays it without resetting or claiming
+People can skip or press Escape from any automatic step. **Tools → Quick tour** replays it without resetting or claiming
 the first-visit marker. Reduced-motion users get the same static illustrations
 and controls. Tab stays inside the dialog, and closing returns focus.
 

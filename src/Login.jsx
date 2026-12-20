@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowRight,Ticket} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
+import StatusMark from './micro/StatusMark.jsx'
 import {InvitationLayout} from './EntryHome.jsx'
 import {beginBrandArrival} from './BoardBrand.jsx'
 
@@ -19,7 +20,7 @@ export default function Login({post,onSuccess}){
     }catch(error){setIssue(error.message||'Sign-in failed. Please try again.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <InvitationLayout brandRef={brand}>
+  return <InvitationLayout brandRef={brand} entryLink={!session?'judge':undefined}>
         <h1 id="tb-auth-title">{session?'Set your password':'Open your workspace'}</h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Use the email from your invitation.'}</p>
         <form onSubmit={submit} aria-busy={busy}>
@@ -28,10 +29,9 @@ export default function Login({post,onSuccess}){
             aria-describedby={session?'tb-auth-rules':undefined} onChange={e=>setPassword(e.target.value)}/></label>
           {session&&<p id="tb-auth-rules">Use upper and lower case letters, a number and a symbol.</p>}
           {issue&&<p role="alert" className="tb-auth-error">{issue}</p>}
-          <button type="submit" disabled={busy} className="tb-auth-submit">{busy?(session?'Setting password…':'Signing in…'):(session?'Set password':'Sign in')}<ArrowRight aria-hidden="true"/></button>
+          <button type="submit" disabled={busy} className="tb-auth-submit">{busy?(session?'Setting password…':'Signing in…'):(session?'Set password':'Sign in')}
+            {busy?<span aria-hidden="true"><StatusMark status="pending"/></span>:<ArrowRight aria-hidden="true"/>}
+          </button>
         </form>
-        {!session&&<a className="tb-judge-link" href="/judge">
-          <Ticket aria-hidden="true"/><span>Enter with a judge code</span><ArrowRight aria-hidden="true"/>
-        </a>}
   </InvitationLayout>
 }

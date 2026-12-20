@@ -136,7 +136,11 @@ export async function exerciseGestures(page,origin,record,count,trace=false) {
     record('inkDispatch',timing?.dispatch)
     await page.mouse.up()
     // Periodically clear to avoid measuring the drawing history limit.
-    if(i%20===19||i===count-1)await button(page,'Reset layer').click()
+    if(i%20===19||i===count-1){
+      await button(page,'Workspace tools').click()
+      page.once('dialog',dialog=>dialog.accept())
+      await button(page,'Reset layer').click()
+    }
   }
   result.inkFrames=await page.evaluate(()=>window.stopFrames())
   await button(page,'Select or move files').click()

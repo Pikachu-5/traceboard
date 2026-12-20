@@ -59,12 +59,6 @@
 .native-workbench .repo-views{order:-2;margin:0 var(--pad);padding:12px 0 9px;z-index:3;pointer-events:none}
 .native-workbench .repo-views :is(button,select,.rv-glide,.rv-evidence,.rv-timeline){pointer-events:auto}
 .native-workbench .rv-row{min-height:38px;justify-content:center;gap:4px}
-.native-workbench .rv-modes{gap:3px}
-.native-workbench .rv-modes button{position:relative;padding:9px clamp(7px,.86cqw,17px);gap:7px;font-size:13px;font-weight:570;color:var(--muted);background:none}
-.native-workbench .rv-modes button svg{width:16px;height:16px}
-.native-workbench .rv-modes button:hover:not(:disabled){color:var(--ink);background:#ffffff0c}
-.native-workbench .rv-modes button[aria-pressed=true]{color:var(--accent);font-weight:680}
-.native-workbench .rv-modes button[aria-pressed=true]::after{position:absolute;content:"";height:2px;background:currentColor;bottom:0;left:9px;right:9px}
 .native-workbench .rv-trigger{position:absolute;top:15px;right:42px;max-width:min(17cqw,220px);color:var(--muted)}
 .native-workbench .rv-trigger[aria-expanded=true]{color:var(--accent);background:var(--wash)}
 .native-workbench .rv-evidence{right:35px;top:54px;background:var(--floating)}
@@ -80,10 +74,9 @@
 .studio-tool-shelf{position:absolute;overflow:hidden;left:var(--pad);top:calc(50% + 7px);transform:translateY(-50%);z-index:2;padding:5px;display:flex;align-items:center;max-height:calc(100% - 132px)}
 .studio-tool-shelf .tools{display:flex;flex-direction:column;align-items:center;max-height:100%;gap:2px;flex-wrap:nowrap;padding:0;overflow:auto;scrollbar-width:thin}
 .native-workbench .tools i{height:1px;width:70%;border:0;background:var(--edge);margin:5px 0;flex:none}
-.native-workbench .tools button,.studio-tool-more{flex:none;justify-content:center;padding:7px;min-height:33px;min-width:33px;color:#f0dfe8}
+.native-workbench .tools button{flex:none;justify-content:center;padding:7px;min-height:33px;min-width:33px;color:#f0dfe8}
 .native-workbench .tools button:hover:not(:disabled){background:var(--wash)}
 .native-workbench .tools button[aria-pressed=true],.native-workbench .tools button[aria-pressed=true]:hover{background:var(--wash);color:var(--accent);box-shadow:inset 0 0 0 1px #ac7c65}
-.studio-tool-more{display:none}
 .native-workbench .map-bottom{order:2;gap:6px;flex:none;flex-wrap:nowrap;margin:6px var(--pad) 0;pointer-events:none}
 .native-workbench .map-bottom>*{pointer-events:auto}
 .native-workbench .map-bottom .scope{padding:6px 11px;gap:2px;flex:0 1 auto;max-width:38%;margin-right:auto}
@@ -131,24 +124,20 @@
  .native-workbench .tree{animation:slide-in .24s var(--ease);--travel:-18px}
  .native-workbench .inspector:not([hidden]),.tb-insights,.rv-evidence{animation:slide-in .24s var(--ease);--travel:18px}
  .diagram .box,.diagram .wire{animation:map-in .4s var(--ease)}
- .rv-modes button[aria-pressed=true]::after{animation:draw-line .24s var(--ease)}
 }
 @keyframes slide-in{from{opacity:0;transform:translateX(var(--travel))}}
 @keyframes map-in{from{opacity:0;translate:0 4px}}
-@keyframes draw-line{from{transform:scaleX(.1)}}
 @media(min-width:1025px) and (max-width:1240px){
  .native-workbench .rv-trigger span,.studio-first-source span,.studio-first-source svg:last-child{display:none}
  .native-workbench .rv-trigger svg:first-child{width:17px;height:17px}
  .native-focus,.studio-board-title{max-width:15%}
- .native-workbench .rv-modes button{padding-inline:7px;font-size:12px}
 }
 @media(max-width:1024px){
  .native-top{height:55px;padding-inline:12px;gap:2px}
  .native-workbench{--pad:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
  .native-top .studio-files{margin-left:4px}
  .studio-files kbd{display:none}
- .native-workbench .rv-modes button{padding-inline:8px;gap:4px;font-size:12px}
- .native-workbench .rv-modes button:not([aria-pressed=true]) span,.native-workbench .rv-trigger span,.studio-first-source span,.studio-first-source svg:last-child{display:none}
+ .native-workbench .rv-trigger span,.studio-first-source span,.studio-first-source svg:last-child{display:none}
  .native-workbench .rv-trigger svg:first-child{display:block;width:16px;height:16px}
  .native-workbench .rv-trigger{right:36px}
  .native-workbench .map-actions button{font-size:0;min-width:32px;gap:0;justify-content:center;padding:6px}
@@ -185,11 +174,8 @@
  .native-top .studio-handoff{margin-left:2px;padding:7px}
  .native-top .studio-handoff span{display:none}
  .native-workbench{--pad:8px;padding-bottom:max(9px,env(safe-area-inset-bottom))}
- .studio-tool-more{display:flex}
  .studio-tool-shelf{gap:2px}
- .studio-tool-shelf:not([data-expanded]) .tools button:nth-child(n+6),.studio-tool-shelf:not([data-expanded]) .tools i{display:none}
- .studio-tool-shelf[data-expanded] .tools{flex-wrap:wrap;justify-content:center}
- .native-workbench .tools button,.studio-tool-more{min-height:33px;min-width:34px}
+ .native-workbench .tools button{min-height:33px;min-width:34px}
  .native-workbench .zoom button{min-width:27px;min-height:30px;padding:5px}
  .native-workbench .zoom button:nth-child(2) svg{display:none}
  .native-workbench .map-bottom{gap:4px}
@@ -236,9 +222,9 @@
  .native-workbench .map-bottom .map-actions>button{padding:6px;min-width:33px;font-size:0;gap:0;justify-content:center}
  .native-workbench .map-bottom .map-actions>button svg{width:17px;height:17px}
  .native-workbench .guide{width:min(744px,calc(100% - 450px));margin-top:12px}
- .native-workbench .guide~.map-bottom:not(:has(.proposal-tag)) .scope{display:none}
- .native-workbench .guide~.map-bottom:not(:has(.proposal-tag)) .map-actions{margin-right:auto}
- .native-workbench .guide~.map-bottom:not(:has(.proposal-tag)) .zoom{margin-left:auto}
+ .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .scope{display:none}
+ .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .map-actions{margin-right:auto}
+ .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .zoom{margin-left:auto}
 }
 @container board (min-width:786px) and (max-height:545px){
  .studio-tool-shelf .tools{gap:1px}
@@ -272,21 +258,7 @@
  .native-stage:has(.source-view[data-mode="peek"]) .board{min-height:98px}
 }
 @media(max-width:550px) and (min-height:600px) and (max-height:760px){
- /* On a short portrait screen put tools and zoom on one line instead of
-    stealing another line of source. Expanding tools restores their full row. */
  .native-stage>.inspector:has(.source-view[data-mode="peek"]){max-height:min(60%,310px)}
- .native-stage:has(>.inspector .source-view[data-mode="peek"])>.board:has(.diagram):not(:has(.live-strip,.proposal-tag)){
-   display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
- .native-stage:has(.source-view[data-mode="peek"]) .board>.repo-views{grid-area:1/1/2/-1}
- .native-stage:has(.source-view[data-mode="peek"]) .board>.diagram{grid-area:2/1/3/-1;width:100%;height:100%}
- .native-stage:has(.source-view[data-mode="peek"]) .board>.map-head{grid-area:3/1;margin:4px 0 0 var(--pad);max-width:100%}
- .native-stage:has(.source-view[data-mode="peek"]) .studio-tool-shelf:not([data-expanded]) .tools button:not([aria-pressed=true]){display:none}
- .native-stage:has(.source-view[data-mode="peek"]) .board>.map-bottom{grid-area:3/2;justify-self:end;margin-top:4px;margin-left:4px}
- .native-stage:has(.source-view[data-mode="peek"]) .map-bottom .scope{display:none}
- .native-stage:has(.source-view[data-mode="peek"]) .board:has(.studio-tool-shelf[data-expanded])>.map-head{grid-column:1/-1;justify-self:center;margin-left:0}
- .native-stage:has(.source-view[data-mode="peek"]) .board:has(.studio-tool-shelf[data-expanded])>.map-bottom{grid-column:1/-1;grid-row:4}
- .native-stage:has(.source-view[data-mode="peek"]) .board>:is(.guide,.guide-error){grid-column:1/-1;grid-row:5;justify-self:center}
-
 }
 @media(min-width:960px){
  .native-stage:has(.inspector:not([hidden])){--drawer:min(38vw,470px);padding-right:calc(var(--drawer) + var(--pad))}
@@ -301,9 +273,8 @@
  }
 }
 @container board (min-width:786px) and (max-width:1120px){
- .native-workbench .rv-modes button:not([aria-pressed=true]) span,.native-workbench .rv-trigger span{display:none}
+ .native-workbench .rv-trigger span{display:none}
  .native-workbench .rv-trigger svg:first-child{display:block;width:16px;height:16px}
- .native-workbench .rv-modes button{padding-inline:10px}
 }
 @container board (width < 786px){
  .native-workbench .rv-row{justify-content:flex-start}
@@ -361,7 +332,7 @@
  .native-workbench .board .studio-tool-shelf{position:static;transform:none;min-height:0;height:100%;max-height:none;overflow:hidden;padding:3px}
  .native-workbench .board .studio-tool-shelf .tools{display:flex;max-height:100%;flex-flow:column nowrap;justify-content:flex-start;scroll-snap-type:y proximity;overscroll-behavior:contain}
  .native-workbench .board .studio-tool-shelf .tools button{display:flex;scroll-snap-align:start}
- .native-workbench .map-head .tools i,.native-workbench .studio-tool-more,.native-workbench .board .map-bottom .scope{display:none}
+ .native-workbench .map-head .tools i,.native-workbench .board .map-bottom .scope{display:none}
  .native-workbench .native-stage .board .map-bottom{position:static;grid-area:2/3;display:flex;flex-direction:column;align-items:end;justify-content:center;justify-content:safe center;min-height:0;max-width:138px;margin:0 var(--pad) 0 3px;overflow:auto;gap:4px;pointer-events:auto}
  .native-workbench .board .map-bottom .map-actions{margin:0;justify-content:center;flex-wrap:wrap}
  .native-workbench .board .map-bottom .map-actions>button{font-size:0;gap:0;min-width:29px;min-height:28px;justify-content:center;padding:5px}
@@ -383,4 +354,99 @@
 @media(max-height:530px){
  .native-workbench .board .live-strip{grid-column:1/-1;grid-row:3;justify-self:stretch;max-height:45px;margin-top:4px}
  .native-workbench .board:has(.live-strip) .guide{grid-row:4}
+}
+/* One disclosure carries occasional commands; the two canvas gestures stay a
+   single click away. The native popover handles light dismissal and Escape. */
+.native-top .workspace-tools-trigger{gap:7px;min-height:38px;color:var(--ink)}
+.workspace-tool-menu{position:fixed;inset:58px clamp(9px,1.8vw,32px) auto auto;margin:0;width:min(292px,calc(100vw - 18px));box-sizing:border-box;max-height:calc(100dvh - 75px);overflow:auto;overscroll-behavior:contain;padding:5px 14px 12px;border:1px solid var(--edge);border-radius:12px;color:var(--ink);background:var(--paper);box-shadow:var(--shadow)}
+.workspace-tool-menu:not(:popover-open){display:none}
+.work-tool-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 5px;padding:9px 0 6px}
+.work-tool-group+.work-tool-group,.workspace-tool-menu>div:not(:empty)+.work-tool-group{border-block-start:1px solid var(--line)}
+.work-tool-group h2{grid-column:1/-1;margin:3px 6px 5px;font-size:13px;font-weight:650;line-height:1.4;color:var(--muted)}
+.work-tool-group>button,.work-tool-actions>button,.work-tool-group>.winter-settings>button{display:flex;justify-content:flex-start;align-items:center;gap:7px;padding:7px;min-height:34px;line-height:1.3;color:var(--ink);font-size:13px;text-align:left;white-space:normal}
+.work-tool-group>button:not(:disabled):hover,.work-tool-actions>button:hover,.work-tool-group>.winter-settings>button:hover,.work-tool-group [aria-pressed=true]{background:var(--wash);color:var(--accent)}
+.work-tool-group button>svg{width:16px;height:16px;flex-shrink:0}
+.work-tool-actions{display:contents}
+.work-tool-actions button[aria-label="Remove map insight overlay"]::after{content:'Remove overlay'}
+.work-tool-group .inline-settings{grid-column:1/-1}
+.inline-settings .winter-options{position:static;width:100%;max-height:none;overflow:visible;box-shadow:none;border:0;border-radius:0;border-left:1px solid var(--line);margin:3px 0 6px 12px;width:calc(100% - 12px);padding:2px 4px 5px 12px;background:none}
+.studio-tool-shelf{flex-direction:column;align-items:stretch;gap:0}
+.studio-tool-shelf .tools button{gap:5px;flex-direction:column;font-size:11px;min-width:49px;color:var(--ink)}
+.studio-tool-shelf .tools svg{width:17px;height:17px}
+.studio-tool-shelf .active-map-tool{font-size:11px;max-width:56px;margin:3px 0 0;text-align:center;overflow-wrap:anywhere;color:var(--accent)}
+@media(max-width:1024px){.workspace-tool-menu{top:50px}}
+@media(width < 786px){
+  .native-top .studio-files span,.native-top .studio-handoff span{display:inline}
+  .studio-tool-shelf{flex-direction:row;align-items:center}
+  .studio-tool-shelf .tools button{flex-direction:row;font-size:12px;padding-inline:9px}
+  .studio-tool-shelf .active-map-tool{max-width:112px;margin:0 4px;line-height:1.2}
+}
+@media(max-width:550px){
+  .native-top .native-repo{flex:0 1 auto;min-width:0;max-width:34vw}
+  .native-top .studio-files,.native-top .workspace-tools-trigger,.native-top .studio-handoff{gap:4px;flex:none;min-height:38px;font-size:12px;padding-inline:6px}
+  .workspace-tool-menu{top:46px;max-height:calc(100dvh - 54px)}
+  .workspace-tool-menu .work-tool-group>button,.workspace-tool-menu .work-tool-actions>button,.workspace-tool-menu .inline-settings>button{min-height:40px}
+}
+@media(max-width:374px){
+ .native-top .studio-files,.native-top .workspace-tools-trigger,.native-top .studio-handoff{padding-inline:5px}
+ .native-top :is(.studio-files,.studio-handoff)>svg{width:15px;height:15px}
+}
+@media(max-height:530px){
+  .workspace-tool-menu{top:42px;max-height:calc(100dvh - 48px)}
+  .native-workbench .board .studio-tool-shelf .tools button{flex-direction:column;min-width:40px;gap:1px;padding:4px;font-size:10px}
+}
+.board-footer{display:contents}
+@media(width < 786px) and (min-height:531px){
+  .native-workbench .board-footer{display:flex;order:2;align-items:center;justify-content:space-between;gap:8px;margin:6px var(--pad) 0}
+  .native-workbench .board-footer .map-head{flex:none;order:0;align-self:center;margin:0;max-width:100%}
+  .native-workbench .board-footer .map-bottom{flex:1;min-width:0;gap:4px;margin:0;justify-content:flex-end}
+  .native-workbench .board-footer .scope{max-width:none;min-width:0;background:none;border:0;box-shadow:none}
+  .native-workbench .board-footer .map-actions{margin-left:auto}
+}
+@media(max-width:460px) and (min-height:531px){
+  .board-footer:has(.active-map-tool,.proposal-tag,.map-actions>button:nth-of-type(2),.tools>button[aria-label="Undo"]) .scope{display:none}
+  .board-footer .active-map-tool{max-width:60px;font-size:10px}
+}
+/* The folded mark and active repository read as one notebook masthead. The
+   three actions stay together at its far edge at every width. */
+.native-top{height:56px;padding-inline:clamp(14px,2.3vw,38px);gap:5px;background:#241d2a;border-bottom-color:#63505d}
+.native-top .tb-board-brand{gap:8px;margin:0;letter-spacing:-.045em;font-size:20px}
+.native-top .tb-board-brand .trace-mark,.native-top .tb-board-brand .trace-mark svg{width:30px;height:30px}
+.masthead-divider{height:21px;flex:none;margin-inline:10px 7px;border-left:1px solid #675564}
+.native-top .native-repo{padding-inline:5px;gap:6px;color:var(--ink);font-size:14px;font-weight:600;max-width:min(34vw,42ch)}
+.native-top .studio-files,.native-top .workspace-tools-trigger{color:var(--muted);font-size:13px;gap:6px}
+.native-top .studio-files{margin-left:0}
+.native-top .studio-files kbd{border:0;box-shadow:inset 0 0 0 1px #796b78;border-radius:4px}
+.native-top .studio-handoff{background:#45323c;border:1px solid #886754;color:#ffdab6;border-radius:7px;gap:9px}
+.native-top .studio-handoff:hover:not(:disabled){background:#513c41}
+.native-top .studio-handoff>svg{width:16px;height:16px}
+.workspace-tool-menu{top:51px}
+@media(max-width:785px){
+ .native-top{height:50px;padding-inline:12px}
+ .native-top .native-repo{min-width:0;flex:0 1 auto}
+ .masthead-divider{margin-inline:4px 1px;height:17px}
+ .workspace-tool-menu{top:46px}
+}
+@media(max-width:550px){
+ .native-top{height:48px;padding-inline:8px;gap:2px}
+ .native-top .tb-board-brand .trace-mark,.native-top .tb-board-brand .trace-mark svg{width:26px;height:26px}
+ .native-top .studio-files,.native-top .workspace-tools-trigger,.native-top .studio-handoff{font-size:12px;gap:4px}
+ .native-top .native-repo{font-size:12px;max-width:none}
+ .masthead-divider{display:none}
+ .workspace-tool-menu{top:44px}
+}
+@media(max-height:530px){
+ .native-top{height:43px}
+ .workspace-tool-menu{top:40px}
+}
+@media(max-width:550px) and (min-height:531px){
+  /* Keep map statistics available to assistive technology and in the title
+     without squeezing a second line of truncated counts into this strip. */
+  .native-workbench .board-footer .scope small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .native-workbench .board-footer .scope span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:374px){
+  .native-top .studio-files>svg,.native-top .studio-handoff>svg{display:none}
+  .native-top .studio-files,.native-top .studio-handoff{min-width:40px}
+  .native-workbench .board-footer .map-bottom .scope{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
 }

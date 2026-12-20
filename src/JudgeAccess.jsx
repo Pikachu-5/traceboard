@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
 import {InvitationLayout} from './EntryHome.jsx'
 import {judgeLimitMessage} from './judgeLimits.js'
 
@@ -55,7 +55,7 @@ export default function JudgeAccess({takeInvite}){
     else if(invite)setCode(invite)
   },[takeInvite])
   useEffect(()=>{if(issue)input.current?.focus()},[issue])
-  return <InvitationLayout>
+  return <InvitationLayout entryLink="signin">
         <h1 id="tb-auth-title">Judge access</h1>
         <p className="tb-auth-intro" id="tb-judge-help">Use your private invitation code. No account needed.</p>
         <p className="tb-judge-privacy">For usage analytics, the organizer sees which features you use and when, under a random session ID. No prompts or code are included.</p>
@@ -71,6 +71,5 @@ export default function JudgeAccess({takeInvite}){
             Open workspace<ArrowRight aria-hidden="true"/>
           </button>
         </form>
-        <a className="tb-judge-return" href="/"><ArrowLeft aria-hidden="true"/> Back to workspace sign-in</a>
   </InvitationLayout>
 }

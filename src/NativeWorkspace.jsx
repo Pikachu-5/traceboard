@@ -1,4 +1,4 @@
-import React,{useState} from 'react'
+import React,{useEffect,useId,useRef,useState} from 'react'
 import {ArrowUpRight,ChevronDown,CircleHelp,Maximize2,Minimize2,RefreshCw,SlidersHorizontal} from 'lucide-react'
 import WarmTooltip from './micro/WarmTooltip.jsx'
 import {WinterSettings} from './Winter.jsx'
@@ -7,22 +7,51 @@ import {WatchBadge} from './SourcePickers.jsx'
 import {Glyph} from './art/Icons.jsx'
 import './native-workspace.css'
 
-export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh}) {
+export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh,toolsSlot}) {
   const judge=repo.capabilities?.judgeGuest===true
+  const toolsId=useId(),menu=useRef(null),trigger=useRef(null)
+  const [expanded,setExpanded]=useState(false)
+  useEffect(()=>{
+    const panel=menu.current
+    const header=panel.parentElement
+    // Listen before the native "toggle" event. Fast keyboard navigation
+    // can leave a newly opened popover before that queued event is delivered.
+    function leavePanel(e){
+      if(!panel.matches(':popover-open'))return
+      const toggle=trigger.current,from=e.target,to=e.relatedTarget
+      if((from===toggle||panel.contains(from))&&to instanceof Node&&to!==toggle&&!panel.contains(to))panel.hidePopover()
+    }
+    header.addEventListener('focusout',leavePanel)
+    return ()=>header.removeEventListener('focusout',leavePanel)
+  },[])
+  function leave(action){
+    menu.current?.hidePopover()
+    trigger.current?.focus({preventScroll:true})
+    action()
+  }
   return <header className="native-top top" aria-label="Workspace">
-    <WarmTooltip/><BoardBrand/>
+    <WarmTooltip/><BoardBrand/><i className="masthead-divider" aria-hidden="true"/>
     <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label={judge?'Judge workspace options':'Open repo'} title={judge?'Judge workspace options':'Switch repository: '+repo.name}>
       <span>{repo.name}</span><ChevronDown aria-hidden="true"/>
     </button>
     {repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}
+    <div className="spacer"/>
     <button className="studio-files" onClick={()=>browse(!left)} aria-pressed={left} title="Browse files (Ctrl+K)" aria-label="Browse files">
       <Glyph name="folder"/><span>Files</span><kbd>Ctrl K</kbd>
     </button>
-    <div className="spacer"/>
-    {!judge&&<button disabled={busy||covered} title="Re-index source" aria-label="Re-index source" onClick={refresh}><RefreshCw/></button>}
-    <WinterSettings/>
-    {!judge&&<button title="Quick tour" data-welcome-help aria-label="Help: quick tour" onClick={openHelp}><CircleHelp/></button>}
-    <button className="studio-handoff" onClick={onHandoff} aria-haspopup="dialog" aria-label="Handoff" title="Generate a handoff for the next engineer"><Glyph name="handoff"/><span>Handoff</span></button>
+    <button type="button" ref={trigger} className="workspace-tools-trigger" data-welcome-help aria-label="Workspace tools" aria-expanded={expanded}
+      aria-controls={toolsId} popoverTarget={toolsId}><SlidersHorizontal aria-hidden="true"/><span>Tools</span></button>
+    <section ref={menu} id={toolsId} popover="auto" aria-label="Workspace tools" className="workspace-tool-menu"
+      onToggle={event=>setExpanded(event.currentTarget.matches(':popover-open'))}>
+      <div ref={toolsSlot}/>
+      <section className="work-tool-group" aria-label="Workspace options">
+        <h2>Workspace</h2>
+        <WinterSettings inline/>
+        {!judge&&<button type="button" disabled={busy||covered} onClick={()=>leave(refresh)} aria-label="Re-index source"><RefreshCw/>Re-index source</button>}
+        {!judge&&<button type="button" onClick={()=>leave(openHelp)} aria-label="Help: quick tour"><CircleHelp/>Quick tour</button>}
+      </section>
+    </section>
+    <button className="studio-handoff" onClick={onHandoff} aria-haspopup="dialog" aria-label="Handoff" title="Generate a handoff for the next engineer"><span>Handoff</span><Glyph name="handoff"/></button>
   </header>
 }
 
@@ -39,13 +68,3 @@ export function CanvasHeading({focus,inspect,entry,inspectEntry,canvasExpanded,t
     </div>
   </header>
 }
-
-
-function Shelf({tools}){
-  const [expanded,toggle]=useState(false)
-  return <div className="studio-tool-shelf" data-expanded={expanded||undefined}>
-    {tools}
-    <button type="button" className="studio-tool-more" aria-label={expanded?'Fewer drawing tools':'More drawing tools'} title={expanded?'Fewer drawing tools':'More drawing tools'} aria-expanded={expanded} onClick={()=>toggle(x=>!x)}><SlidersHorizontal aria-hidden="true"/></button>
-  </div>
-}
-export const studioTools=tools=><Shelf tools={tools}/>

@@ -31,11 +31,12 @@ test('first path learns automatically, explicitly recalls, and exports an actual
     assert.equal(req.epoch,accountState.epoch);accountState={enabled:req.op!=='disable',facts:[],available:true,epoch:req.op==='disable'?null:'generation-'+accountCalls.length}
   }return route.fulfill({json:{learning:accountState}})})
   const button=(scope,name)=>scope.getByRole('button',{name,exact:true}),rail=page.getByRole('region',{name:'Canvas conversation',exact:true})
+  const openMemory=async()=>{await button(rail,'Chat options').click();await button(rail,'Memory').click()}
   await page.goto(origin);await button(rail,'Show me where to start').click()
   await rail.getByText('Begin at this import.',{exact:true}).waitFor()
   assert.equal(calls[0].context[0].id,'src/main.js');assert(!calls[0].history&&!calls[0].learningContext)
-  await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText('Main imports the ledger helper.',{exact:false}).first().waitFor()
-  await rail.getByRole('button',{name:/^Memory/}).click()
+  await openMemory();await rail.getByText('Main imports the ledger helper.',{exact:false}).first().waitFor()
+  await button(rail,'Close memory').click()
   await button(page,'Handoff').click();const dialog=page.getByRole('dialog',{name:'Engineer handoff'});await dialog.waitFor()
   assert.equal(calls.length,1);assert.equal(await dialog.getByRole('textbox').count(),0)
   const context=dialog.getByRole('meter',{name:'Source excerpt bytes'})
@@ -72,14 +73,14 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   assert.equal(await button(source,'Select line 1').getAttribute('aria-current'),'location')
   await page.setViewportSize({width:1366,height:900})
   await page.reload()
-  await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText('Main imports the ledger helper.',{exact:false}).first().waitFor()
+  await openMemory();await rail.getByText('Main imports the ledger helper.',{exact:false}).first().waitFor()
   await button(page,'Handoff').click();await dialog.waitFor();assert.equal(await dialog.getByRole('heading',{name:'From entry to ledger'}).count(),0)
   shouldFail=true;await button(dialog,'Generate with Bedrock').click();await dialog.getByRole('alert').filter({hasText:'No report was generated.'}).waitFor()
   assert.equal(await button(dialog,'Download handoff').count(),0);await button(dialog,'Close handoff').click()
-  await rail.getByRole('button',{name:/^Memory/}).click();await button(rail,'Turn off and clear').click()
-  await page.reload();await rail.getByRole('button',{name:/^Memory/}).click();await rail.getByText(/Memory is off for this revision/).waitFor()
+  await openMemory();await button(rail,'Turn off and clear').click()
+  await page.reload();await openMemory();await rail.getByText(/Memory is off for this revision/).waitFor()
   await rail.getByLabel(/Remember two recent/).uncheck()
-  await button(rail,'Memory').click()
+  await button(rail,'Close memory').click()
   shouldFail=false
   const base=calls.length
   for(const q of ['Explain the ledger code.','Explain the ledger code again.']){
@@ -92,7 +93,7 @@ test('first path learns automatically, explicitly recalls, and exports an actual
   }
   assert.equal(calls.length,base+2)
   // The hosted read/controls contract is isolated from local profile storage.
-  hostedView=true;await page.reload();await rail.getByRole('button',{name:/^Memory/}).click()
+  hostedView=true;await page.reload();await openMemory()
   await button(rail,'Enable memory').click();await rail.getByText(/saved privately to your account/).waitFor()
   await button(rail,'Turn off and clear').click();await rail.getByText(/Memory is off for this revision/).waitFor()
   assert.deepEqual(accountCalls.map(c=>c.op),['get','enable','disable'])

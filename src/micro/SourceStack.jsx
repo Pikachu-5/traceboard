@@ -48,11 +48,12 @@ export default function SourceStack({repo,steps,open}){
     <Glyph name="source"/><span>{s.id}:{s.line}</span><ArrowUpRight aria-hidden="true"/>
   </button>
   const start=Math.max(0,selected.line-2)
-  return <div className="source-stack" onKeyDown={navigate}>
+  return <div className="source-stack" onKeyDown={navigate} data-expanded={expanded||undefined}>
+    {!expanded&&cite(sources[0])}
     <header>
-      <button ref={trigger} aria-expanded={expanded} aria-controls={panel} onClick={()=>toggle(!expanded)}>
+      <button type="button" ref={trigger} aria-expanded={expanded} aria-controls={panel} onClick={()=>{if(!expanded)setActive(0);toggle(!expanded)}}>
         <span className="stack-icons" aria-hidden="true">{sources.slice(0,3).map((s,i)=><Glyph key={i} name="source"/>)}</span>
-        {expanded?'Hide preview':'Preview sources'} <span>{count}</span><ChevronDown/>
+        {expanded?'Hide preview':count===1?'Preview':'View all '+count+' sources'}<ChevronDown aria-hidden="true"/>
       </button>
       {expanded&&count>1&&<div className="fields">
         <button aria-label="Previous source" onClick={()=>select(index-1)}><ChevronLeft/></button>
@@ -67,6 +68,5 @@ export default function SourceStack({repo,steps,open}){
           <span key={i} data-current={start+i+1===selected.line||undefined}>{start+i+1}  {text.slice(0,500)}{'\n'}</span>)}</pre>
       </TiltedCard>}
     </div>
-    {!expanded&&<>{sources.slice(0,2).map(cite)}{count>2&&<details><summary>{count-2} more sources</summary>{sources.slice(2).map(cite)}</details>}</>}
   </div>
 }

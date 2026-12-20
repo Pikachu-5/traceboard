@@ -17,8 +17,8 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
   if(output)await mkdir(output,{recursive:true})
   const browser=await chromium.launch({channel:process.env.TRACEBOARD_BROWSER||(process.platform==='win32'?'msedge':undefined),headless:true})
   t.after(()=>browser.close())
-  for(const phone of [false,true]){
-    const context=await browser.newContext({viewport:phone?{width:320,height:568}:{width:1280,height:800},reducedMotion:phone?'reduce':'no-preference',serviceWorkers:'block'})
+  for(const [width,height,reduced,file] of [[1280,800,false,'login-desktop.png'],[390,844,false,'login-390.png'],[320,568,true,'login-phone.png']]){
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:reduced?'reduce':'no-preference',serviceWorkers:'block'})
     const page=await context.newPage()
     const errors=[],payloads=[]
     let grant=false
@@ -27,7 +27,10 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       window.brandFlights=[]
       const original=Element.prototype.animate
       Element.prototype.animate=function(frames,opts){
-        if(this.classList.contains('tb-board-brand'))window.brandFlights.push({frames,duration:opts.duration})
+        if(this.classList.contains('tb-board-brand')){
+          const {left,top}=this.querySelector('svg').getBoundingClientRect()
+          window.brandFlights.push({frames,duration:opts.duration,left,top})
+        }
         return original.call(this,frames,opts)
       }
     })
@@ -57,8 +60,14 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       await page.getByRole('heading',{name:'Open your workspace'}).waitFor()
       const email=page.getByLabel('Email',{exact:true}),pass=page.getByLabel('Password',{exact:true})
       const signin=page.getByRole('button',{name:'Sign in',exact:true})
-      if(output)await page.screenshot({path:join(output,phone?'login-phone.png':'login-desktop.png')})
+      if(output)await page.screenshot({path:join(output,file)})
       assert(await page.locator('.tb-auth').evaluate(el=>el.scrollWidth<=el.clientWidth))
+      for(const item of [page.getByRole('link',{name:'Enter with a judge code'}),email,pass,signin]){
+        await page.keyboard.press('Tab')
+        assert(await item.evaluate(el=>document.activeElement===el&&el.matches(':focus-visible')))
+      }
+      const submitBox=await signin.boundingBox()
+      assert(submitBox&&submitBox.y+submitBox.height<=height,'primary action stays on screen')
       await email.fill('owner@example.invalid');await pass.fill('not-a-real-password')
       await signin.press('Enter')
       await page.getByRole('alert').getByText('That invitation could not be confirmed.').waitFor()
@@ -68,6 +77,7 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       const replacement=page.getByLabel('New password',{exact:true})
       await replacement.waitFor();assert(await replacement.evaluate(el=>el===document.activeElement));assert.equal(await replacement.inputValue(),'')
       assert(!await email.count())
+      const start=await page.locator('.tb-auth-brand svg').boundingBox()
       await replacement.fill('fake-new-password')
       await replacement.press('Enter')
       const dock=page.locator('header.top .tb-board-brand')
@@ -76,15 +86,18 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       const bound=await dock.boundingBox()
       assert(bound&&bound.x<90&&bound.y<90,'logo docks at the top left, including phone')
       const motions=await page.evaluate(()=>window.brandFlights)
-      if(phone)assert.deepEqual(motions,[])
+      if(reduced)assert.deepEqual(motions,[])
       else {
         assert(motions.length>0)
         assert(motions.every(m=>m.duration>0&&m.duration<=620))
         const first=motions[0].frames[0].transform.match(/translate\(([-.\d]+)px,([-.\d]+)px\)/)
-        assert(first&&Number(first[1])>50&&Number(first[2])>50,'starts where the signed-in user saw the logo')
+        assert(first&&Math.abs(start.x-motions[0].left-Number(first[1]))<1&&Math.abs(start.y-motions[0].top-Number(first[2]))<1,
+          'logo should depart from its sign-in position: '+JSON.stringify({start,first:motions[0]}))
+        assert(Math.hypot(Number(first[1]),Number(first[2]))>=3,'visibly travels before docking')
       }
       assert.deepEqual(payloads.map(b=>b.session),['','','fake-challenge'])
       assert(payloads.every(b=>b.user==='owner@example.invalid'))
+      await page.getByRole('button',{name:'Chat options',exact:true}).click()
       await page.getByRole('button',{name:'Memory',exact:true}).click()
       const check=page.getByRole('checkbox',{name:'Use source index only'})
       await check.focus()

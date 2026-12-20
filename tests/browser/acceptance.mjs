@@ -238,6 +238,7 @@ try{
   await press('0')
   assert.equal(await box(app).evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
   // A real pointer box around two outgoing ports, well clear of node centers.
+  await btn('Workspace tools').click()
   await btn('Draw box').click()
   const ports=await diagram.locator('.wire path[stroke="transparent"]').evaluateAll(paths=>paths.map(path=>{
     const p=path.getPointAtLength(2).matrixTransform(path.getScreenCTM())
@@ -289,6 +290,7 @@ try{
   await shot('t11-recall')
   await clearGuide();await closePanel()
   current='changed'
+  await btn('Workspace tools').click()
   await btn('Re-index source').click()
   await box('lib/render.js').waitFor()
   assert.equal(await box('src/screen.js').count(),0)
@@ -316,6 +318,7 @@ try{
   await lineIs("import {renderNow} from '../lib/render.js'")
   record('T11 passed',{freshDigest:fresh.digest})
   current='other'
+  await btn('Workspace tools').click()
   await btn('Re-index source').click()
   await box('menu.py').waitFor()
   assert.doesNotMatch(await diagram.textContent(),/screen\.js|render\.js|app\.js/)

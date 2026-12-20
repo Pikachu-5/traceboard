@@ -1,11 +1,11 @@
 .repo-views{position:relative;flex:none;min-width:0}
-.rv-row,.rv-modes,.rv-note,.rv-evidence h3{display:flex;align-items:center}
+.rv-row,.rv-note,.rv-evidence h3,.rv-option{display:flex;align-items:center}
 .rv-row,.rv-note{justify-content:space-between;gap:8px}
-.rv-modes{gap:2px;min-width:0}
 .repo-views button{font-size:12px;min-height:30px;padding:5px 9px;gap:5px}
-.rv-modes button{white-space:nowrap;color:var(--muted)}
-.rv-modes button[aria-pressed=true]{color:var(--accent);background:var(--wash)}
-.repo-views .rv-glide{display:none}
+.rv-glide .glide-select__trigger{border:1px solid var(--edge);font-weight:600}
+.rv-view-label{color:var(--muted);font-weight:500}
+.rv-option{gap:8px}
+.rv-option svg{width:15px;height:15px;flex:none;color:var(--muted)}
 .repo-views select.rv-picker{display:none;width:auto;max-width:48%;padding:4px 7px;min-height:32px;border:1px solid var(--edge);background:var(--paper);font-size:13px}
 .repo-views .rv-trigger{min-width:0;max-width:48%;margin-left:auto;color:var(--accent);justify-content:flex-end}
 .repo-views .rv-trigger svg,.repo-views .rv-pair svg,.rv-evidence h3 svg{width:14px;height:14px;flex:none}
@@ -39,16 +39,16 @@
 .rv-lanes li{display:grid;gap:3px;margin:0 0 9px;position:relative;grid-template-columns:minmax(0,1fr)}
 .rv-lanes li:before{content:'';position:absolute;top:12px;left:-13px;width:9px;height:2px;background:var(--accent)}
 .rv-lanes li button{justify-self:start;padding:2px 0;min-height:24px;text-decoration:underline;white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:left}
+/* A system select remains available in high contrast at every canvas size. */
+@media(forced-colors:active){
+  .repo-views .rv-glide{display:none}
+  .repo-views select.rv-picker{display:block}
+}
 @container board (width < 786px){
-  .repo-views .rv-modes{display:none}
-  .repo-views .rv-glide{display:inline-block}
-  @media(forced-colors:active){
-    .repo-views .rv-glide{display:none}
-    .repo-views select.rv-picker{display:block}
-  }
   .repo-views .rv-trigger{max-width:56%;padding-inline:4px}
 }
 @container board (max-width:480px){
+  .rv-view-label{display:none}
   .repo-views .rv-trigger svg:first-child{display:none}
   .rv-pair{grid-template-columns:1fr;gap:4px}
   .rv-pair button{padding-block:3px}

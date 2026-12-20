@@ -25,7 +25,7 @@ import WelcomeGuide from './WelcomeGuide.jsx'
 import {useWelcomeGuide} from './useWelcomeGuide.js'
 import './style.css'
 import './diagram.css'
-import {CanvasHeading,NativeHeader,studioTools} from './NativeWorkspace.jsx'
+import {CanvasHeading,NativeHeader} from './NativeWorkspace.jsx'
 import {Winter} from './Winter.jsx'
 import NativeTurns from './NativeTurns.jsx'
 
@@ -64,6 +64,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   const [edit,setEdit]=useState(null),[patch,setPatch]=useState(null)
   const [handoffRequest,setHandoffRequest]=useState(0)
   const [canvasExpanded,setCanvasExpanded]=useState(false)
+  const [toolsSlot,setToolsSlot]=useState(null)
   const [speakingFocus,setSpeakingFocus]=useState(null)
   const [guideSpeaker,setGuideSpeaker]=useState(false)
   const [lesson,setLesson]=useState(null)
@@ -281,7 +282,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   }
   useEffect(()=>{
     function key(e){
-      if(covered||e.defaultPrevented||e.isComposing||e.target.closest?.('dialog'))return
+      if(covered||document.querySelector('.workspace-tool-menu:popover-open')||e.defaultPrevented||e.isComposing||e.target.closest?.('dialog'))return
       if(e.key==='Escape'&&tab==='source'&&inspectorRef.current?.contains(e.target)&&!e.target.closest?.('select')){
         e.preventDefault();closeInspector();return
       }
@@ -306,7 +307,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
   </>
   const closeControl=<button type="button" title="Close panel" aria-label="Close panel" onClick={closeInspector}><X/></button>
   return <>
-    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh}} onHandoff={openHandoff}/>
+    <NativeHeader {...{repo,busy,covered,post,openDialog,openHelp,browse,left,refresh}} onHandoff={openHandoff} toolsSlot={setToolsSlot}/>
     <main className="native-workbench" data-canvas-expanded={canvasExpanded||undefined}>
       <div className="native-stage">
       <CanvasHeading focus={id&&!sourceOpen?cursor:null} inspect={()=>open(id,line)} entry={!id&&!result&&entry&&board.canvas.layer===layerName(entry.id)?entry:null} inspectEntry={()=>entry&&open(entry.id,entry.line)} canvasExpanded={canvasExpanded} toggleCanvas={()=>setCanvasExpanded(v=>!v)}/>
@@ -314,7 +315,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
       <div className="board">
         <Diagram {...{repo,cursor,post,chooseEdge,board,dispatch,selection}} open={openFromBoard} plan={plan} setSelection={select}
           speakingFocus={speakingFocus} lesson={lesson?.plan===actionPlan?lesson:null} speaker={!covered&&tab!=='voice'&&guideSpeaker} actionPlan={actionPlan} onCancelPlan={stopWalkthrough} onOpenSource={openAgentSource}
-          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={studioTools} onInkTarget={inkContext}
+          inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} toolsSlot={toolsSlot} onInkTarget={inkContext}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);inkContext([file],null,caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
         {!repo.capabilities?.judgeGuest&&<Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>}

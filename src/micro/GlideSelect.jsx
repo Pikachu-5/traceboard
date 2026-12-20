@@ -224,7 +224,15 @@ export default function GlideSelect({
     setActive(rowAt(e.clientY));
   };
   const onListMove = e => {
-    if (!scrub.current || scrub.current.id !== e.pointerId) return;
+    // Opening or animating a menu under a stationary pointer fires pointerover.
+    // Only real pointer movement should take selection away from the keyboard.
+    if (!scrub.current) {
+      if (e.pointerType === 'touch') return;
+      const row = e.target.closest('[data-index]');
+      if (row && Number(row.dataset.index) !== active) setActive(Number(row.dataset.index));
+      return;
+    }
+    if (scrub.current.id !== e.pointerId) return;
     const i = rowAt(e.clientY);
     if (i !== active) setActive(i);
   };
@@ -234,13 +242,6 @@ export default function GlideSelect({
     scrub.current = null;
     if (i !== null) pick(i, false);
     else if (!rememberPosition) setActive(null);
-  };
-  const onListOver = e => {
-    if (e.pointerType === 'touch' || scrub.current) return;
-    const row = e.target.closest('[data-index]');
-    if (!row) return;
-    const i = Number(row.dataset.index);
-    if (i !== active) setActive(i);
   };
 
   const origin = `${side === 'bottom' ? 'top' : 'bottom'} ${align}`;
@@ -313,7 +314,6 @@ export default function GlideSelect({
             aria-label={ariaLabel}
             className="glide-select__list"
             data-live={active !== null ? '' : undefined}
-            onPointerOver={onListOver}
             onPointerLeave={() => {
               if (!scrub.current && !rememberPosition) setActive(null);
             }}

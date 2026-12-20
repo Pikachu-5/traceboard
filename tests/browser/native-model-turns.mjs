@@ -49,7 +49,8 @@ test('native turns share only reviewed context; model decides question, action, 
     const resp=await r.fetch({url:origin+'/api/folder',method:'POST',postData:JSON.stringify({name:'Example',files:{
       'src/cart.js':"import {total} from './prices.js'\nexport const amount=()=>total(2,3)",
       'src/prices.js':'export function total(price,quantity){return price*quantity}'}})})
-    return r.fulfill({response:resp})
+    const workspace=await resp.json()
+    return r.fulfill({json:{...workspace,capabilities:{...workspace.capabilities,voices:{Olivia:'Australian',Matthew:'American',Tiffany:'American',Amy:'British',Brian:'British',Kiara:'Indian',Arjun:'Indian',Niamh:'Irish'}}}})
   })
   await page.goto(origin)
   const rail=page.getByRole('region',{name:'Canvas conversation',exact:true})
@@ -59,15 +60,26 @@ test('native turns share only reviewed context; model decides question, action, 
   const begin=async q=>{await field.fill(q);await button(rail,'Send message').click()}
   const focus=page.getByRole('button',{name:/Inspect selected source/})
   assert.equal(await page.locator('.ntv-mode,.ntv-context,.ntv-review').count(),0)
-  await page.locator('.rv-modes button').first().waitFor()
-  assert.equal(await page.locator('.rv-modes button').count(),6)
+  const view=page.getByRole('combobox',{name:/^Canvas view:/})
   for(const name of ['Flow','Dependencies','Sequence','Impact','Compare','Architecture']){
-    await button(page.locator('.rv-modes'),name).click()
-    assert.equal(await button(page.locator('.rv-modes'),name).getAttribute('aria-pressed'),'true')
+    await view.click()
+    await page.getByRole('option',{name,exact:true}).click()
+    await page.getByRole('combobox',{name:'Canvas view: '+name,exact:true}).waitFor()
     await rail.getByRole('heading',{name:'Chat'}).waitFor()
   }
+  await button(rail,'Chat options').click()
   await button(rail,'Narrate replies').click()
   await rail.getByRole('button',{name:'Device On device'}).click()
+  // With a full-length voice list, the narrow popup must still reach the
+  // last voice and let the user turn narration off without reopening it.
+  await page.setViewportSize({width:320,height:700})
+  await button(rail,'Narrate replies').click()
+  await rail.getByRole('button',{name:'Niamh Irish'}).click()
+  await button(rail,'Chat options').click()
+  await button(rail,'Turn off narration').click()
+  assert(!endpoints.includes('/api/narrate'))
+  await page.setViewportSize({width:1280,height:850})
+  await button(rail,'Chat options').click()
   await button(rail,'Narrate replies').click()
   await rail.getByRole('button',{name:'Off Silent'}).click()
   const node=page.locator('svg.diagram .box[aria-label="src/cart.js"]')
@@ -120,9 +132,10 @@ test('native turns share only reviewed context; model decides question, action, 
   await rail.getByText(/AI stopped early/).waitFor()
   assert.deepEqual(requests[5].stylePreferences,['I prefer descriptive names'])
   assert.equal(requests.length,6)
+  await button(rail,'Chat options').click()
   await button(rail,'Memory').click()
   await rail.getByLabel('Use source index only').check()
-  await button(rail,'Memory').click()
+  await button(rail,'Close memory').click()
   const indexed=page.waitForResponse(r=>r.url().endsWith('/api/investigate'))
   await begin('Can we start again?');await indexed
   assert.equal(requests.length,6)

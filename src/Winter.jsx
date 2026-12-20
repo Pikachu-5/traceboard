@@ -42,7 +42,7 @@ export function Winter({children}){
   </preferences.Provider>
 }
 
-export function WinterSettings(){
+export function WinterSettings({inline=false}={}){
   const {snow,amount,height,change}=useContext(preferences)
   const [open,setOpen]=useState(false)
   const root=useRef(null),trigger=useRef(null)
@@ -53,11 +53,11 @@ export function WinterSettings(){
     return ()=>document.removeEventListener('pointerdown',away)
   },[open])
   function close(){setOpen(false);trigger.current?.focus()}
-  return <div className="winter-settings" ref={root} onKeyDown={e=>{
+  return <div className={inline?"winter-settings inline-settings":"winter-settings"} ref={root} onKeyDown={e=>{
     if(e.key==='Escape'&&open){e.stopPropagation();close()}
   }} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}>
     <button type="button" ref={trigger} aria-expanded={open} aria-label="Display settings"
-      title="Snow and chat height" onClick={()=>setOpen(v=>!v)}><Glyph name="snow"/></button>
+      title="Snow and chat height" onClick={()=>setOpen(v=>!v)}><Glyph name="snow"/>{inline&&"Display settings"}</button>
     {open&&<section aria-label="Display settings" className="winter-options">
       <header><h2>Display</h2><button type="button" onClick={close} aria-label="Close display settings"><X/></button></header>
       <SquishSwitch checked={snow} onChange={snow=>change({snow})}>

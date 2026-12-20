@@ -2,12 +2,14 @@
 // No AWS or live credentials: mock the judge redemption and workspace APIs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFile} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {analyze} from '../../server/analyze.js'
 
 const origin='https://traceboard.invalid'
+const dist=process.env.TRACEBOARD_SIGNIN_DIST||'dist'
+const output=process.env.TRACEBOARD_SIGNIN_SCREENSHOTS
 const login='Open your workspace'
 const judgeCase='Enter with a judge code'
 const workspace={...analyze('traceboard',{'src/http.js':'export const open = true'}),hosted:true,snapshotId:'fixture',
@@ -15,6 +17,7 @@ const workspace={...analyze('traceboard',{'src/http.js':'export const open = tru
 const codeFor=(page)=>page.getByLabel('Judge access code',{exact:true})
 
 test('judge entry scrubs invite fragments and opens the real workspace only after redemption',{timeout:75000},async t=>{
+  if(output)await mkdir(output,{recursive:true})
   const browser=await chromium.launch({channel:process.env.TRACEBOARD_BROWSER||(process.platform==='win32'?'msedge':undefined),headless:true})
   t.after(()=>browser.close())
   for(const phone of [false,true]){
@@ -30,7 +33,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
         if(path==='/favicon.ico')return route.fulfill({status:204})
         if(['/', '/demo', '/judge', '/judge/'].includes(path)||/^\/assets\/[\w.-]+\.(?:css|js)$/.test(path)){
           const html=['/', '/demo', '/judge', '/judge/'].includes(path)
-          return route.fulfill({body:await readFile(join('dist',html?'index.html':path.slice(1))),
+          return route.fulfill({body:await readFile(join(dist,html?'index.html':path.slice(1))),
             contentType:html?'text/html':path.endsWith('.css')?'text/css':'text/javascript'})
         }
         assert.equal(req.method(),'POST')
@@ -78,6 +81,7 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
       assert(await judge.isVisible())
       await judge.press('Enter')
       await page.getByRole('heading',{name:'Judge access'}).waitFor()
+      if(output)await page.screenshot({path:join(output,phone?'judge-phone.png':'judge-desktop.png')})
       assert.equal(new URL(page.url()).pathname,'/judge')
       assert(await page.getByRole('button',{name:'Open workspace'}).isDisabled())
       for(const [code,pattern] of [['wrong-code',/invalid or has expired/],['full-invite',/access limit/],['used-allowance',/judge limit reached.*midnight IST/]]){
@@ -110,8 +114,10 @@ test('judge entry scrubs invite fragments and opens the real workspace only afte
       assert.equal(await page.locator('.native-repo').innerText(),'traceboard')
       assert.deepEqual(posts,['wrong-code','full-invite','used-allowance','pass-for-judge'])
       assert.deepEqual(await page.evaluate(()=>Object.values(localStorage).concat(Object.values(sessionStorage)).filter(v=>v.includes('pass-for-judge'))),[])
+      await page.getByRole('button',{name:'Workspace tools'}).click()
       for(const name of ['Open repo','Re-index source','Help: quick tour','Shared board','Memory','Start voice','Narrate replies'])
         assert.equal(await page.getByRole('button',{name,exact:true}).count(),0,name)
+      await page.keyboard.press('Escape')
       await page.getByRole('button',{name:'Judge workspace options'}).click()
       await page.getByRole('dialog',{name:'Judge workspace'}).waitFor()
       await page.getByRole('button',{name:'Keep exploring'}).click()

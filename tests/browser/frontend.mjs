@@ -83,6 +83,7 @@ async function openPage(width=1366,height=820,mock=false) {
 }
 
 async function draw(page,tool,start,end) {
+  if(tool==='Draw box')await button(page,'Workspace tools').click()
   await button(page,tool).click()
   await page.mouse.move(...start)
   await page.mouse.down()
@@ -119,12 +120,15 @@ async function desktop(){
   await page.locator('svg.diagram > rect').waitFor()
   await button(page,'Undo').click()
   assert.equal(await page.locator('svg.diagram > rect').count(),0)
+  await button(page,'Workspace tools').click()
   await button(page,'Redo').click()
+  await page.keyboard.press('Escape')
   await button(page,'Select or move files').click()
   rect=await cart.boundingBox()
   await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2)
   await page.mouse.down();await page.mouse.move(rect.x+rect.width/2+15,rect.y+rect.height/2+9,{steps:6});await page.mouse.up()
   assert((await cart.boundingBox()).x>rect.x+10)
+  await button(page,'Workspace tools').click()
   const svg=await download(page,()=>button(page,'Export SVG').click())
   assert(svg.includes('cart.js')&&!svg.includes('<script'))
   await cart.click()

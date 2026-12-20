@@ -100,6 +100,7 @@ try{
   await check('An edit during a delayed refresh is not silently discarded',async()=>{
     await box(api).click()
     refresh=gate()
+    await button('Workspace tools').click()
     await button('Re-index source').click()
     await refresh.started.promise
     await button('What if?').click()
@@ -116,7 +117,8 @@ try{
     await box(api).click()
     await button('What if?').click()
     await page.getByLabel('Proposed change').selectOption('insert')
-    await button('Compare').click()
+    await page.getByRole('combobox',{name:/^Canvas view:/}).click()
+    await page.getByRole('option',{name:'Compare',exact:true}).click()
     const compare=page.getByRole('group',{name:'Proposed architecture comparison'})
     await compare.waitFor()
     const original=await graph.elementHandle()
@@ -139,6 +141,7 @@ try{
     await sketch.waitFor()
     await button('Undo').click()
     assert.deepEqual([await graph.getAttribute('viewBox'),await sketch.count()],[camera,0])
+    await button('Workspace tools').click()
     await button('Redo').click()
     assert.equal(await graph.getAttribute('viewBox'),camera)
     assert.equal(await sketch.count(),0,'Old approval screen reopened on redo')
@@ -211,6 +214,7 @@ try{
     const handoff=()=>button('Handoff',page.locator('header.top')).click()
     const leave=async()=>{
       await box(isolated).click()
+      await button('Workspace tools').click()
       await button('Nearby files').click()
       await page.getByText('Near isolated.js',{exact:true}).waitFor()
       assert.equal(await box(api).count(),0,'The active layer must exclude the checkpoint cursor')

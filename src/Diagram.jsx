@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react'
-import {flushSync} from 'react-dom'
+import {createPortal,flushSync} from 'react-dom'
 import {ArrowUpRight,CornerUpLeft,Download,Hand,Lasso,Maximize,Minus,MousePointer2,Pencil,Plus,Redo2,Square,Trash2,Type,Undo2,WandSparkles,Waypoints} from 'lucide-react'
 import RepoViews from './RepoViews.jsx'
 import {HeatOverlay,InsightPanel,InsightToggle,useInsights} from './Insights.jsx'
@@ -149,7 +149,7 @@ const toolset=[
 export default function Diagram({
   shelf,insightRuns,
   repo,cursor,open,post,chooseEdge,board,dispatch,setSelection,selection,steps,proposal,plan,
-  actionPlan,lesson,speaker,speakingFocus,onCancelPlan,onOpenSource=open,onSketch,onInkTarget,renderTools,inspectorTab,onRestoreView
+  actionPlan,lesson,speaker,speakingFocus,onCancelPlan,onOpenSource=open,onSketch,onInkTarget,toolsSlot,inspectorTab,onRestoreView
 }) {
   const [raw,setRaw]=useState(null),[error,setError]=useState('')
   const [tool,choose]=useState('inspect'),[pin,movePin]=useState(null)
@@ -309,7 +309,7 @@ export default function Diagram({
   },[hint])
   useEffect(()=>{
     function keys(e){
-      if(e.target.closest?.('input, textarea, select, dialog, [contenteditable]')||document.querySelector('dialog[open]'))return
+      if(document.querySelector('.workspace-tool-menu:popover-open')||e.target.closest?.('input, textarea, select, dialog, [contenteditable]')||document.querySelector('dialog[open]'))return
       if (e.target.closest?.('.inspector,.tree'))return
       if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z') {
         e.preventDefault();dispatch({type:e.shiftKey?'redo':'undo'})
@@ -486,19 +486,49 @@ export default function Diagram({
     if(e.key==='-')zoom(.8)
     if(e.key==='0')fit()
   }
-  const tools=<div className="tools" role="group" aria-label="Drawing tools">
-        {toolset.map(([name,title,Icon])=><button key={name} data-tool={name} data-tip={title+(name==='box'?' (B on a file)':name==='arrow'?' (A on each endpoint)':'')} aria-label={title} aria-pressed={tool===name} onClick={()=>{startArrow(null);live.reset();choose(name);showSketch(false)}}><Icon/></button>)}
-        <i/>
-        <button data-tip="Undo" aria-label="Undo" disabled={!board.past.length} onClick={()=>dispatch({type:'undo'})}><Undo2/></button>
-        <button data-tip="Redo" aria-label="Redo" disabled={!board.future.length} onClick={()=>dispatch({type:'redo'})}><Redo2/></button>
-        <button data-tip="Clear drawings and positions on this layer" aria-label="Reset layer" disabled={!ink.length&&!pins.length} onClick={()=>dispatch({type:'reset'})}><Trash2/></button>
-        <button data-tip="Export visible layer as SVG" aria-label="Export SVG" onClick={exportSvg}><Download/></button>
-      </div>
-  const linkHint=links.some(e=>e.kind==='inferred')
-  return <>
-    <div className="map-head">
-      {renderTools?renderTools(tools):tools}
+  function toolButton([name,title,Icon],primary=false){
+    const caption=({inspect:'Select',pen:'Draw',hand:'Pan',lasso:'Lasso',box:'Box',arrow:'Arrow',label:'Text'})[name]
+    return <button key={name} type="button" data-tool={name} data-tip={primary?title:undefined} aria-label={title} aria-pressed={tool===name}
+      onClick={()=>{startArrow(null);live.reset();choose(name);showSketch(false);if(!primary)closeTools()}}><Icon aria-hidden="true"/><span>{caption}</span></button>
+  }
+  // Layout and camera state belong to the map, even though its secondary
+  // commands share a disclosure with workspace preferences in the header.
+  function closeTools(){
+    toolsSlot?.closest('[popover]')?.hidePopover()
+    document.querySelector('.workspace-tools-trigger')?.focus({preventScroll:true})
+  }
+  const primaryTools=toolset.filter(([name])=>name==='inspect'||name==='pen')
+  const secondaryTools=toolset.filter(t=>!primaryTools.includes(t))
+  const activeExtra=secondaryTools.find(([name])=>name===tool)
+  const tools=<div className="studio-tool-shelf">
+    <div className="tools" role="group" aria-label="Drawing tools">{primaryTools.map(t=>toolButton(t,true))}
+      {board.past.length>0&&<button type="button" data-tip="Undo" aria-label="Undo" onClick={()=>dispatch({type:'undo'})}><Undo2/></button>}
     </div>
+    {activeExtra&&<small className="active-map-tool" role="status">{activeExtra[1]}</small>}
+  </div>
+  const extras=<>
+    <section className="work-tool-group mark-tools" aria-label="Drawing and history">
+      <h2>Drawing</h2>
+      {secondaryTools.map(t=>toolButton(t))}
+      <button type="button" aria-label="Redo" disabled={!board.future.length} onClick={()=>dispatch({type:'redo'})}><Redo2/>Redo</button>
+      <button type="button" aria-label="Reset layer" disabled={!ink.length&&!pins.length} onClick={()=>{
+        if(window.confirm('Clear drawings and file positions on this layer? You can undo this change.')){dispatch({type:'reset'});closeTools()}
+      }}><Trash2/>Clear layer</button>
+    </section>
+    <section className="work-tool-group" aria-label="Map options">
+      <h2>Map</h2>
+      <button type="button" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/>Zoom out</button>
+      <button type="button" aria-label="Zoom in" onClick={()=>zoom(1.25)}><Plus/>Zoom in</button>
+      <span className="work-tool-actions" onClick={closeTools}><InsightToggle state={insights}/></span>
+      {!!extra&&!targets?.length&&<button type="button" aria-pressed={showCross} aria-label="Cross-links" onClick={()=>setShowCross(value=>!value)}><Waypoints/>Cross-links</button>}
+      {focus&&pivot!==focus&&<button type="button" aria-label="Nearby files" onClick={()=>{closeTools();go(focus)}}><Waypoints/>Nearby files</button>}
+      <button type="button" aria-label="Export SVG" onClick={()=>{closeTools();exportSvg()}}><Download/>Export SVG</button>
+    </section>
+  </>
+  const linkHint=links.some(e=>e.kind==='inferred')
+  const mapCount=nodes.length+(graph.total>nodes.length?' of '+graph.total:'')+' '+(grouped?'folders':'files')+' and '+links.length+' '+(links.length===1?'link':'links')+(linkHint?'. Dashed links are inferred.':'')
+  return <>
+    {toolsSlot&&createPortal(extras,toolsSlot)}
     <InsightPanel state={insights} {...{repo,open,shelf}} runs={insightRuns}/>
     <LiveStatus live={live}/>
     {views}
@@ -540,29 +570,23 @@ export default function Diagram({
       if(edge){const ids=[edge.source,edge.target];setSelection(ids,edge);onInkTarget?.(ids,edge)}
     }}/>}
     {(arrowStart||hint)&&<div className="hint" role="status">{arrowStart?'Arrow from '+leaf(arrowStart)+'. Tab to another file and press A, or Escape to cancel.':hint}</div>}
-    <div className="map-bottom">
-      <div className="scope">
+    <div className="board-footer"><div className="map-head">{tools}</div><div className="map-bottom">
+      <div className="scope" title={mapCount}>
         <span title={pivot||scope||repo.name}>{pivot?focus||guide?'Near '+leaf(pivot):'Neighborhood':scope||'Overview'}</span>
-        <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} and {links.length} {links.length===1?'link':'links'}{linkHint?'. Dashed links are inferred.':''}</small>
+        <small>{mapCount}</small>
       </div>
       <div className="map-actions">
         <LiveJoin live={live}/>
-        <InsightToggle state={insights}/>
-        {!!extra&&!targets?.length&&<button type="button" aria-pressed={showCross} aria-label="Cross-links" data-tip="Show references between neighboring files" onClick={()=>setShowCross(value=>!value)}>
-          <Waypoints/>{showCross?'Hide cross-links':extra+' cross-links'}
-        </button>}
         {(scope||pivot)&&<button aria-label="Overview" data-tip="Return to the repository overview" onClick={()=>expand(null)}><CornerUpLeft/>Overview</button>}
-        {focus&&pivot!==focus&&<button aria-label="Nearby files" data-tip="Focus on nearby files" onClick={()=>go(focus)}><Waypoints/>Nearby files</button>}
+
         {ink.length>0&&!grouped&&supports(repo,'sketch')&&<button onClick={()=>showSketch(!sketch)}><WandSparkles/>Interpret ink</button>}
       </div>
       {proposal&&<button className="proposal-tag" title={proposal.alternative||proposal.title} onClick={plan}>
         {proposal.operation==='remove'?'Remove link':proposal.operation==='insert'?'Insert step':'Proposed edit'}: {leaf(proposal.id)}
       </button>}
       <div className="tools zoom">
-        <button data-tip="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>
         <button data-tip="Fit diagram" aria-label="Fit diagram" onClick={fit}><Maximize/>{Math.round(view.k*100)}%</button>
-        <button data-tip="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.25)}><Plus/></button>
       </div>
-    </div>
+    </div></div>
   </>
 }

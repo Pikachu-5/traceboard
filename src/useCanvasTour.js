@@ -182,7 +182,7 @@ export function useCanvasTour({
   },[restored])
   useEffect(()=>{
     function key(e) {
-      if (guide?.playing&&e.key==='Escape'&&!document.querySelector('dialog[open]')) stop()
+      if (guide?.playing&&e.key==='Escape'&&!document.querySelector('dialog[open],.workspace-tool-menu:popover-open')) stop()
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)

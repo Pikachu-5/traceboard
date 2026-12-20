@@ -15,7 +15,7 @@ export function useInsights(repo,graph,runs=[]) {
   const trigger=useRef(null)
   useEffect(()=>{if (mode==='runtime') setFilter('')},[run])
   function select(name) {choose(name); enable(true); setFilter('')}
-  function close() {show(false);trigger.current?.focus()}
+  function close() {show(false);const el=trigger.current; (el?.checkVisibility()?el:document.querySelector('.workspace-tools-trigger'))?.focus({preventScroll:true})}
   function toggle() {if (shown) close();else {show(true);enable(true)}}
   const layer=useMemo(()=>{
     if (!enabled) return null

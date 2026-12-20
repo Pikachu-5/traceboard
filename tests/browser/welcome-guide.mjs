@@ -10,8 +10,8 @@ import {hostedFixture} from '../../server/tests/hostedFixture.js'
 const hosted=process.argv.includes('--hosted')
 const modelOff={TRACEBOARD_BEDROCK:'0',TRACEBOARD_RUNNER:'0',TRACEBOARD_FIXTURE_RUNNER:'0',TRACEBOARD_GUIDE:'1'}
 const intro=p=>p.locator('dialog.welcome-guide')
-const help=p=>p.getByRole('button',{name:'Help: quick tour',exact:true})
-async function reopen(p){await help(p).click()}
+const workspaceTools=p=>p.locator('.workspace-tools-trigger')
+async function reopen(p){await workspaceTools(p).click();await p.getByRole('button',{name:'Help: quick tour',exact:true}).click()}
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const file=process.env.TRACEBOARD_GUIDE_SCREENSHOTS
 async function capture(p,name){if(file)await p.screenshot({path:join(file,name+'.png')})}
@@ -59,7 +59,7 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     })
     const claim=hosted?page.waitForResponse(r=>r.url().endsWith('/api/welcome/claim')):null
     await page.goto(origin)
-    await help(page).waitFor()
+    await workspaceTools(page).waitFor()
     return {page,claim}
   }
   if(hosted){
@@ -107,13 +107,13 @@ test(hosted?'hosted guide claims only once across independent account sessions':
   await intro(page).waitFor({state:'hidden'})
   await page.waitForFunction(()=>document.activeElement.matches('[data-orientation-start]'))
   await page.reload()
-  await help(page).waitFor()
+  await workspaceTools(page).waitFor()
   await intro(page).waitFor({state:'hidden'})
   await reopen(page)
   await intro(page).waitFor({state:'visible'})
   await page.keyboard.press('Escape')
   await intro(page).waitFor({state:'hidden'})
-  assert(await page.evaluate(()=>document.activeElement.matches('[aria-label="Help: quick tour"]')))
+  assert(await page.evaluate(()=>document.activeElement.matches('[aria-label="Workspace tools"]')))
   // A new profile is independent, including at the narrow app breakpoint.
   const {page:phone}=await open(undefined,{width:320,height:568})
   await intro(phone).waitFor({state:'visible'})

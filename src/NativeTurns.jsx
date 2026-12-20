@@ -31,7 +31,10 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
   setGuideSpeaker,onOpenSource,onPlan,onResult,onReviewDiff,onVoice,onInterrupt,onClearSelection,handoffRequest=0}){
   const [expanded,setExpanded]=useState(true)
   const judge=repo.capabilities?.judgeGuest===true
-  const memoryRoot=useRef(null),memoryToggle=useRef(null)
+  const memoryRoot=useRef(null),toolsToggle=useRef(null),modeHint=React.useId()
+  const [replacement,setReplacement]=useState(null)
+  const keepDraft=useRef(null)
+  useLayoutEffect(()=>{if(replacement)keepDraft.current?.focus({preventScroll:true})},[replacement])
   const [draft,setDraft]=useState(''),[turns,setTurns]=useState([])
   const [busy,setBusy]=useState(''),[error,setError]=useState('')
   const field=useRef(null),scroller=useRef(null),run=useRef(null),nearBottom=useRef(true),lastVoice=useRef(null)
@@ -71,11 +74,12 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
   }
   useEffect(()=>{
     if(!showLearning)return
+    memoryRoot.current?.querySelector('button')?.focus({preventScroll:true})
     function away(e){
-      if(!memoryRoot.current?.contains(e.target)&&!memoryToggle.current?.contains(e.target))setShowLearning(false)
+      if(!memoryRoot.current?.contains(e.target))setShowLearning(false)
     }
     function escape(e){
-      if(e.key==='Escape'){e.stopPropagation();setShowLearning(false);memoryToggle.current?.focus()}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setShowLearning(false);toolsToggle.current?.focus()}
     }
     document.addEventListener('pointerdown',away)
     document.addEventListener('keydown',escape,true)
@@ -97,7 +101,7 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
   }
   useLayoutEffect(()=>{stop();setError('');if(covered)setReportOpen(null)},[scope,cancelToken,covered])
   useLayoutEffect(()=>{
-    setExpanded(true);setShowLearning(false);setLocalOnly(false);setRecall(true);setStyles([]);setTurns([]);setReport(null);setReportOpen(null);setDraft('')
+    setExpanded(true);setShowLearning(false);setLocalOnly(false);setRecall(true);setStyles([]);setTurns([]);setReport(null);setReportOpen(null);setDraft('');setReplacement(null)
   },[revision])
   useEffect(()=>{
     if(lastHandoff.current===handoffRequest)return
@@ -110,7 +114,7 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
   useLayoutEffect(()=>()=>{run.current?.controller.abort();run.current=null},[])
   useEffect(()=>{
     if(!incoming?.token)return
-    stop();if(incoming.text)setDraft(incoming.text.slice(0,1200));if(!covered)field.current?.focus()
+    stop();setReplacement(null);if(incoming.text)setDraft(incoming.text.slice(0,1200));if(!covered)field.current?.focus()
   },[incoming?.token])
   useEffect(()=>{
     if(!voiceTurn?.token||lastVoice.current===voiceTurn.token||!voiceTurn.result)return
@@ -123,10 +127,11 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
     const el=scroller.current
     if(turns.length&&nearBottom.current&&el)el.scrollTop=el.scrollHeight
   },[turns,busy])
-  function edit(text){
-    if(draft.trim()&&draft!==text&&!confirm('Replace your unsent message with this question?'))return
+  function edit(text,confirmed=false){
+    if(!confirmed&&draft.trim()&&draft!==text){setReplacement(text);return}
+    setReplacement(null)
     setDraft(text);setError('')
-    requestAnimationFrame(()=>field.current?.focus())
+    field.current?.focus({preventScroll:true})
   }
   function contextFor(q,options={}){
     const f=options.focus||focus,sel=options.selection||selection,packs=prepareExcerpts(repo,f,sel,q)
@@ -147,7 +152,12 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
     const id=crypto.randomUUID(),controller=new AbortController()
     cancelAudio.current?.()
     const memoryEpoch=epoch.current
-    run.current={id,controller,model};nearBottom.current=true;if(draft.trim()===q)setDraft('');setBusy(model?'model':'index')
+    // Starting a turn removes the introductory button (or disables Send).
+    // Keep keyboard users in the composer, without opening a touch keyboard
+    // when someone taps the walkthrough to watch the board.
+    const trigger=document.activeElement
+    if(trigger?.matches('button:focus-visible')&&trigger.closest('.ntv-foot'))field.current?.focus({preventScroll:true})
+    run.current={id,controller,model};nearBottom.current=true;setReplacement(null);if(draft.trim()===q)setDraft('');setBusy(model?'model':'index')
     remember({id,ask:q,status:'pending',model,text:'',steps:[]})
     try{
       let wire,fallback=false
@@ -222,8 +232,8 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
   </button>
   return <section className="ntv" aria-label="Canvas conversation" data-expanded={expanded||undefined} data-replies={!!turns.length||undefined}>
     <h2 className="ntv-sr">Chat</h2>
-    {showLearning&&<section ref={memoryRoot} className="ntv-learn-panel" aria-label="Repository memory"><header><h3>Conversation</h3>
-      <button type="button" aria-label="Close memory" onClick={()=>{setShowLearning(false);memoryToggle.current.focus()}}><X/></button></header>
+    {showLearning&&<section ref={memoryRoot} className="ntv-learn-panel" aria-label="Repository memory"><header><h3>Repository memory</h3>
+      <button type="button" aria-label="Close memory" onClick={()=>{setShowLearning(false);toolsToggle.current?.focus()}}><X/></button></header>
       {supports(repo,'text')&&<>
         <label><input type="checkbox" checked={localOnly} onChange={e=>{stop(true);setLocalOnly(e.target.checked)}}/> Use source index only</label>
         <label><input type="checkbox" checked={recall} onChange={e=>{setRecall(e.target.checked);setStyles([])}}/> Remember two recent turns and coding preferences</label>
@@ -249,23 +259,32 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
       </article>)}
     </div>
     <div className="ntv-foot">
-      {!turns.length&&expanded&&!sourceOpen&&<AgentRelay routes={routes}/>}
+      {!turns.length&&expanded&&!sourceOpen&&<AgentRelay route={routes.find(r=>r.primary)}/>}
       {error&&<p role="alert" className="ntv-error">{error}</p>}
+      {replacement&&<div className="ntv-replace" role="group" aria-label="Replace your unsent message?" onKeyDown={e=>{
+        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setReplacement(null);field.current?.focus()}
+      }}><span>Replace your unsent message?</span><button type="button" ref={keepDraft} onClick={()=>{setReplacement(null);field.current?.focus()}}>Keep draft</button>
+        <button type="button" onClick={()=>edit(replacement,true)}>Replace draft</button></div>}
       {selected.length>0&&<div className="ntv-selection">
         <Glyph name="source"/><span title={selected.join(', ')}>{sourceOpen?(repo.files[file]?'Line '+focus.line+' selected':'File selected'):file?file+':'+focus.line:brief(selected[0])}</span>
         {selected.length>1&&<strong>+{selected.length-1}</strong>}
         <button type="button" onClick={onClearSelection} aria-label="Clear selection">Clear</button>
       </div>}
-      <PromptBar {...{repo,field,commands,draft,controls}} setDraft={value=>{setDraft(value);setError('')}} submit={ask}
+      <PromptBar {...{repo,field,commands,draft,controls,toolsToggle,modeHint}} suggestions={routes.filter(r=>!r.primary)}
+        settings={!judge?closeTools=><>
+          <button type="button" onClick={()=>{closeTools();setShowLearning(true)}}><Glyph name="memory"/>Memory</button>
+          {ai&&<VoicePicker voices={repo.capabilities?.voices} value={voice} choose={selectVoice}/>}
+        </>:null} setDraft={value=>{setDraft(value);setReplacement(null);setError('')}} submit={ask}
         cancel={()=>busy?stop(true):onClearSelection()} placeholder={selected.length?'Ask about '+(selected.length>1?'these files':sourceOpen?'this code':brief(selected[0]))+'…':turns.length?'Ask a follow-up…':'Ask about the repo…'}>
         <div className="ntv-row"><div>
-          {!judge&&<button type="button" ref={memoryToggle} aria-label="Memory" title="Repository memory" className="ntv-learn-toggle" aria-expanded={showLearning} onClick={()=>setShowLearning(v=>!v)}><Glyph name="memory"/></button>}{!ai&&<small title="AI is off. Answers use indexed source links."><Glyph name="repository"/>Source index</small>}{!judge&&ai&&<VoicePicker voices={repo.capabilities?.voices} value={voice} choose={selectVoice}/>}{!judge&&onVoice&&!localOnly&&supports(repo,'voice')&&<button disabled={covered} aria-label="Start voice" title="Start voice with the current source context" type="button" onClick={onVoice}><Mic size={16}/></button>}
+          {!judge&&voice&&<button type="button" aria-label="Turn off narration" title={'Turn off '+(voice==='device'?'device':voice)+' narration'} onClick={()=>selectVoice('')}><Volume2 size={16}/></button>}
+          {!judge&&onVoice&&!localOnly&&supports(repo,'voice')&&<button disabled={covered} aria-label="Start voice" title="Start voice with the current source context" type="button" onClick={onVoice}><Mic size={16}/></button>}
           {busy&&<button className="ntv-stop" aria-label="Stop" title="Stop response" type="button" onClick={()=>stop(true)}><Square size={12}/>Stop</button>}
         </div>
           <button className="ntv-submit" aria-label="Send message" title={ai?'Send with relevant source excerpts':'Look up in source index'} disabled={!draft.trim()||!!covered} type="submit"><FoldSend status={turns.at(-1)?.status||'idle'}/></button></div>
       </PromptBar>
-      {repo.judgeLimit?<p className="ntv-notice" role="status">{repo.judgeLimit} You can still ask the source index, inspect citations and draw.</p>:
-        <div className="ntv-hint">{ai?'Bedrock uses relevant code excerpts.':'AI is off. Answers use indexed source links.'}</div>}
+      {repo.judgeLimit?<p id={modeHint} className="ntv-notice" role="status">{repo.judgeLimit} You can still ask the source index, inspect citations and draw.</p>:
+        <div id={modeHint} className="ntv-hint">{ai?'Bedrock uses relevant code excerpts.':'Source index only. No AI requests.'}</div>}
       <span className="ntv-sr" role="status">{busy?'Working':turns.length?'Turn '+turns.length+': '+turns.at(-1).status:''}</span>
     </div>
     {reportOpen&&<GeneratedHandoff {...{repo,post,report}} initial={reportOpen} onReport={setReport} onSource={onOpenSource} onClose={()=>setReportOpen(null)}/>}
