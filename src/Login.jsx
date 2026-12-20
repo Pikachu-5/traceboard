@@ -1,18 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,FileCode2} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
+import Alpine from './art/Alpine.jsx'
+import BlurText from './micro/BlurText.jsx'
 import {BoardBrand,beginBrandArrival} from './BoardBrand.jsx'
-
-function ExampleTrail(){
-  return <figure className="tb-auth-preview" aria-labelledby="tb-preview-title">
-    <div className="tb-trail-page">
-      <h2 id="tb-preview-title">Where does an order get its total?</h2>
-      <div className="tb-auth-citation"><FileCode2 aria-hidden="true"/><code>src/order.ts:3</code></div>
-      <pre className="tb-auth-code"><code><span>2</span>export function place(x, y) {'{'}{'\n'}<mark><span>3</span>  return sum(x, y)</mark>{'\n'}<span>4</span>{'}'}</code></pre>
-      <div className="tb-auth-receipt"><Check aria-hidden="true"/><span>Source pinned to handoff</span></div>
-    </div>
-    <figcaption>Example walkthrough · no project data</figcaption>
-  </figure>
-}
 
 export default function Login({post,onSuccess}){
   const [user,setUser]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(''),[issue,setIssue]=useState('')
@@ -34,7 +24,7 @@ export default function Login({post,onSuccess}){
     <div className="tb-auth-sheet">
       <section className="tb-auth-entry" aria-labelledby="tb-auth-title">
         <BoardBrand signIn brandRef={brand}/>
-        <h1 id="tb-auth-title">{session?'Set your password':'Open your workspace'}</h1>
+        <h1 id="tb-auth-title"><BlurText text={session?'Set your password':'Open your workspace'}/></h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Sign in with the email from your workspace invitation.'}</p>
         <form onSubmit={submit} aria-busy={busy}>
           {!session&&<label htmlFor="tb-auth-email">Email<input id="tb-auth-email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={user} onChange={e=>setUser(e.target.value)}/></label>}
@@ -45,7 +35,10 @@ export default function Login({post,onSuccess}){
           <button type="submit" disabled={busy} className="tb-auth-submit">{busy?(session?'Setting password…':'Signing in…'):(session?'Set password':'Sign in')}<ArrowRight aria-hidden="true"/></button>
         </form>
       </section>
-      <ExampleTrail/>
+      <aside className="tb-auth-preview">
+        <Alpine/>
+        <div><h2>Follow the code.</h2><p>Map a repository, trace a question back to its source, and leave the next engineer a path to follow.</p></div>
+      </aside>
     </div>
   </main>
 }

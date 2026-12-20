@@ -94,6 +94,11 @@ test(hosted?'hosted guide claims only once across independent account sessions':
     await page.keyboard.press('Tab')
     assert(await page.evaluate(()=>document.querySelector('.welcome-guide').contains(document.activeElement)))
   }
+  const chapters=intro(page).getByRole('group',{name:'Tour chapters'}).getByRole('button')
+  await chapters.nth(2).click()
+  assert.equal(await chapters.nth(2).getAttribute('aria-current'),'step')
+  await chapters.nth(0).press('Enter')
+  assert.equal(await chapters.nth(0).getAttribute('aria-current'),'step')
   await button(intro(page),'Next').click()
   await intro(page).getByRole('heading',{name:'Find your first file'}).waitFor()
   await button(intro(page),'Back').click()

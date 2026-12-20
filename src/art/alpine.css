@@ -1,0 +1,9 @@
+.alpine{position:relative;overflow:hidden;isolation:isolate;background:var(--night);aspect-ratio:3;flex:none}
+.alpine svg{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .alpine .cable-car{transition:transform 1s cubic-bezier(.34,0,.16,1)}
+  .alpine .cabin{animation:park 1.2s ease-out}
+  .alpine:hover .cabin{animation:swing 1.6s ease-in-out}
+}
+@keyframes park{from{transform:translate(-80px,12px) rotate(-6deg)}75%{transform:rotate(3deg)}}
+@keyframes swing{25%{transform:rotate(-5deg)}55%{transform:rotate(4deg)}80%{transform:rotate(-2deg)}}
