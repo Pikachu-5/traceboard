@@ -1,5 +1,6 @@
 import React from 'react'
 import {Focus,Play,RotateCcw,SkipForward,Square,Undo2,X} from 'lucide-react'
+import {MentorInk} from './MentorInk.jsx'
 import {leaf} from './workspace.js'
 import {center} from './board.js'
 
@@ -33,7 +34,7 @@ export function CanvasGuide({tour,ready}) {
     {error&&<div className="guide-error" role="alert">{error}
       <button aria-label="Dismiss walkthrough error" onClick={dismiss}><X/></button>
     </div>}
-    {guide&&<div className="guide" role="group" aria-label="Canvas walkthrough">
+    {guide&&<div className={guide.mentor?"guide mentor-guide":"guide"} role="group" aria-label="Canvas walkthrough">
       <div className="guide-summary">
         <strong aria-label="Action number">{Math.max(0,guide.index+1)} / {guide.plan.actions.length}</strong>
         <span key={guide.index} className="guide-caption" role="status" aria-atomic="true" title={caption}>{caption}</span>
@@ -116,7 +117,8 @@ export function GuideOverlay({overlay,nodes}) {
       return n&&<ellipse className="ai-circle" key={id} cx={n.x+n.width/2} cy={n.y+n.height/2}
         rx={n.width*.54+8} ry={n.height/2+11} stroke="#ffbe88" strokeWidth="3" fill="none" pathLength="1"/>
     })}
-    {overlay.notes.map(({id,text})=>{
+    <MentorInk nodes={nodes} overlay={overlay}/>
+    {overlay.notes.filter(note=>!overlay.writings?.some(w=>w.id===note.id)).map(({id,text})=>{
       const n=lookup.get(id)
       if (!n) return null
       const width=n.width+12,limit=Math.max(9,Math.floor((width-12)/6.1))

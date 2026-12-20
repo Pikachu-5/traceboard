@@ -180,7 +180,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
     if(actionPlan)cancelPlan()
   }
   function publishNativePlan(next,steps){
-    setLesson(next&&steps?{plan:next,steps}:null);setActionPlan(next)
+    setLesson(next&&steps?{plan:next,steps,mentor:true}:null);setActionPlan(next)
     if(!next){setOverlay(false);window.dispatchEvent(new Event('traceboard:clear-guide'))}
     else setOverlay(true)
   }

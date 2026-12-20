@@ -1,10 +1,17 @@
 // This schema runs on the server and again at the rendering boundary. No
 // strings become selectors, function names, HTML or executable instructions.
 export const canvasViews = Object.freeze(['architecture','flow','dependencies','sequence','impact','compare'])
+export const conceptShapes = Object.freeze(['database','service','queue','client'])
+// Only short single-line labels pass into the ink engine. Coordinates, SVG,
+// code, URLs, controls and style never come from the model.
+export function isInkText(value,limit) {
+  return typeof value==='string' && !!value.trim() && value.length<=limit && value.isWellFormed() &&
+    !/[<>\p{Cc}\p{Cf}\u2028\u2029]/u.test(value) && !/(?:\w+:\/\/|\b(?:javascript|data):|\bwww\.)/i.test(value)
+}
 export const maxActions = 32
 const fields = {
   focus:['id'], highlight:['ids'], dim:['ids'], expand:['id'], collapse:[],
-  trace:['ids'], annotate:['id'], circle:['id'], connect:['source','target'],
+  drawConcept:['id','shape'], writeNote:['id'], trace:['ids'], annotate:['id'], circle:['id'], connect:['source','target'],
   openSource:['id','line'], switchView:['view'], compare:[], restore:[]
 }
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o)
@@ -31,6 +38,7 @@ export function validateActionPlan(repo,plan) {
     for (const key of fields[a.type]) {
       const value=a[key]
       switch(key) {
+        case 'shape': check(conceptShapes.includes(value),'Unsupported concept shape.'); break
         case 'view':
           check(canvasViews.includes(value),'Unknown repository view.')
           break
@@ -51,6 +59,9 @@ export function validateActionPlan(repo,plan) {
       }
       out[key]=Array.isArray(value)?[...value]:value
     }
+    if (a.type==='drawConcept'||a.type==='writeNote') {
+      check(isInkText(a.text,a.type==='drawConcept'?28:84),'Expected a short, plain ink label.')
+    }
     if (a.type==='connect') check(a.source!==a.target,'A proposal needs two different files.')
     if (a.type==='annotate'||Object.hasOwn(a,'text')) {
       check(typeof a.text==='string' && a.text.trim() && a.text.length<=240 &&
@@ -69,7 +80,7 @@ export const actionTargets = action => action?.ids || (action?.id?[action.id]:
 // Overlay and human pins/ink have independent histories. Never turn a
 // suggested connection into an indexed dependency.
 export const blankOverlay = () => ({
-  focus:null,highlight:[],dim:[],trace:[],notes:[],circles:[],connections:[]
+  focus:null,highlight:[],dim:[],trace:[],notes:[],circles:[],connections:[],concepts:[],writings:[]
 })
 export function projectAction(state,action) {
   const {type,id,ids,source,target}=action
@@ -80,6 +91,8 @@ export function projectAction(state,action) {
     case 'trace': return {...state,trace:ids,focus:ids[0],dim:state.dim.filter(x=>!ids.includes(x))}
     case 'highlight': return {...state,highlight:ids,dim:state.dim.filter(x=>!ids.includes(x))}
     case 'dim': return {...state,dim:ids}
+    case 'drawConcept': return {...state,concepts:[...state.concepts.filter(c=>c.id!==id||c.shape!==action.shape),action]}
+    case 'writeNote': return {...state,writings:[...state.writings.filter(c=>c.id!==id),action]}
     case 'circle': return {...state,circles:[...new Set([...state.circles,id])]}
     case 'annotate': return {...state,notes:[...state.notes.filter(x=>x.id!==id),action]}
     case 'connect': return {...state,connections:[

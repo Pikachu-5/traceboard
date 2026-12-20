@@ -75,7 +75,7 @@ export function groundedPlan(repo,packs,steps,question,raw,links) {
   }
   check(Array.isArray(raw)&&raw.length>0&&raw.length<=12)
   const actions=raw.map(a=>{
-    check(allowed(a,['type','id','ids','source','target','text','view','line'])&&typeof a.type==='string')
+    check(allowed(a,['type','id','ids','source','target','text','view','line','shape'])&&typeof a.type==='string')
     // Ergo sometimes emits one highlight per file with a singular id.
     // Treat it as a one-element selection before resolving reviewed keys.
     // Never guess between conflicting targets or manufacture a trace.
@@ -84,6 +84,7 @@ export function groundedPlan(repo,packs,steps,question,raw,links) {
       const {id,...rest}=a
       a={...rest,ids:[id]}
     }
+    if (a.type==='drawConcept'||a.type==='writeNote') check(steps.some(s=>s.evidence===a.id))
     const action={...a}
     for (const k of ['id','source','target']) if (Object.hasOwn(a,k)) action[k]=resolve(a[k]).id
     if (Object.hasOwn(a,'ids')) {

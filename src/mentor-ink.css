@@ -1,0 +1,23 @@
+.mentor-stroke{fill:none;stroke:#155347;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0;animation:mentor-write .3s ease-out var(--pen-wait,0ms) backwards}
+.mentor-glyph{stroke-width:2.15;animation-duration:.46s}
+.mentor-letter{stroke-width:1.08}
+.mentor-thread{stroke:#59897b;stroke-width:1.8;stroke-dasharray:3 4;stroke-linecap:round}
+.mentor-unicode{font-family:"Segoe Print","Bradley Hand",system-ui,sans-serif}
+.guide.mentor-guide .guide-caption{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.guide.mentor-guide .guide-summary{flex:0 0 auto}
+.native-workbench .board .guide.mentor-guide{width:fit-content;max-width:100%;flex-flow:row wrap;justify-content:center}
+@keyframes mentor-write{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.mentor-stroke{animation:none}}
+
+
+/* On the native night canvas the pen writes directly onto the scene; no
+   label box or caption banner. Other hosts retain a light contrast wash. */
+.native-workbench .diagram .mentor-paper{fill:transparent}
+.native-workbench .diagram .mentor-key{fill:#b4efd9;paint-order:stroke;stroke:#241e31;stroke-width:2.7}
+.native-workbench .diagram .mentor-glyph{stroke:#a4f0d6}
+.native-workbench .diagram .mentor-letter{stroke:#fff3d9}
+.native-workbench .diagram .mentor-unicode{fill:#fff3d9}
+.native-workbench .diagram .mentor-ink .mentor-glyph,.native-workbench .diagram .mentor-ink .mentor-letter,.native-workbench .diagram .mentor-unicode{filter:drop-shadow(0 1px 1px #201728)}
+.native-workbench .diagram .mentor-thread{stroke:#a3ddc6}
+.mentor-sweep{stroke-dasharray:1;animation:mentor-write .8s ease-out var(--pen-wait,0ms) backwards}
+@media(prefers-reduced-motion:reduce){.mentor-sweep{animation:none}}

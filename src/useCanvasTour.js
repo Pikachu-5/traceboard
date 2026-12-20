@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {lessonCues,narrate} from './lesson.js'
+import {frameMentorInk,layoutMentorInk,planMentorCue} from './mentorInkLayout.js'
 import {initialCamera} from './board.js'
 import {layerName} from './workspace.js'
 import {actionTargets,blankOverlay,frameTargets,projectAction,validateActionPlan} from './canvasActions.js'
@@ -44,7 +45,7 @@ export function useBoardCamera(svg,raw,pose,dispatch) {
     }
     current.frame=requestAnimationFrame(tick)
   }
-  return {set,fly,freeze}
+  return {set,fly,freeze,viewport:()=>svg.current?.getBoundingClientRect()}
 }
 
 // The guide never writes to the ink or pin arrays. Its undo stack stores
@@ -105,7 +106,8 @@ export function useCanvasTour({
     const targets=[...new Set(plan.actions.flatMap(actionTargets))].slice(0,12)
     if(!replay&&lesson)follow(true)
     const cues=replay?guide.cues:lessonCues(plan.actions,lesson?.steps)
-    update({plan,cues,index:-1,overlay:blankOverlay(),targets:following||lesson?targets:[],playing:true})
+    const cueSteps=replay?guide.cueSteps:lesson?.steps
+    update({plan,cues,cueSteps,mentor:replay?guide.mentor:!!lesson?.mentor,index:-1,overlay:blankOverlay(),targets:following||lesson?targets:[],playing:true})
   }
   function advance(manual=false) {
     if (!guide||guide.index>=guide.plan.actions.length-1) return
@@ -114,7 +116,9 @@ export function useCanvasTour({
     const {type,id,line}=action
     const ids=actionTargets(action)
     let targets=guide.targets
-    const overlay=projectAction(guide.overlay,action)
+    let overlay=projectAction(guide.overlay,action)
+    const note=planMentorCue(guide,index)
+    if (note) overlay=projectAction(overlay,note)
     if (following) {
       if (ids.some(x=>!targets.includes(x))) targets=[...new Set([...ids,...targets])].slice(0,12)
       if (type==='switchView'||type==='compare') {
@@ -216,7 +220,10 @@ export function useTourTiming(tour,graph,ready,controls) {
     // connection, then show the whole neighborhood on the closing highlight.
     const overview=guide.action.type==='highlight'&&graph.nodes.some(n=>n.kind==='hub'&&targets.includes(n.id))
       &&!graph.nodes.some(n=>n.pinned)
-    const next=overview?initialCamera():frameTargets(graph,targets,guide.action.type==='connect'?245:144)
+    const ink=layoutMentorInk(graph.nodes,guide.overlay).filter(item=>targets.includes(item.id))
+    // Frame both a real file and its explanatory ink, including at phone sizes.
+    const scene=ink.length?{...graph,nodes:[...graph.nodes,...ink]}:graph
+    const next=ink.length&&frameMentorInk(scene,targets,controls.viewport()) || (overview?initialCamera():frameTargets(scene,targets,guide.action.type==='connect'?245:144))
     if (next) controls.fly(next)
   },[guide?.action,following,ready,graph?.layoutKey])
 }
