@@ -5,6 +5,7 @@
 !package.json
 !package-lock.json
 !index.html
+!vite.config.js
 !Dockerfile
 # Keep local credentials and private fixtures out of nested source trees.
 **/.env*
