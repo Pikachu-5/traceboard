@@ -26,12 +26,14 @@
 .source-nav svg {width:15px;height:15px}
 .source-view .source-code {
   background:var(--source-bg);color:var(--source-ink);
+  /* A shared track pins every gutter when a long row scrolls. */
+  display:grid;grid-template-columns:minmax(max-content,1fr);grid-auto-rows:max-content;align-content:start;
   min-width:0;max-width:100%;margin:0;scrollbar-color:var(--source-gutter-text) var(--source-bg);
   font:13px/24px Consolas,"Cascadia Code",var(--mono),monospace;tab-size:4;
 }
 .source-view[data-mode=peek] {flex:0 1 auto;overflow:auto;overscroll-behavior:contain}
 .source-view[data-mode=peek]>.source-code[role=region] {flex:none;min-height:0}
-.source-view .source-code>div {line-height:24px}
+.source-view .source-code>div {min-width:0;width:auto;line-height:24px}
 .source-view .source-code>div>code {font:inherit;color:inherit;background:transparent;padding:0;border-radius:0}
 .source-view .source-code>div:hover {background:var(--source-hover)}
 .source-view .source-code>div.current {background:var(--source-line)}
@@ -45,7 +47,7 @@
 .source-view .source-code>div>button:focus-visible,.source-view .source-code:focus-visible {
   outline:2px solid var(--source-active);outline-offset:-2px
 }
-.source-view .source-code button.more {color:var(--source-active)}
+.source-view .source-code button.more {justify-self:start;color:var(--source-active)}
 .source-view .source-code .source-token-keyword {color:#c586c0}
 .source-view .source-code .source-token-string {color:#ce9178}
 .source-view .source-code .source-token-number {color:#b5cea8}

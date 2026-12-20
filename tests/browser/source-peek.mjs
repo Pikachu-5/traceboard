@@ -82,6 +82,17 @@ test('one file title and eight real source lines on desktop and narrow screens',
       const view=await source.boundingBox(),stage=await page.locator('.native-stage').boundingBox()
       assert(view.height<stage.height-30,'peek should leave the map visible')
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+      if(width===320){
+        const guttersStayPut=await code.evaluate(el=>{
+          el.scrollLeft=el.scrollWidth
+          const at=el.getBoundingClientRect().left+el.clientLeft
+          const aligned=el.scrollLeft>0&&[...el.querySelectorAll(':scope > div > button')].every(button=>
+            Math.abs(at-button.getBoundingClientRect().left)<1)
+          el.scrollLeft=0
+          return aligned
+        })
+        assert(guttersStayPut,'all line numbers remain pinned when the code scrolls sideways')
+      }
       if(process.env.TRACEBOARD_PEEK_SCREENSHOTS){
         await mkdir(process.env.TRACEBOARD_PEEK_SCREENSHOTS,{recursive:true})
         await page.mouse.move(1,1)
