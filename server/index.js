@@ -196,9 +196,10 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
       return
     }
     try {
-      if (!['GET','HEAD'].includes(req.method) || path !== '/' && !/^\/assets\/[\w-]+\.(js|css)$/.test(path)) throw Error()
-      const data=await readFile(path === '/' ? 'dist/index.html' : 'dist'+path)
-      res.setHeader('Content-Type',path === '/' ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css')
+      const html=path==='/' || path==='/demo' || path==='/demo/'
+      if (!['GET','HEAD'].includes(req.method) || !html && !/^\/assets\/[\w-]+\.(js|css)$/.test(path)) throw Error()
+      const data=await readFile(html ? 'dist/index.html' : 'dist'+path)
+      res.setHeader('Content-Type',html ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css')
       res.end(data)
     } catch { res.writeHead(404).end() }
   })

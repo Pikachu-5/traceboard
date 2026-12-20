@@ -11,7 +11,7 @@ import {analyze} from '../../server/analyze.js'
 const output=process.env.TRACEBOARD_SIGNIN_SCREENSHOTS
 const dist=process.env.TRACEBOARD_SIGNIN_DIST||'dist'
 const origin='https://invitation.invalid'
-const example={...analyze('receipt',{'src/order.ts':'export const accepted = true'}),capabilities:{welcomeGuide:false}}
+const example={...analyze('receipt',{'src/order.ts':'export const accepted = true'}),capabilities:{welcomeGuide:false,text:true}}
 
 test('invitation, challenge, failure, responsive form and logo docking',{timeout:60000},async t=>{
   if(output)await mkdir(output,{recursive:true})
@@ -85,6 +85,16 @@ test('invitation, challenge, failure, responsive form and logo docking',{timeout
       }
       assert.deepEqual(payloads.map(b=>b.session),['','','fake-challenge'])
       assert(payloads.every(b=>b.user==='owner@example.invalid'))
+      await page.getByRole('button',{name:'Memory',exact:true}).click()
+      const check=page.getByRole('checkbox',{name:'Use source index only'})
+      await check.focus()
+      const before=await check.isChecked()
+      await check.press('Space')
+      assert.notEqual(await check.isChecked(),before,'native Space toggles the styled input')
+      assert.equal(await check.evaluate(el=>getComputedStyle(el).appearance),'none')
+      assert(await check.evaluate(el=>el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none'))
+      await page.emulateMedia({forcedColors:'active'})
+      assert.equal(await check.evaluate(el=>getComputedStyle(el).appearance),'auto')
       assert.deepEqual(errors,[])
     }finally{await context.close()}
   }

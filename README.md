@@ -13,6 +13,8 @@
 
 **Get your bearings on day one in an unfamiliar repository.** Traceboard gives you and the assistant one canvas for exploring a repository. Ask a question, point at a file, or draw on the map. The assistant can answer with citations or trace the path right on the board. You can redirect it without starting over.
 
+**Try it without an account:** open `/demo` on the running site. The bundled Station Log example lets you follow two questions, watch the mentor draw, inspect the cited lines and open an example handoff. It's a guided replay, not live inference. The regular workspace at `/` still requires an invitation on hosted deployments.
+
 Imagine picking up your first open-source issue over winter break. The maintainer is offline. Start by asking where to begin, follow the citations on the map, and leave a handoff that shows what you learned and where to pick up.
 
 ![Traceboard’s winter workspace with incoming and outgoing imports around server/index.js and a collapsible chat below the map.](docs/traceboard.png)

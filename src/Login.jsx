@@ -26,6 +26,7 @@ export default function Login({post,onSuccess}){
         <BoardBrand signIn brandRef={brand}/>
         <h1 id="tb-auth-title"><BlurText text={session?'Set your password':'Open your workspace'}/></h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Sign in with the email from your workspace invitation.'}</p>
+        {!session&&<a className="tb-public-entry" href="/demo">Try the demo without signing in <ArrowRight aria-hidden="true"/></a>}
         <form onSubmit={submit} aria-busy={busy}>
           {!session&&<label htmlFor="tb-auth-email">Email<input id="tb-auth-email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={user} onChange={e=>setUser(e.target.value)}/></label>}
           <label htmlFor="tb-auth-password">{session?'New password':'Password'}<input ref={secret} id="tb-auth-password" type="password" autoComplete={session?'new-password':'current-password'} required value={password}
