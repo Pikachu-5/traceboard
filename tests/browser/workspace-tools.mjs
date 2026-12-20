@@ -38,6 +38,12 @@ test('one workspace tool menu keeps the live canvas and source focused', {timeou
       assert.equal(await btn('Draw box').count(),0)
       for(const label of ['Files','Tools','Handoff'])assert(await p.locator('.native-top button>span').filter({hasText:new RegExp('^'+label+'$')}).isVisible(),label)
       assert.equal(await p.locator('.native-top button:visible').count(),4)
+      assert.equal(await p.locator('.board-footer .scope').count(),0)
+      assert.doesNotMatch(await p.locator('.board-footer').innerText(),/Neighborhood|\d+ (files?|links?)/i)
+      assert.match(await graph.locator('desc').textContent(),/^Files near /)
+      assert.equal(await graph.getAttribute('aria-describedby'),await graph.locator('desc').getAttribute('id'))
+      const seam=await p.locator('.native-top').evaluate(e=>getComputedStyle(e).borderBottomWidth)
+      assert.equal(seam,'2px')
       const direct=await p.locator('.board-footer button:visible').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')||e.innerText))
       assert.deepEqual(direct,['Select or move files','Draw','Overview','Fit diagram'])
       if(width<=390){
@@ -85,6 +91,15 @@ test('one workspace tool menu keeps the live canvas and source focused', {timeou
       assert(await source.isVisible(),'Escape must not close the underlying source panel')
       await tools.click();await btn('Browse files').click()
       await toolClosed()
+      await btn('Browse files').click()
+      const nearby=graph.locator('.box[aria-keyshortcuts]:not([aria-label="server/index.js"])').first()
+      const nearbyPath=await nearby.getAttribute('aria-label')
+      await nearby.press('Enter')
+      await tools.click()
+      await btn('Nearby files').click()
+      await graph.locator('desc').filter({hasText:'Files near '+nearbyPath+'.'}).waitFor({state:'attached'})
+      await btn('Overview').click()
+      await graph.locator('desc').filter({hasText:'Repository overview.'}).waitFor({state:'attached'})
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
     }finally{await p.close()}
   }

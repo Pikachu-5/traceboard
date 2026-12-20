@@ -216,7 +216,7 @@ try{
       await box(isolated).click()
       await button('Workspace tools').click()
       await button('Nearby files').click()
-      await page.getByText('Near isolated.js',{exact:true}).waitFor()
+      await graph.locator('desc').filter({hasText:'Files near '+isolated+'.'}).waitFor({state:'attached'})
       assert.equal(await box(api).count(),0,'The active layer must exclude the checkpoint cursor')
     }
     await handoff()
@@ -227,13 +227,13 @@ try{
     await button('Restore board',pane).click()
     await pane.getByText('Restored the captured board fields.').waitFor()
     await box(api).waitFor()
-    assert.equal(await page.locator('.scope > span').innerText(),'Overview')
+    await graph.locator('desc').filter({hasText:'Repository overview.'}).waitFor({state:'attached'})
     assert.equal(await graph.getAttribute('viewBox'),savedCamera)
 
     await leave()
     await button('Explorer',page.locator('header.top')).click()
     await page.getByRole('navigation',{name:'Files'}).getByTitle(api).click()
-    await page.getByText('Near api.js',{exact:true}).waitFor()
+    await graph.locator('desc').filter({hasText:'Files near '+api+'.'}).waitFor({state:'attached'})
     assert.equal(await box(api).count(),1,'Ordinary file navigation must still expand the visible layer')
   })
 

@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useMemo,useRef} from 'react'
+import React,{useState,useEffect,useId,useMemo,useRef} from 'react'
 import {createPortal,flushSync} from 'react-dom'
 import {ArrowUpRight,CornerUpLeft,Download,Hand,Lasso,Maximize,Minus,MousePointer2,Pencil,Plus,Redo2,Square,Trash2,Type,Undo2,WandSparkles,Waypoints} from 'lucide-react'
 import RepoViews from './RepoViews.jsx'
@@ -153,6 +153,7 @@ export default function Diagram({
 }) {
   const [raw,setRaw]=useState(null),[error,setError]=useState('')
   const [tool,choose]=useState('inspect'),[pin,movePin]=useState(null)
+  const mapContextId=useId()
   const draft=useRef(null)
   function preview(mark) {
     // The gesture accumulates points in place; React needs an immutable frame.
@@ -526,7 +527,7 @@ export default function Diagram({
     </section>
   </>
   const linkHint=links.some(e=>e.kind==='inferred')
-  const mapCount=nodes.length+(graph.total>nodes.length?' of '+graph.total:'')+' '+(grouped?'folders':'files')+' and '+links.length+' '+(links.length===1?'link':'links')+(linkHint?'. Dashed links are inferred.':'')
+  const mapContext=pivot?'Files near '+pivot:scope?'Folder '+scope:'Repository overview'
   return <>
     {toolsSlot&&createPortal(extras,toolsSlot)}
     <InsightPanel state={insights} {...{repo,open,shelf}} runs={insightRuns}/>
@@ -535,7 +536,7 @@ export default function Diagram({
     {guideBar}
     {tool==='label'&&<input autoFocus className="label-entry" aria-label="Map label" maxLength={100} value={label} onChange={e=>setLabel(e.target.value)} placeholder="Type a label, then click the map"/>}
     {sketch&&ink.length>0&&<Sketch {...{repo,graph,post,open,onSketch}} marks={ink} close={()=>showSketch(false)}/>}
-    <svg className={'diagram '+(live.tool?'shared-ink':tool)} ref={ref} viewBox={[view.x,view.y,w/view.k,h/view.k].join(' ')} tabIndex={0} role="group"
+    <svg className={'diagram '+(live.tool?'shared-ink':tool)} ref={ref} viewBox={[view.x,view.y,w/view.k,h/view.k].join(' ')} tabIndex={0} role="group" aria-describedby={mapContextId}
       aria-label="Repository map. Use arrows to pan, plus or minus to zoom, zero to fit. Shift and arrows move a focused file. B draws a box. Press A on each endpoint to draw an arrow." onKeyDown={keymap}
       fontFamily="DM Sans, Segoe UI, sans-serif" textAnchor="middle" fill="#fff3df" style={{touchAction:'none'}}
       onWheel={e=>zoom(Math.exp(-e.deltaY*.0015),point(e))} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
@@ -545,6 +546,7 @@ export default function Diagram({
         if(e.detail!==0&&(moved.current||!['inspect','hand'].includes(tool)))e.stopPropagation()
         else if(e.target===ref.current||onInkTarget&&!e.target.closest('[role=button]'))setSelection([])
       }}>
+      <desc id={mapContextId}>{mapContext+'.'+(linkHint?' Dashed links are inferred.':'')}</desc>
       <defs>{[['arrow','#c7adc0'],['rail-in','#c2a3db'],['rail-out','#ffb187'],['inkarrow','#ff7756'],['proposed-arrow','#91dfc4']].map(([id,color])=>
         <marker key={id} id={id} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10z" fill={color}/>
@@ -571,14 +573,9 @@ export default function Diagram({
     }}/>}
     {(arrowStart||hint)&&<div className="hint" role="status">{arrowStart?'Arrow from '+leaf(arrowStart)+'. Tab to another file and press A, or Escape to cancel.':hint}</div>}
     <div className="board-footer"><div className="map-head">{tools}</div><div className="map-bottom">
-      <div className="scope" title={mapCount}>
-        <span title={pivot||scope||repo.name}>{pivot?focus||guide?'Near '+leaf(pivot):'Neighborhood':scope||'Overview'}</span>
-        <small>{mapCount}</small>
-      </div>
       <div className="map-actions">
         <LiveJoin live={live}/>
         {(scope||pivot)&&<button aria-label="Overview" data-tip="Return to the repository overview" onClick={()=>expand(null)}><CornerUpLeft/>Overview</button>}
-
         {ink.length>0&&!grouped&&supports(repo,'sketch')&&<button onClick={()=>showSketch(!sketch)}><WandSparkles/>Interpret ink</button>}
       </div>
       {proposal&&<button className="proposal-tag" title={proposal.alternative||proposal.title} onClick={plan}>

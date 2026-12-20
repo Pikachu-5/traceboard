@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowRight} from 'lucide-react'
+import {ArrowRight,Ticket} from 'lucide-react'
 import StatusMark from './micro/StatusMark.jsx'
 import {InvitationLayout} from './EntryHome.jsx'
 import {beginBrandArrival} from './BoardBrand.jsx'
@@ -20,7 +20,7 @@ export default function Login({post,onSuccess}){
     }catch(error){setIssue(error.message||'Sign-in failed. Please try again.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <InvitationLayout brandRef={brand} entryLink={!session?'judge':undefined}>
+  return <InvitationLayout brandRef={brand} showcase={!session}>
         <h1 id="tb-auth-title">{session?'Set your password':'Open your workspace'}</h1>
         <p className="tb-auth-intro">{session?'Complete your invitation with a new password.':'Use the email from your invitation.'}</p>
         <form onSubmit={submit} aria-busy={busy}>
@@ -33,5 +33,8 @@ export default function Login({post,onSuccess}){
             {busy?<span aria-hidden="true"><StatusMark status="pending"/></span>:<ArrowRight aria-hidden="true"/>}
           </button>
         </form>
+        {!session&&<a className="tb-judge-link" href="/judge">
+          <Ticket aria-hidden="true"/>Enter with a judge code<ArrowRight aria-hidden="true"/>
+        </a>}
   </InvitationLayout>
 }

@@ -50,8 +50,8 @@ Soften artwork with tonal layering and fade; do not blur the diagram, source, in
 
 ## Component decisions
 
-- Entry: visually separate the primary way in from alternative entry (such as a judge invite). Do not expose private access or change its behavior for presentation.
-- Whiteboard and prompt: present a natural first question and keep source-backed context discoverable. Do not repeat the same path in the header, panel and placeholder. Preserve status, error recovery and direct access to actual citations. Keep asking, opening files and drawing easy to find. Put occasional actions behind a named disclosure with keyboard access and a reliable focus return; do not rely on icon recognition or typed commands alone. Use one view picker for mutually exclusive map modes.
+- Entry: Keep the judge-code link immediately below Sign in. Signed-out editorial text can use a short, readable reveal; only a decorative desktop file trace tilts. Keep the form static and do not change private access behavior for presentation.
+- Whiteboard and prompt: present a natural first question and keep source-backed context discoverable. Do not repeat the same path in the header, panel and placeholder. Preserve status, error recovery and direct access to actual citations. Keep asking, opening files and drawing easy to find. Put occasional actions behind a named disclosure with keyboard access and a reliable focus return; do not rely on icon recognition or typed commands alone. Use one view picker for mutually exclusive map modes. Separate the masthead from the board with a thin rule; avoid a persistent scope badge on the canvas.
 - Source peek: one file heading, at most eight real lines, one current-line indicator, and an explicit full-file action. Keep broader tools in the full view.
 - Handoff: present included evidence and review actions clearly. A generated report remains a draft, not a message sent to someone or an edit to the repo.
 

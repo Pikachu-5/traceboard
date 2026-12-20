@@ -77,11 +77,8 @@
 .native-workbench .tools button{flex:none;justify-content:center;padding:7px;min-height:33px;min-width:33px;color:#f0dfe8}
 .native-workbench .tools button:hover:not(:disabled){background:var(--wash)}
 .native-workbench .tools button[aria-pressed=true],.native-workbench .tools button[aria-pressed=true]:hover{background:var(--wash);color:var(--accent);box-shadow:inset 0 0 0 1px #ac7c65}
-.native-workbench .map-bottom{order:2;gap:6px;flex:none;flex-wrap:nowrap;margin:6px var(--pad) 0;pointer-events:none}
+.native-workbench .map-bottom{order:2;justify-content:flex-end;gap:6px;flex:none;flex-wrap:nowrap;margin:6px var(--pad) 0;pointer-events:none}
 .native-workbench .map-bottom>*{pointer-events:auto}
-.native-workbench .map-bottom .scope{padding:6px 11px;gap:2px;flex:0 1 auto;max-width:38%;margin-right:auto}
-.scope span{color:var(--ink);font-weight:650}
-.scope small{font-size:12px;font-variant-numeric:tabular-nums}
 .native-workbench .map-actions{padding:3px;gap:2px;flex-wrap:nowrap}
 .native-workbench .map-actions:empty{display:none}
 .native-workbench .map-actions>button{border:0;background:none;color:var(--ink);white-space:nowrap;min-height:32px;font-size:12px;font-weight:600;padding-inline:10px}
@@ -142,7 +139,6 @@
  .native-workbench .rv-trigger{right:36px}
  .native-workbench .map-actions button{font-size:0;min-width:32px;gap:0;justify-content:center;padding:6px}
  .native-workbench .map-actions svg{width:17px;height:17px}
- .native-workbench .map-bottom .scope small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .native-workbench .diagram{width:calc(100% - 108px)}
 }
 @media(width < 786px){
@@ -160,7 +156,6 @@
  .studio-tool-shelf{position:static;transform:none;max-height:none;max-width:100%;padding:3px}
  .studio-tool-shelf .tools{flex-direction:row;max-height:none;gap:1px}
  .native-workbench .tools i{width:1px;height:15px;margin:0 3px}
- .native-workbench .map-bottom .scope{flex:1}
  .native-workbench .guide{margin-top:5px}
  .native-workbench .native-dialogue{margin-top:8px}
  .native-workbench .rv-row>button:not(.rv-trigger){order:1}
@@ -179,17 +174,12 @@
  .native-workbench .zoom button{min-width:27px;min-height:30px;padding:5px}
  .native-workbench .zoom button:nth-child(2) svg{display:none}
  .native-workbench .map-bottom{gap:4px}
- .native-workbench .map-bottom .scope{min-width:0;padding:5px 7px}
- .native-workbench .map-bottom .scope span{font-size:11px}
- .native-workbench .map-bottom .scope small{font-size:10px}
  .native-board-heading{left:143px;gap:0}
  .native-board-heading :is(.studio-board-title,.native-focus){max-width:calc(100% - 85px)}
  .native-focus,.studio-first-source{padding-inline:4px;gap:4px}
  .native-focus span,.studio-first-source code{font-size:11px}
  .native-workbench .rv-trigger svg:last-child{display:none}
  .native-workbench .rv-trigger{right:31px}
- .native-workbench .map-bottom:has(.proposal-tag) .scope{display:none}
- .native-workbench .map-bottom:has(.map-actions>button:nth-of-type(4)) .scope{display:none}
  .native-workbench .proposal-tag{white-space:nowrap;max-width:35%;overflow:hidden;text-overflow:ellipsis}
  .native-workbench .rv-glide .glide-select__trigger{font-size:12px}
  .native-workbench .tree,.native-workbench .inspector{width:calc(100% - 2 * var(--pad));inset:4px var(--pad) 0}
@@ -198,7 +188,6 @@
  .native-top>button,.winter-settings>button{padding-inline:5px}
  .native-top .native-repo{max-width:30vw}
  .studio-first-source>svg:first-child,.native-focus svg{display:none}
- .native-workbench .map-bottom:has(.map-actions>button:nth-of-type(3)) .scope{display:none}
 }
 @media(max-height:690px){
  .native-top{height:49px}
@@ -214,15 +203,12 @@
  .studio-tool-shelf .tools{max-height:calc(100cqh - 156px)}
  .board:has(.guide) .studio-tool-shelf{top:calc(50% - 22px)}
  .board:has(.guide) .studio-tool-shelf .tools{max-height:calc(100cqh - 201px)}
- .native-workbench .map-bottom .scope{display:grid;gap:1px;padding:5px 9px}
 }
 @container board (min-width:1060px){
  .native-workbench .map-bottom:not(:has(.proposal-tag)){position:absolute;bottom:0;left:var(--pad);right:var(--pad);margin:0}
- .native-workbench .map-bottom .scope{max-width:230px}
  .native-workbench .map-bottom .map-actions>button{padding:6px;min-width:33px;font-size:0;gap:0;justify-content:center}
  .native-workbench .map-bottom .map-actions>button svg{width:17px;height:17px}
  .native-workbench .guide{width:min(744px,calc(100% - 450px));margin-top:12px}
- .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .scope{display:none}
  .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .map-actions{margin-right:auto}
  .native-workbench .board:has(.guide) .map-bottom:not(:has(.proposal-tag)) .zoom{margin-left:auto}
 }
@@ -283,8 +269,6 @@
 }
 @container board (width < 1060px){
  .native-workbench .map-actions>button{font-size:0;padding:6px;gap:0;min-width:32px;justify-content:center}
- .native-workbench .map-bottom .scope{min-width:0}
- .native-workbench .map-bottom .scope small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 }
 .warm-tooltip{position:fixed;z-index:20;pointer-events:none;color:var(--night);background:#ffdab1;border:1px solid #fff1dc;padding:6px 10px;border-radius:6px;
   max-width:min(290px,95vw);font-size:12px;font-weight:680;box-shadow:var(--shadow)}
@@ -332,7 +316,7 @@
  .native-workbench .board .studio-tool-shelf{position:static;transform:none;min-height:0;height:100%;max-height:none;overflow:hidden;padding:3px}
  .native-workbench .board .studio-tool-shelf .tools{display:flex;max-height:100%;flex-flow:column nowrap;justify-content:flex-start;scroll-snap-type:y proximity;overscroll-behavior:contain}
  .native-workbench .board .studio-tool-shelf .tools button{display:flex;scroll-snap-align:start}
- .native-workbench .map-head .tools i,.native-workbench .board .map-bottom .scope{display:none}
+ .native-workbench .map-head .tools i{display:none}
  .native-workbench .native-stage .board .map-bottom{position:static;grid-area:2/3;display:flex;flex-direction:column;align-items:end;justify-content:center;justify-content:safe center;min-height:0;max-width:138px;margin:0 var(--pad) 0 3px;overflow:auto;gap:4px;pointer-events:auto}
  .native-workbench .board .map-bottom .map-actions{margin:0;justify-content:center;flex-wrap:wrap}
  .native-workbench .board .map-bottom .map-actions>button{font-size:0;gap:0;min-width:29px;min-height:28px;justify-content:center;padding:5px}
@@ -400,16 +384,14 @@
   .native-workbench .board-footer{display:flex;order:2;align-items:center;justify-content:space-between;gap:8px;margin:6px var(--pad) 0}
   .native-workbench .board-footer .map-head{flex:none;order:0;align-self:center;margin:0;max-width:100%}
   .native-workbench .board-footer .map-bottom{flex:1;min-width:0;gap:4px;margin:0;justify-content:flex-end}
-  .native-workbench .board-footer .scope{max-width:none;min-width:0;background:none;border:0;box-shadow:none}
   .native-workbench .board-footer .map-actions{margin-left:auto}
 }
 @media(max-width:460px) and (min-height:531px){
-  .board-footer:has(.active-map-tool,.proposal-tag,.map-actions>button:nth-of-type(2),.tools>button[aria-label="Undo"]) .scope{display:none}
   .board-footer .active-map-tool{max-width:60px;font-size:10px}
 }
 /* The folded mark and active repository read as one notebook masthead. The
    three actions stay together at its far edge at every width. */
-.native-top{height:56px;padding-inline:clamp(14px,2.3vw,38px);gap:5px;background:#241d2a;border-bottom-color:#63505d}
+.native-top{height:56px;padding-inline:clamp(14px,2.3vw,38px);gap:5px;background:#241d2a;border-bottom:2px solid #94727a}
 .native-top .tb-board-brand{gap:8px;margin:0;letter-spacing:-.045em;font-size:20px}
 .native-top .tb-board-brand .trace-mark,.native-top .tb-board-brand .trace-mark svg{width:30px;height:30px}
 .masthead-divider{height:21px;flex:none;margin-inline:10px 7px;border-left:1px solid #675564}
@@ -439,14 +421,7 @@
  .native-top{height:43px}
  .workspace-tool-menu{top:40px}
 }
-@media(max-width:550px) and (min-height:531px){
-  /* Keep map statistics available to assistive technology and in the title
-     without squeezing a second line of truncated counts into this strip. */
-  .native-workbench .board-footer .scope small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .native-workbench .board-footer .scope span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-}
 @media(max-width:374px){
   .native-top .studio-files>svg,.native-top .studio-handoff>svg{display:none}
   .native-top .studio-files,.native-top .studio-handoff{min-width:40px}
-  .native-workbench .board-footer .map-bottom .scope{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
 }

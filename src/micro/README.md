@@ -2,6 +2,13 @@
 
 Traceboard reuses interaction patterns from the [React Bits Micro catalog](https://www.reactbits.dev/c/micro) and other [public React Bits components](https://www.reactbits.dev/). Each supports a repository task or the winter artwork. The controls are adapted for this app, with local SVGs, CSS and Web Animations where the original uses animation libraries.
 
+## Sign in
+
+| Component | Where to try it |
+| --- | --- |
+| [Blur Text](https://www.reactbits.dev/text-animations/blur-text) | The sign-in artwork's question comes into focus once. It starts visible and is static with reduced motion. |
+| [Tilted Card](https://www.reactbits.dev/components/tilted-card) | A desktop-only, decorative file trace reacts gently to mouse movement. The form and judge link never tilt. |
+
 ## Explore a repository
 
 | Component | Where to try it |

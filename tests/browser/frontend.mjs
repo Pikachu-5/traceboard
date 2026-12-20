@@ -183,11 +183,11 @@ async function desktop(){
 async function mobile() {
   const page=await openPage(390,844)
   await shot(page,'phone')
-  if((await page.locator('.scope small').innerText()).includes('folders')) {
-    await page.locator('svg.diagram .box').first().click()
-    await page.locator('.scope small').filter({hasText:'files'}).waitFor()
-  }
-  await page.locator('svg.diagram .box').first().click()
+  const graph=page.locator('svg.diagram')
+  await graph.waitFor()
+  const folder=graph.locator('.box:not([aria-keyshortcuts])').first()
+  if(await folder.count()) await folder.click()
+  await graph.locator('.box[aria-keyshortcuts]').first().click()
   await page.locator('.source-code').waitFor()
   await shot(page,'phone-source')
   for(const width of [320,360,390,768,1024,1366]) {
