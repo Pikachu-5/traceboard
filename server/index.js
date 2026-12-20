@@ -196,6 +196,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
       return
     }
     try {
+      // The submitted demo URL opens the same authenticated workspace as /.
       const html=path==='/' || path==='/demo' || path==='/demo/'
       if (!['GET','HEAD'].includes(req.method) || !html && !/^\/assets\/[\w-]+\.(js|css)$/.test(path)) throw Error()
       const data=await readFile(html ? 'dist/index.html' : 'dist'+path)

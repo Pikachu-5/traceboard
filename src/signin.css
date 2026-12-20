@@ -5,8 +5,6 @@ main.tb-auth{background:transparent;padding:clamp(14px,4vw,64px);overflow:auto;d
 .tb-auth-entry h1{font:760 clamp(29px,2.7vw,39px)/1.18 var(--display);letter-spacing:-.055em;margin:0 0 12px}
 .tb-auth-intro{font-size:15px}
 .tb-auth-entry form{display:grid;margin-top:28px;gap:18px}
-.tb-public-entry{margin:15px 0 0;width:fit-content;min-height:44px;font-weight:700}
-.tb-public-entry svg{width:15px}
 .tb-auth-entry label{gap:8px}
 .tb-auth-entry input:not([type=checkbox]){font-size:16px;min-height:45px}
 .tb-auth-submit{justify-content:space-between;padding-inline:18px;min-height:46px;color:var(--night);background:var(--action);font-size:15px}
