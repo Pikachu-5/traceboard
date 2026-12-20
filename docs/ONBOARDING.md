@@ -1,6 +1,6 @@
 # First-visit guide
 
-The welcome dialog follows a new contributor: open an unfamiliar repository, ask where to begin, steer the walkthrough with a drawing or follow-up, and let Traceboard draft the handoff. The final action opens the repository picker. It does not upload source, run code, enable the mic, or call a model.
+The welcome card opens below the map. Use **Next**, select a chapter, or click the cable car to move through three steps. The last step opens the repository picker. Opening the picker leaves your source on your device and keeps voice and model services idle.
 
 People can skip or press Escape from any automatic step. The **Help: quick
 tour** button in the toolbar always replays it without resetting or claiming

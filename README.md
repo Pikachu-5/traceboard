@@ -15,9 +15,9 @@
 
 Imagine picking up your first open-source issue over winter break. The maintainer is offline. Start by asking where to begin, follow the citations on the map, and leave a handoff that shows what you learned and where to pick up.
 
-![Traceboard’s canvas groups a Python model project into training, inference, tokenization, model and attention components.](docs/traceboard.png)
+![Traceboard’s winter workspace with incoming and outgoing imports around server/index.js and a collapsible chat below the map.](docs/traceboard.png)
 
-*Dashed links in this [browser-test example](tests/browser/repoViews.mjs) are inferred imports. Select a link to see its evidence.*
+*The local workspace opens on Traceboard’s own server. Select a link to see the source, or turn on **Cross-links** to reveal references between neighboring files.*
 
 ## Work on the canvas
 
@@ -26,6 +26,13 @@ Start with **“Where does checkout get its total?”** on a small repository. P
 An AI turn may answer, ask you to clarify, or show a possible change. The model is not required to produce a plan. A proposed change is reviewable, not applied to the repository. Source lines and canvas actions must resolve to the indexed revision. Traceboard can remember compact, cited findings about the current revision. Open **Handoff** when you want Bedrock to turn the session into a readable report. It is a private draft with source links, not a form or an automatic message.
 
 When Bedrock is off, the local index still helps you locate source; AI-written reports are unavailable. Model requests use reviewed source and session context. See [the first-hour flow](docs/FIRST-HOUR.md).
+
+### Workspace controls
+
+- Choose **Show me where to start** for a walkthrough below the map. Collapse **Chat** to keep just the message box, or use **Enlarge canvas** to hide it.
+- Type `@` to mention a file or `/` for suggested questions. Open **Files** with Ctrl+K, then swipe a file left or click its chevron to ask about it or copy its path.
+- From a citation, drag the line number to move through the source. **Edit a copy** opens a draft. Choose **Review individual edits** to accept or reject changes before updating that draft.
+- Use the snowflake in the header to adjust snowfall and the maximum height of chat history. Display preferences stay on this device. The [interaction guide](src/micro/README.md) covers the keyboard controls and React Bits adaptations.
 
 ### Teach and review together
 
@@ -86,7 +93,10 @@ Hosted infrastructure and offline release checks live in [the deployment guide](
 ```powershell
 npm.cmd test
 npm.cmd run build
-node --test --test-concurrency=2 tests/browser/change-review.mjs tests/browser/native-canvas-local.mjs tests/browser/native-model-turns.mjs tests/browser/intern-handoff.mjs tests/browser/signin.mjs tests/browser/welcome-guide.mjs
+node --test --test-concurrency=2 tests/browser/change-review.mjs tests/browser/native-canvas-local.mjs tests/browser/native-model-turns.mjs tests/browser/intern-handoff.mjs tests/browser/signin.mjs tests/browser/welcome-guide.mjs tests/browser/shared-canvas.mjs tests/browser/winter-ui.mjs
+node tests/browser/welcome-guide.mjs --hosted
+node tests/browser/voice.mjs
+node tests/browser/repoViews.mjs
 ```
 
 The browser checks above cover the current workspace. Older browser fixtures for the retired handwritten notebook describe the pre-redesign interface. The browser checks use installed Edge by default; set `TRACEBOARD_BROWSER=chrome` to use Chrome. See [acceptance scenarios](docs/ACCEPTANCE.md), [performance measurements](docs/PERFORMANCE.md), [code review](docs/CODE-REVIEW.md), and the [human review protocol](docs/HUMAN-REVIEW.md).
