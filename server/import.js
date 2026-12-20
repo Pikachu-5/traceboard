@@ -90,6 +90,14 @@ export async function workspace() {
   return c.finish()
 }
 
+// The hosted image has a read-only source tree. Analyze it once before it
+// accepts traffic. File contents are strings, but each request must own the
+// file dictionary and graph it will pin in the actor's snapshot cache.
+export async function prepareBundledWorkspace() {
+  const {files,...graph}=await workspace()
+  return ()=>({...structuredClone(graph),files:Object.assign(Object.create(null),files)})
+}
+
 export function folder({name,files}) {
   requireValue(typeof name === 'string' && name.trim() && name.length <= 255 && !/[\x00-\x1f]/.test(name),'Enter a project name.')
   requireValue(files && typeof files === 'object' && !Array.isArray(files),'Expected a collection of source files.')

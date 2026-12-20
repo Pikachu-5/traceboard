@@ -2,7 +2,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {hosted,hostingRegion,actor,login,trusted,consume,save,restore,history,permit} from './cloud.js'
-import {workspace,folder} from './import.js'
+import {workspace,folder,prepareBundledWorkspace} from './import.js'
 import {remoteSource,archiveSource} from './connectors.js'
 import {githubSync} from './githubSync.js'
 import {hasAppGrant} from './githubApp.js'
@@ -41,7 +41,7 @@ function enforce(key,limit,message) {
   if (!permit(key,limit)) throw new ApiError(message,429,'RATE_LIMIT',true)
 }
 
-export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted}),learningStore=createLearningStore()}={}) {
+export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted}),learningStore=createLearningStore(),loadWorkspace=workspace}={}) {
   const worker = new AbortController()
   const models = createModelGate()
   const narrator=enabled&&process.env.TRACEBOARD_POLLY==='1'?createNarrator():null
@@ -96,7 +96,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           case '/api/welcome/claim':
             if(hosted&&welcomeGuide)enforce('welcome:'+user,8,'Try Help to open the tour.');
             result={show:await claimWelcome(user,signal)}; break
-          case '/api/workspace': result=remember(await workspace()); break
+          case '/api/workspace': result=remember(await loadWorkspace()); break
           case '/api/folder': result=remember(folder(body)); break
           case '/api/github':
             enforce('source:'+user,10,'Repository import limit reached. Retry in a minute.')
@@ -215,7 +215,13 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const server=createTraceboardServer()
+  // Only the deployed, immutable demo can reuse its own index. Local
+  // re-indexing must observe edits, and uploads always use their own paths.
+  const loadWorkspace=hosted?await prepareBundledWorkspace().catch(()=>{
+    console.warn('Built-in workspace could not be prepared. Indexing on request.')
+    return workspace
+  }):workspace
+  const server=createTraceboardServer({loadWorkspace})
   server.listen(Number(process.env.PORT||4140),hosted ? '0.0.0.0' : '127.0.0.1',() => {
     console.log(hosted ? 'Traceboard service listening' : 'Traceboard http://127.0.0.1:'+server.address().port)
   })
