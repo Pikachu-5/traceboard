@@ -9,6 +9,7 @@ import {encodeSnapshot,decodeSnapshot} from './published.js'
 import {governanceEnabled,prepareRetention} from './governance.js'
 import {startRetention,validKey} from './governanceStore.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
+import {recordActivityAfter} from './usageEvents.js'
 
 const {POOL,CLIENT,TABLE,BUCKET,WORKFLOW,QUEUE,EXPIRES}=process.env
 const publicHost=process.env.TRACEBOARD_PUBLIC_HOST
@@ -55,8 +56,9 @@ export async function login(body,res) {
     const data=await cognito.send(command,{abortSignal:AbortSignal.timeout(12_000)})
     if (data.ChallengeName === 'NEW_PASSWORD_REQUIRED') return {session:data.Session,user:data.ChallengeParameters?.USER_ID_FOR_SRP || body.user}
     const token=data.AuthenticationResult.IdToken
-    await verifier.verify(token)
+    const verified=await verifier.verify(token)
     res.setHeader('Set-Cookie','__Host-trace='+token+cookie+'3500')
+    recordActivityAfter(res,hosted,verified.sub,'account_signed_in')
     return {success:true}
   } catch { throw new ApiError('Sign-in failed. Check the invitation and password.',401,'SIGN_IN') }
 }

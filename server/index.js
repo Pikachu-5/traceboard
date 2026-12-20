@@ -18,6 +18,7 @@ import {experimentService} from './experiments.js'
 import {walkthrough} from './walkthrough.js'
 import {claimWelcome,welcomeGuide} from './welcome.js'
 import {createLearningStore} from './learningStore.js'
+import {featureEvent,recordActivityAfter} from './usageEvents.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 
 async function jsonBody(req) {
@@ -182,6 +183,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           try { await recordOperation(user,path,body,result,signal) }
           catch { auditUnavailable=true }
         }
+        recordActivityAfter(res,hosted,user,featureEvent(path,result))
         res.end(JSON.stringify({...result,enabled,hosted,hostingRegion,
           ...(auditUnavailable?{auditUnavailable}:{}),
           capabilities:{...capabilities,...(narrator?{voices}:{}),welcomeGuide,runner:!!experiments.configured,

@@ -84,12 +84,12 @@ export function fakeStore(t,owner,onPublish) {
   return {rows,objects,messages,deletes,read,flags}
 }
 
-export async function hostedFixture(t) {
+export async function hostedFixture(t,{bedrockConfigured=false}={}) {
   const host='test.cloudfront.net'
   const actors={owner:randomUUID(),editor:randomUUID(),viewer:randomUUID(),secondOwner:randomUUID()}
   Object.assign(process.env,{
     TRACEBOARD_HOSTED:'1',TRACEBOARD_GOVERNANCE:'1',TRACEBOARD_HOST_REGION:'us-east-1',
-    TRACEBOARD_PUBLIC_HOST:host,TRACEBOARD_BEDROCK:'0',TRACEBOARD_RUNNER:'0',TRACEBOARD_FIXTURE_RUNNER:'0',
+    TRACEBOARD_PUBLIC_HOST:host,TRACEBOARD_BEDROCK:bedrockConfigured?'1':'0',TRACEBOARD_RUNNER:'0',TRACEBOARD_FIXTURE_RUNNER:'0',
     TRACEBOARD_GITHUB_APP_REPOS:'[]',TRACEBOARD_GITHUB_WEBHOOK_ROUTES:'[]',
     TRACEBOARD_WORKSPACE_ROLES:JSON.stringify({[actors.owner]:'owner',[actors.editor]:'editor',[actors.secondOwner]:'owner'}),
     TRACEBOARD_WORKSPACE_ROLE:'viewer',TRACEBOARD_RUN_APPROVER:'0',AWS_EC2_METADATA_DISABLED:'true',
