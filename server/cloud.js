@@ -38,11 +38,14 @@ export function trusted(req,port) {
 // expand trusted(): all other APIs and sockets remain strictly same-origin.
 export function trustedJudgePortal(req) {
   const origin=process.env.TRACEBOARD_JUDGE_PORTAL_ORIGIN
+  const main='https://'+publicHost
+  const sameHost=process.env.TRACEBOARD_JUDGE_PORTAL_SAME_HOST==='1'&&req.method==='POST'&&req.headers.origin===main
+  const separate=typeof origin==='string'&&/^https:\/\/[a-z0-9]+\.cloudfront\.net$/.test(origin)&&
+    origin!==main&&req.headers.origin===origin
   return hosted&&!governanceEnabled&&Date.now()<Date.parse(EXPIRES)&&
     req.url==='/api/judge-link'&&['OPTIONS','POST'].includes(req.method)&&
     req.headers.host===publicHost&&/^[a-z0-9]+\.cloudfront\.net$/.test(publicHost)&&
-    typeof origin==='string'&&/^https:\/\/[a-z0-9]+\.cloudfront\.net$/.test(origin)&&
-    origin!=='https://'+publicHost&&req.headers.origin===origin&&
+    (sameHost||separate)&&
     req.headers.cookie===undefined&&req.headers.authorization===undefined
 }
 export async function actor(req) {

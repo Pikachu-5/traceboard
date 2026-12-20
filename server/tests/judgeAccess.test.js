@@ -177,7 +177,7 @@ test('persistent mint throttle, pending limit and private-seat reservation apply
   await assert.rejects(g.client().issue(randomBytes(32).toString('base64url')),codeIs('JUDGE_SEATS'))
 })
 test('hosted HTTP uses real workspace and metering routes, never owner APIs or model sockets',{timeout:20000},async t=>{
-  const host='fixture.cloudfront.net',portal='https://portalfixture.cloudfront.net',end=new Date(Date.now()+2*86_400_000).toISOString()
+  const host='dfixture.cloudfront.net',portal='https://dportalfixture.cloudfront.net',end=new Date(Date.now()+2*86_400_000).toISOString()
   Object.assign(process.env,{TRACEBOARD_HOSTED:'1',TRACEBOARD_BEDROCK:'1',TRACEBOARD_GOVERNANCE:'0',TRACEBOARD_PUBLIC_HOST:host,
     TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_POLLY:'0',AWS_EC2_METADATA_DISABLED:'true',TRACEBOARD_JUDGE_PORTAL_ORIGIN:portal,
     POOL:'us-east-1_Test',CLIENT:'fixture',WORKFLOW:'fixture',TABLE:'fixture',BUCKET:'fixture',QUEUE:'fixture',EXPIRES:end})
@@ -260,4 +260,40 @@ test('hosted HTTP uses real workspace and metering routes, never owner APIs or m
   assert.equal(sdk.mock.callCount(),2);assert.equal(f.state.row.used.N,'2')
   assert.equal((await p('login',{logout:true})).status,200)
   assert.equal((await p('workspace')).status,401)
+  async function page(path,headers={},method='GET'){
+    const res=await new Promise((resolve,reject)=>{
+      const req=request({hostname:'127.0.0.1',port,method,path,headers:{Host:host,...headers}},resolve)
+      req.once('error',reject);req.end()
+    })
+    let body='';for await(const chunk of res)body+=chunk
+    return {status:res.statusCode,body,headers:res.headers}
+  }
+  assert.equal((await page('/judge-pass/')).status,404)
+  process.env.TRACEBOARD_JUDGE_PORTAL_SAME_HOST='1'
+  try{
+    const redirect=await page('/judge-pass')
+    assert.equal(redirect.status,308);assert.equal(redirect.headers.location,'/judge-pass/')
+    const fallback=await page('/judge-pass/')
+    assert.equal(fallback.status,200);assert.match(fallback.body,/Create my demo link/)
+    assert.equal(fallback.headers['set-cookie'],undefined)
+    assert.equal(fallback.headers['referrer-policy'],'no-referrer')
+    assert.match(fallback.headers['content-security-policy'],/form-action 'none'/)
+    assert.equal((await page('/judge-pass/',{Origin:portal})).status,403)
+    assert.equal((await page('/judge-pass/',{},'POST')).status,405)
+    assert.equal((await page('/judge-pass/api/history')).status,404)
+    assert.equal((await page('/judge-pass/../README.md')).status,404)
+    const asset=await page('/judge-pass/portal.js')
+    assert.equal(asset.status,200);assert.match(asset.headers['content-type'],/javascript/);assert(asset.body.length>0)
+    assert.equal((await page('/judge-pass/portal.js',{},'HEAD')).body,'')
+    assert.equal((await page('/',{Host:new URL(portal).host})).status,200)
+    assert.equal((await page('/demo',{Host:new URL(portal).host})).status,404)
+    assert.equal((await post('judge-link',data,'',origin,'OPTIONS',{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'})).status,403)
+    assert.equal((await post('judge-link',data,'','null')).status,403)
+    assert.equal((await post('judge-link',data,'__Host-trace=fixture-owner')).status,403)
+    assert.equal((await post('judge-link',data,'',origin,'POST',{Authorization:'Bearer fixture'})).status,403)
+    const alt=await post('judge-link',{requestId:randomBytes(32).toString('base64url')})
+    assert.equal(alt.status,200);assert.equal(alt.cookie,undefined);assert.equal(new URL(alt.data.url).origin,origin)
+    assert.equal((await post('workspace')).status,401)
+    assert.equal((await post('workspace',{},'__Host-trace=fixture-owner')).status,200)
+  }finally{delete process.env.TRACEBOARD_JUDGE_PORTAL_SAME_HOST}
 })

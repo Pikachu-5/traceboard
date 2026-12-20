@@ -48,7 +48,9 @@
     try {
       let key;
       try { key = await requestId(); } catch { fail('Allow this site to store its retry key, then try again. It prevents duplicate demo seats.'); return; }
-      const response = await fetch(origin + '/api/judge-link', {method:'POST', mode:'cors', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify({requestId:key}), signal:controller.signal});
+      // Same-origin POSTs use the selected policy to derive the Origin header.
+      // Preserve the origin without sending the page path; never send cookies.
+      const response = await fetch(origin + '/api/judge-link', {method:'POST', mode:'cors', credentials:'omit', referrerPolicy:location.origin===origin?'origin':'no-referrer', redirect:'error', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify({requestId:key}), signal:controller.signal});
       const data = await response.json().catch(() => null);
       if (response.status === 409 && data?.code === 'JUDGE_LINK_USED') {
         get('input-pane').hidden = true; get('used').hidden = false; get('used-title').focus(); return;
