@@ -1,0 +1,5 @@
+.signal-orb{position:relative;flex:none;display:block;max-width:100%;aspect-ratio:1}
+.signal-orb__surface{width:100%;height:100%;display:block;background:radial-gradient(closest-side,var(--so-high) 13%,var(--so-low) 84%,transparent 85%)}
+.signal-orb__surface[data-ready]{background:none}
+.voice-signal{display:flex;align-items:center;gap:8px}
+.voice-signal strong{font:720 16px var(--display)}

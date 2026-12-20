@@ -4,6 +4,7 @@ import {leaf,supports} from './workspace.js'
 import {evidence,sensitive} from './investigation.js'
 import {voiceSession} from './voiceSession.js'
 import worklet from './voiceCapture.js?url&no-inline'
+import SignalOrb from './micro/SignalOrb.jsx'
 import './voice.css'
 
 const person=role=>role==='USER'?'You':'Sonic'
@@ -115,9 +116,15 @@ export default function Voice({voiceStart,onStart,repo,id,line,active,selection,
     onVoiceTranscript?.(checkpoint.caption,{model:false,anchor:checkpoint.anchor,restoreFocus:true})
     save(null)
   }
+  const signal=muted?'idle':status.startsWith('Speaking')?'speaking':
+    /^(Following|Connecting)/.test(status)?'thinking':'listening'
   return <section className="voice-panel" data-voice-live={!!live}>
     <div className="voice-body">
       {live?<div>
+        <div className="voice-signal">
+          <SignalOrb size={58} state={signal} color="#ac4a59" highlight="#ffcd88" paused={muted} followPointer={false} ariaLabel={muted?'Muted':'Voice '+signal}/>
+          <strong>{muted?'Microphone muted':'Live voice'}</strong>
+        </div>
         <div className="row">
           <button type="button" onClick={()=>{current.current?.mute(!muted);setMuted(!muted)}}>{muted?<MicOff/>:<Mic/>}{muted?'Unmute':'Mute'}</button>
           <button type="button" onClick={()=>current.current?.interrupt()}><VolumeX/>Interrupt</button>
