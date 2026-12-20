@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
@@ -83,13 +84,17 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
         // Never promote the guest cookie to a general Cognito principal. Voice,
         // collaboration and all account APIs keep their normal identity check.
         const signedIn=await actor(req)
-        if(path==='/api/judge/redeem') {
+        if(path==='/api/judge/redeem'||path==='/api/judge/open') {
           if(!hosted||governanceEnabled)throw new ApiError('Judge access is not enabled here.',403,'JUDGE_INVITE')
           if(signedIn)throw new ApiError('Sign out of your workspace account or open the judge link in a private window.',409,'JUDGE_SIGNED_IN')
           requireValue(req.url===path&&req.headers.origin==='https://'+req.headers.host,'Use the judge access page.',403,'JUDGE_INVITE')
-          enforce('judge:redeem',30,'Too many pass attempts. Wait one minute.')
+          enforce(path,30,'Too many pass attempts. Wait one minute.')
           const b=await jsonBody(req,512)
           requireValue(Object.keys(b).length===1&&Object.hasOwn(b,'code'),'Enter the judge pass.',403,'JUDGE_INVITE')
+          if(path==='/api/judge/open') {
+            await judgeAccess.opened(b.code,signal)
+            res.writeHead(204).end();return
+          }
           const redemption=await judgeAccess.redeem(req,res,b.code,signal)
           if(redemption.created)console.info(JSON.stringify({metric:'traceboard_activity_v1',event:'judge_redeemed',actor:redemption.id,at:new Date().toISOString()}))
           res.end(JSON.stringify({success:true}));return
@@ -228,6 +233,13 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
       if (!['GET','HEAD'].includes(req.method) || !html && !/^\/assets\/[\w-]+\.(js|css)$/.test(path)) throw Error()
       const data=await readFile(html ? 'dist/index.html' : 'dist'+path)
       res.setHeader('Content-Type',html ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css')
+      if(html&&hosted&&req.method==='GET'&&permit('page-views',120)) {
+        // A short-lived first-party browser alias. No URL, IP, code or user agent.
+        const seen=req.headers.cookie?.match(/(?:^|; *)__Host-trace-visit=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:;|$)/)?.[1]
+        const browser=seen||randomUUID()
+        if(!seen)res.setHeader('Set-Cookie','__Host-trace-visit='+browser+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=259200')
+        res.once('finish',()=>console.info(JSON.stringify({metric:'traceboard_activity_v1',event:'page_view',actor:browser,at:new Date().toISOString()})))
+      }
       res.end(data)
     } catch { res.writeHead(404).end() }
   })

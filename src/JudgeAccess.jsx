@@ -4,7 +4,7 @@ import {InvitationLayout} from './EntryHome.jsx'
 import {judgeLimitMessage} from './judgeLimits.js'
 
 const limit=256
-const invalid='That judge code is invalid or has expired. Check your private invitation or ask the submitter for a new one.'
+const invalid='That judge code is invalid or has expired. It may already have been used.'
 const capacity='This invitation has reached its access limit. Ask the submitter for a new link.'
 const running='Opening the workspace…'
 
@@ -23,6 +23,7 @@ function failure(status,code){
   const cap=judgeLimitMessage(code)
   if(cap)return cap+' Ask the submitter to restore access.'
   if(code==='JUDGE_BUSY')return 'Judge access is temporarily busy. Wait a minute and try again.'
+  if(code==='JUDGE_ACTIVE')return 'This browser already has access. Return to the workspace or open this invitation in a private window.'
   if(code==='JUDGE_SIGNED_IN')return 'You’re signed in to a workspace account. Open your judge link in a private window, or sign out first.'
   if(status===429)return 'Too many attempts just now. Wait a minute and try again.'
   if(status===400||status===401||status===403)return invalid
@@ -32,12 +33,17 @@ function failure(status,code){
 
 export default function JudgeAccess({takeInvite,onSuccess,leaving,onLeave}){
   const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[issue,setIssue]=useState('')
+  const [fromLink,setFromLink]=useState(false),[copied,setCopied]=useState(false)
+  async function copyCode(){
+    try{await navigator.clipboard.writeText(code);setCopied(true)}
+    catch{setIssue('Copy failed. Use Open workspace instead.')}
+  }
   const pending=useRef(false),input=useRef(null)
   const redeem=useCallback(async raw=>{
     const value=raw.trim()
     if(pending.current)return
     if(!value||value.length>limit){setIssue(invalid);return}
-    pending.current=true;setIssue('');setBusy(true);setCode('')
+    pending.current=true;setIssue('');setBusy(true);setCode('');setFromLink(false)
     try{
       const response=await fetch('/api/judge/redeem',{
         method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
@@ -52,7 +58,15 @@ export default function JudgeAccess({takeInvite,onSuccess,leaving,onLeave}){
   useEffect(()=>{
     const invite=takeInvite()
     if(invite.length>limit)setIssue(invalid)
-    else if(invite)setCode(invite)
+    else if(invite){
+      setCode(invite)
+      setFromLink(true)
+      // Opening an invitation is informational only. No automatic redemption.
+      if(/^[A-Za-z0-9_-]{43}$/.test(invite))void fetch('/api/judge/open',{
+        method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
+        cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',body:JSON.stringify({code:invite})
+      }).catch(()=>{})
+    }
   },[takeInvite])
   useEffect(()=>{if(issue)input.current?.focus()},[issue])
   return <InvitationLayout entryLink="signin" {...{leaving,onLeave}}>
@@ -63,8 +77,12 @@ export default function JudgeAccess({takeInvite,onSuccess,leaving,onLeave}){
           <label htmlFor="tb-judge-code">Judge access code
             <input id="tb-judge-code" ref={input} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false}
               required maxLength={limit} readOnly={busy} value={code} aria-describedby="tb-judge-help" aria-invalid={!!issue}
-              onChange={e=>{setCode(e.target.value);setIssue('')}}/>
+              onChange={e=>{setCode(e.target.value);setIssue('');setFromLink(false)}}/>
           </label>
+          {fromLink&&<p className="tb-judge-privacy">
+            <button type="button" onClick={copyCode} style={{background:'transparent',color:'inherit',border:0,padding:0,textDecoration:'underline',cursor:'pointer',font:'inherit'}}>{copied?'Code copied':'Copy code'}</button>
+            {' · '}Single use. Only Open workspace claims it.
+          </p>}
           <div className="tb-judge-status" role="status">{busy?running:''}</div>
           {issue&&<p className="tb-auth-error" role="alert">{issue}</p>}
           <button type="submit" disabled={busy||!code.trim()} className="tb-auth-submit">

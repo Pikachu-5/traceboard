@@ -54,7 +54,11 @@ function parse(row,seconds,appEnd) {
   })
   if(seats.reduce((sum,s)=>sum+s.used,0)<used || new Set(seats.map(s=>s.id)).size!==seats.length ||
      new Set(seats.map(s=>s.hash)).size!==seats.length)throw denied()
-  return {row,until,version,calls,maxSeats,perSeat,used:day===priorDay?used:0,seats,day}
+  // A v1 pass is retired for new admissions. Existing guest cookies still
+  // work. Only the owner's local console can issue a new invitation.
+  const invites=row.invites?.L??[]
+  if(!Array.isArray(invites)||invites.length>128)throw denied()
+  return {invites,row,until,version,calls,maxSeats,perSeat,used:day===priorDay?used:0,seats,day}
 }
 const pack=s=>({M:{id:S(s.id),hash:S(s.hash),used:N(s.used),...(s.revoked?{revoked:{BOOL:true}}:{})}})
 
@@ -113,17 +117,41 @@ export function createJudgeAccess({table=process.env.TABLE,region=process.env.TR
     try{const seat=find(await current(),hash);return seat?{id:seat.id,hash}:null}
     catch(error){if(error.code==='JUDGE_INVITE')return null;throw error}
   }
+  function pending(s,digest) {
+    if(s.row.paused!==undefined)throw denied()
+    const matches=s.invites.filter(i=>same(i?.M?.hash?.S,digest))
+    const invite=matches[0]?.M
+    if(matches.length!==1||invite.revoked||invite.claimed||invite.seat||
+       !Number.isFinite(number(invite.expires,Math.floor(now()/1000)+1,s.until)))throw denied()
+    return invite
+  }
+  async function opened(code,signal) {
+    if(!supported||typeof code!=='string'||!tokenRE.test(code))throw denied()
+    const digest=sha(code)
+    pending(await current(),digest)
+    await change(s=>{
+      const invite=pending(s,digest)
+      const views=number(invite.opens,0,9999)
+      if(!Number.isFinite(views)||views>=9999)return {changed:false}
+      invite.opens=N(views+1)
+      invite.opened=N(Math.floor(now()/1000))
+      return {changed:true}
+    },signal)
+  }
   async function redeem(req,res,code,signal) {
     if(!supported||typeof code!=='string'||!tokenRE.test(code))throw denied()
     const existing=readToken(req),prior=existing&&sha(existing),digest=sha(code),raw=randomBytes(32).toString('base64url')
     // Failed pass guesses do not perform any writes; coalesce the lookup.
-    if(!same((await current()).row.codeHash.S,digest))throw denied()
+    pending(await current(),digest)
     const added=await change(s=>{
-      if(!same(s.row.codeHash.S,digest))throw denied()
-      const old=prior&&find(s,prior)
-      if(old)return {changed:false,id:old.id,token:existing,until:s.until}
+      const invite=pending(s,digest)
+      if(prior&&find(s,prior))throw new ApiError('This browser already has judge access.',409,'JUDGE_ACTIVE')
       if(s.seats.length>=s.maxSeats)throw full()
       const id='judge-'+randomUUID()
+      // Claim and allocate the seat in the same version-checked write.
+      invite.claimed=N(Math.floor(now()/1000))
+      invite.seat=S(id)
+      delete invite.hash
       s.seats.push({id,hash:sha(raw),used:0})
       return {changed:true,id,token:raw,until:s.until}
     },signal)
@@ -150,5 +178,5 @@ export function createJudgeAccess({table=process.env.TABLE,region=process.env.TR
       seat.revoked=true;return {changed:true}
     },signal)
   }
-  return {identify,redeem,reserve,logout}
+  return {identify,opened,redeem,reserve,logout}
 }

@@ -13,11 +13,13 @@ const S=x=>({S:x}),N=x=>({N:String(x)})
 const codeIs=code=>e=>e.code===code
 const requestCookie=cookie=>({headers:{cookie}})
 function store({seats=2,calls=2,perSeat=1,now=Date.now}={}) {
-  const code=randomBytes(32).toString('base64url')
+  const codes=Array.from({length:5},()=>randomBytes(32).toString('base64url'))
+  const code=codes[0],legacy=randomBytes(32).toString('base64url')
   const end=new Date(now()+2*86_400_000).toISOString()
   const state={fail:false,row:{
     pk:S('judge-access#v1'),sk:S('pass'),version:N(0),expires:N(Math.floor(Date.parse(end)/1000)),
-    codeHash:S(createHash('sha256').update(code).digest('hex')),used:N(0),seats:{L:[]},
+    codeHash:S(createHash('sha256').update(legacy).digest('hex')),
+    invites:{L:codes.map(c=>({M:{hash:S(createHash('sha256').update(c).digest('hex')),opens:N(0),expires:N(Math.floor(Date.parse(end)/1000))}}))},used:N(0),seats:{L:[]},
     usageDay:S(new Date(now()+19_800_000).toISOString().slice(0,10)),
     seatLimit:N(seats),callLimit:N(calls),perSeatLimit:N(perSeat)
   }}
@@ -42,7 +44,7 @@ function store({seats=2,calls=2,perSeat=1,now=Date.now}={}) {
     return {}
   }
   const client=()=>createJudgeAccess({table:'fixture',region:'us-east-1',expires:end,send,now,enabled:true})
-  return {code,state,client}
+  return {code,state,client,codes,legacy}
 }
 async function claim(f,access=f.client(),cookie) {
   let header
@@ -51,14 +53,41 @@ async function claim(f,access=f.client(),cookie) {
   assert(!header.includes(f.code))
   return {cookie:header.split(';')[0],created:user.created,id:user.id}
 }
-test('seats, idempotent re-entry, fail-closed access and logout survive process changes',async()=>{
+test('single-use claims race atomically, previews do not consume, owner controls apply',async()=>{
+  const f=store(),a=f.client(),b=f.client()
+  await assert.rejects(claim({...f,code:f.legacy}),codeIs('JUDGE_INVITE'))
+  await a.opened(f.code)
+  assert.equal(f.state.row.invites.L[0].M.opens.N,'1')
+  assert.equal(f.state.row.seats.L.length,0)
+  const race=await Promise.allSettled([claim(f,a),claim(f,b)])
+  assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(race.find(r=>r.status==='rejected').reason.code,'JUDGE_INVITE')
+  assert.equal(f.state.row.seats.L.length,1)
+  assert(!f.state.row.invites.L[0].M.hash)
+  const session=race.find(r=>r.status==='fulfilled').value
+  assert.equal(f.state.row.invites.L[0].M.seat.S,session.id)
+  await assert.rejects(claim(f),codeIs('JUDGE_INVITE'))
+  await assert.rejects(claim({...f,code:f.codes[1]},f.client(),session.cookie),codeIs('JUDGE_ACTIVE'))
+  const g=await a.identify(requestCookie(session.cookie))
+  f.state.row.seats.L[0].M.revoked={BOOL:true}
+  await assert.rejects(a.reserve(g),codeIs('JUDGE_INVITE'))
+  for(const opt of ['paused','revoked','expired','missing']){
+    const bad=store(),r=bad.state.row
+    if(opt==='paused')r.paused={BOOL:true}
+    if(opt==='revoked')r.invites.L[0].M.revoked={BOOL:true}
+    if(opt==='expired')r.invites.L[0].M.expires=N(1)
+    if(opt==='missing')delete r.invites
+    await assert.rejects(claim(bad),codeIs('JUDGE_INVITE'))
+  }
+})
+test('seats, single-use re-entry, fail-closed access and logout survive process changes',async()=>{
   const f=store(),a=f.client(),b=f.client()
   await assert.rejects(a.redeem(requestCookie(),{},randomBytes(32).toString('base64url')),codeIs('JUDGE_INVITE'))
-  const [one,two]=await Promise.all([claim(f,a),claim(f,b)])
+  const [one,two]=await Promise.all([claim(f,a),claim({...f,code:f.codes[1]},b)])
   assert.notEqual(one.id,two.id)
-  assert.equal((await claim(f,b,one.cookie)).created,false)
+  await assert.rejects(claim(f,b,one.cookie),codeIs('JUDGE_INVITE'))
   assert.equal(f.state.row.version.N,'2')
-  await assert.rejects(claim(f),codeIs('JUDGE_SEATS'))
+  await assert.rejects(claim({...f,code:f.codes[2]}),codeIs('JUDGE_SEATS'))
   const g=await f.client().identify(requestCookie(one.cookie))
   assert.equal(g.id,one.id)
   assert(!JSON.stringify(f.state.row).includes(one.cookie.split('=')[1]))
@@ -78,7 +107,7 @@ test('seats, idempotent re-entry, fail-closed access and logout survive process 
 test('cross-process reservations cap daily usage and per-seat lifetime; IST midnight rolls once',async()=>{
   let t=Date.parse('2026-12-20T18:29:55Z')
   const f=store({seats:3,calls:2,perSeat:2,now:()=>t})
-  const one=await claim(f),two=await claim(f),three=await claim(f)
+  const one=await claim(f),two=await claim({...f,code:f.codes[1]}),three=await claim({...f,code:f.codes[2]})
   const identity=async s=>f.client().identify(requestCookie(s.cookie))
   const [a,b,c]=await Promise.all([one,two,three].map(identity))
   const reserve=g=>f.client().reserve(g)
@@ -137,7 +166,10 @@ test('hosted HTTP uses real workspace and metering routes, never owner APIs or m
   assert.equal((await post('judge/redeem',{code:f.code},'', 'https://other.invalid')).status,403)
   assert.equal((await post('judge/redeem',{code:f.code},'__Host-trace=fixture-owner')).status,409)
   assert.equal((await post('workspace',{},'__Host-trace=fixture-owner')).status,200)
-  const first=await post('judge/redeem',{code:f.code}),second=await post('judge/redeem',{code:f.code})
+  assert.equal((await post('judge/open',{code:f.code})).status,204)
+  assert.equal(f.state.row.seats.L.length,0)
+  const first=await post('judge/redeem',{code:f.code}),second=await post('judge/redeem',{code:f.codes[1]})
+  assert.equal((await post('judge/redeem',{code:f.code})).status,403)
   assert.equal(first.status,200);assert.equal(second.status,200);assert.notEqual(first.cookie,second.cookie)
   const p=(path,body)=>post(path,body,first.cookie),w=(await p('workspace')).data
   assert(w.files['main.js']);assert(w.capabilities.judgeGuest);assert.equal(w.capabilities.voice,false)
