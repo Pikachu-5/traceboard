@@ -17,6 +17,8 @@ test('offline release verifies private ingress, auth, scoped model roles, storag
     t=>{t.Parameters.EnableBedrock.Default='1'},
     t=>{t.Resources.ReviewedModelAccess.Properties.PolicyDocument.Statement[1].Resource='*'},
     t=>{t.Resources.Expiry.Properties.Target.Input='unrelated'},
+    t=>{t.Resources.JudgePortalDistribution.Properties.DistributionConfig.DefaultCacheBehavior.AllowedMethods.push('POST')},
+    t=>{t.Resources.JudgePortalDistribution.Properties.DistributionConfig.Origins[0].DomainName='different.example'},
     t=>{const [name,entry]=Object.entries(t.Resources).find(([,v])=>v.Type==='AWS::CloudFront::VpcOrigin')
       entry.DependsOn.push(name)},
     t=>{Object.values(t.Resources).find(v=>v.Type==='AWS::Cognito::UserPoolClient').Properties.CallbackURLs=['https://example.com']}

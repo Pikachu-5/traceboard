@@ -61,9 +61,22 @@ export function verifyTemplate(template,region) {
   check(incoming.length===2 && incoming.every(rule=>rule.IpProtocol==='tcp'&&rule.FromPort===rule.ToPort &&
     !rule.CidrIp&&!rule.CidrIpv6&&((rule.FromPort===80 && rule.SourcePrefixListId?.Ref==='CloudFrontPrefixListId') ||
     (rule.FromPort===4140&&rule.SourceSecurityGroupId))),'Expected CloudFront to ALB and ALB to task only')
-  const cf=one('CloudFront::Distribution').DistributionConfig
+  check(resources.filter(v=>v.Type==='AWS::CloudFront::Distribution').length===2,'Expected one application distribution and one judge portal')
+  one('CloudFront::VpcOrigin')
+  const cf=r[cdn[0]].Properties.DistributionConfig
   assert.equal(cf.DefaultCacheBehavior.ViewerProtocolPolicy,'https-only')
   check(cf.Origins.length===1&&cf.Origins[0].VpcOriginConfig,'Missing VPC origin')
+  const portal=r.JudgePortalDistribution?.Properties.DistributionConfig
+  check(portal&&cdn[0]!=='JudgePortalDistribution','The judge portal must be separate from the application')
+  assert.deepEqual(portal.Origins,cf.Origins,'Judge portal must reuse the private VPC origin')
+  assert.equal(portal.DefaultCacheBehavior.TargetOriginId,cf.Origins[0].Id)
+  assert.equal(portal.DefaultCacheBehavior.ViewerProtocolPolicy,'https-only')
+  assert.deepEqual(portal.DefaultCacheBehavior.AllowedMethods,['GET','HEAD'])
+  assert.equal(portal.CacheBehaviors?.length||0,0,'Judge portal must not add API routes')
+  assert.equal(portal.DefaultCacheBehavior.CachePolicyId,'4135ea2d-6df8-44a3-9df3-4b5a84be39ad')
+  assert.equal(portal.DefaultCacheBehavior.OriginRequestPolicyId,'216adef6-5c7f-47e4-b989-5492eafa07d3')
+  assert.deepEqual(env.TRACEBOARD_JUDGE_PORTAL_ORIGIN,{'Fn::Join':['',['https://',{'Fn::GetAtt':['JudgePortalDistribution','DomainName']}]]})
+  assert.deepEqual(template.Outputs.JudgePortalOrigin.Value,env.TRACEBOARD_JUDGE_PORTAL_ORIGIN)
   check(one('Cognito::UserPool').AdminCreateUserConfig.AllowAdminCreateUserOnly,'Public sign-up must be disabled')
   const appClient=one('Cognito::UserPoolClient')
   check(appClient.AllowedOAuthFlowsUserPoolClient===false&&!appClient.CallbackURLs,'Unexpected OAuth callback')
