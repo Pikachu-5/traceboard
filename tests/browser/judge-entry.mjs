@@ -9,7 +9,7 @@ import {analyze} from '../../server/analyze.js'
 
 const origin='https://traceboard.invalid'
 const login='Open your workspace'
-const judgeCase='If you’re a judge, click here'
+const judgeCase='Enter with a judge code'
 const workspace={...analyze('traceboard',{'src/http.js':'export const open = true'}),hosted:true,snapshotId:'fixture',
   capabilities:{welcomeGuide:false,judgeGuest:true,text:true,sketch:true,patch:true}}
 const codeFor=(page)=>page.getByLabel('Judge access code',{exact:true})

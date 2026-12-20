@@ -81,6 +81,22 @@ test('one file title and eight real source lines on desktop and narrow screens',
       await code.locator('.source-token-keyword').first().waitFor()
       const view=await source.boundingBox(),stage=await page.locator('.native-stage').boundingBox()
       assert(view.height<stage.height-30,'peek should leave the map visible')
+      if(width<=390){
+        // A Playwright click may first scroll a clipped control into view. Test
+        // all three surfaces before scrolling: file on map, last line, footer.
+        const initiallyVisible=el=>{
+          const r=el.getBoundingClientRect()
+          return r.width>0&&r.height>0&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }
+        assert(await btn('src/prices.js',page.locator('.diagram')).evaluate(initiallyVisible),'selected map file is not covered by the excerpt')
+        assert(await btn('Select line 8',code).evaluate(initiallyVisible),'eighth source line is visible immediately')
+        const disclosure=btn('Open full file',source)
+        const clipped=await disclosure.evaluate(el=>new Promise(resolve=>{
+          const observer=new IntersectionObserver(([entry])=>{observer.disconnect();resolve(entry.intersectionRatio<.999)})
+          observer.observe(el)
+        }))
+        assert(!clipped&&await disclosure.evaluate(initiallyVisible),'full-file disclosure is entirely visible without scrolling')
+      }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
       if(width===320){
         const guttersStayPut=await code.evaluate(el=>{

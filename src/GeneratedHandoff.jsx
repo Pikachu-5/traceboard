@@ -6,12 +6,14 @@ import {approvedBody,readHandoff} from './nativeTurnData.js'
 import {sensitive} from './investigation.js'
 import {compatibleFacts} from './repoLearning.js'
 import {supports} from './workspace.js'
+import './handoff.css'
 
 export default function GeneratedHandoff({repo,post,initial,report,onReport,onClose,onSource}){
-  const ref=useRef(null),controller=useRef(null)
+  const ref=useRef(null),controller=useRef(null),resultHeading=useRef(null)
   const [review,setReview]=useState(initial),[loading,setLoading]=useState(false),[error,setError]=useState('')
   const ai=supports(repo,'text'),facts=compatibleFacts(review.facts,review.packs)
   useLayoutEffect(()=>{const el=ref.current,previous=document.activeElement;el.showModal();return()=>{el.close();if(previous?.isConnected)previous.focus()}},[])
+  useLayoutEffect(()=>{if(report)resultHeading.current?.focus()},[report])
   useEffect(()=>()=>{controller.current?.abort();controller.current=null},[])
   function stop(){controller.current?.abort();controller.current=null;setLoading(false);setError('Stopped.')}
   async function generate(){
@@ -33,20 +35,21 @@ export default function GeneratedHandoff({repo,post,initial,report,onReport,onCl
   return <dialog className="ntv-report" ref={ref} aria-labelledby="ntv-report-label" onCancel={e=>{e.preventDefault();onClose()}}>
     <header><div><Glyph name="handoff"/><span id="ntv-report-label">Engineer handoff</span></div><button type="button" aria-label="Close handoff" onClick={onClose}><X size={18}/></button></header>
     <div className="ntv-report-body">
-    {report?<><small>WRITTEN BY BEDROCK / THIS REVISION</small><h2>{report.title}</h2><p className="ntv-report-intro">A reading guide for the next engineer. Open a citation to inspect the original code.</p>
+    {report?<><h2 tabIndex={-1} ref={resultHeading}>{report.title}</h2><p className="ntv-report-intro">Generated with Bedrock for {repo.name}. Open a citation to read the original line.</p>
       {report.sections.map(s=><section key={s.heading}><h3>{s.heading}</h3>{s.items.map((item,i)=><div className="ntv-report-item" key={i}><p>{item.text}</p>
         {item.citations.map(c=><button type="button" key={c.id+':'+c.line} onClick={()=>{onClose();onSource?.(c.id,c.line)}}>{c.id}:{c.line}<ArrowUpRight size={12}/></button>)}</div>)}</section>)}
-      <footer><button type="button" onClick={download}>Download handoff</button><small>This report stays in this tab until the next turn or reload. Download a copy to keep it. Nothing is shared automatically.</small></footer></>:
-      <><small>{repo.name} / CURRENT REVISION</small><h2>Pick up where we left off.</h2><p className="ntv-report-intro">{ai?'Choose the source excerpts for a short, cited guide. You can review the draft before sharing it.':'Review the code you explored in this session. Generating a handoff requires Bedrock.'}</p>
+      <footer><button type="button" onClick={download}>Download handoff</button><small>Download a text copy before your next turn or reload. Nothing is shared automatically.</small></footer></>:
+      <><h2>{initial.packs.length?'Review your sources':'No sources yet'}</h2>
+      {ai&&initial.packs.length>0&&<p className="ntv-report-intro">Generating sends the included items to Amazon Bedrock for a cited guide.</p>}
       {!ai&&<p className="ntv-notice" role="status">{repo.judgeLimit||'Bedrock is off.'} No report was generated.</p>}
-      {!initial.packs.length?<p className="ntv-report-empty">Open a file or ask a question to collect source excerpts here.</p>:
-        <fieldset disabled={loading}><legend>Sources for this handoff</legend>
+      {!initial.packs.length?<p className="ntv-report-empty">Open a file or ask a question, then return here to review the excerpts.</p>:
+        <fieldset disabled={loading}><legend>Source excerpts</legend>
         <ContextMeter available={initial.packs} included={review.packs} onChange={packs=>change({packs})}/>
-        {review.history.length>0&&<details><summary>Recent conversation (optional)</summary>{review.history.map((h,i)=><p key={i}><strong>{h.role}: </strong>{h.text}</p>)}<label><input type="checkbox" checked={review.includeHistory} disabled={review.history.some(h=>sensitive(h.text))} onChange={e=>change({includeHistory:e.target.checked})}/>Include these messages</label></details>}
-        {facts.length>0&&<details><summary>Learned here (optional)</summary>{facts.map((f,i)=><p key={i}>{f.text} / {f.id}:{f.line}</p>)}<label><input type="checkbox" checked={review.includeLearning} onChange={e=>change({includeLearning:e.target.checked})}/>Include these observations</label></details>}
+        {review.history.length>0&&<details><summary><span>Recent conversation (optional)</span><small>{review.includeHistory?'Included':'Excluded'}</small></summary>{review.history.map((h,i)=><p key={i}><strong>{h.role}: </strong>{h.text}</p>)}<label><input type="checkbox" checked={review.includeHistory} disabled={review.history.some(h=>sensitive(h.text))} onChange={e=>change({includeHistory:e.target.checked})}/>Include these messages</label></details>}
+        {facts.length>0&&<details><summary><span>Learned here (optional)</span><small>{review.includeLearning?'Included':'Excluded'}</small></summary>{facts.map((f,i)=><p key={i}>{f.text} / {f.id}:{f.line}</p>)}<label><input type="checkbox" checked={review.includeLearning} onChange={e=>change({includeLearning:e.target.checked})}/>Include these observations</label></details>}
         </fieldset>}
         {error&&<p className="ntv-notice" role="alert">{error}</p>}
-        {ai&&<div className="ntv-report-confirm">{loading?<button type="button" onClick={stop}><Loader2 className="spin" size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
+        {ai&&initial.packs.length>0&&<div className="ntv-report-confirm">{loading?<button type="button" onClick={stop}><Loader2 className="spin" size={14}/>Stop generating</button>:<button type="button" onClick={generate} disabled={!review.packs.length}>Generate with Bedrock <ArrowUpRight size={15}/></button>}</div>}
         </>}
     </div>
   </dialog>

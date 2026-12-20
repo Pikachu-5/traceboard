@@ -1,40 +1,64 @@
-main.tb-auth{background:transparent;padding:clamp(14px,4vw,64px);overflow:auto;display:flex}
-.tb-auth-sheet{width:min(1060px,100%);margin:auto;display:grid;grid-template-columns:1fr 1.1fr;background:var(--paper);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow)}
-.tb-auth-entry{min-width:0;padding:clamp(32px,5vw,72px)}
-.tb-auth-brand{margin-bottom:57px}
-.tb-auth-entry h1{font:760 clamp(29px,2.7vw,39px)/1.18 var(--display);letter-spacing:-.055em;margin:0 0 12px}
-.tb-auth-intro{font-size:15px}
-.tb-auth-entry form{display:grid;margin-top:28px;gap:18px}
-.tb-auth-entry label{gap:8px}
-.tb-auth-entry input:not([type=checkbox]){font-size:16px;min-height:45px}
-.tb-auth-submit{justify-content:space-between;padding-inline:18px;min-height:46px;color:var(--night);background:var(--action);font-size:15px}
+/* Invitation pages share the workspace's single winter landscape. An ink
+   wash, not backdrop blur, keeps the ridgeline behind the text. */
+main.tb-auth {
+  position:relative;flex:1;display:flex;min-height:0;padding:clamp(28px,7vw,110px);overflow:auto;
+  background:linear-gradient(108deg,rgba(23,16,31,.78),rgba(23,16,31,.56) 51%,rgba(23,16,31,.20));
+}
+.tb-auth-sheet {
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,400px);
+  grid-template-rows:auto 1fr;column-gap:clamp(30px,6vw,110px);row-gap:clamp(32px,7vh,72px);
+  align-items:start;width:min(1152px,100%);min-height:min(62vh,520px);margin:auto;
+}
+.tb-entry-signature{grid-area:1/1}
+.tb-entry-signature .tb-auth-brand{margin:0;letter-spacing:-.035em}
+.tb-entry-story{grid-area:2/1;align-self:start;max-width:600px}
+.tb-entry-story h2,.tb-entry-empty h1{
+  margin:0;font:690 clamp(48px,5.1vw,80px)/1.04 var(--display);letter-spacing:-.04em;color:var(--ink);
+}
+.tb-entry-story h2 span{color:var(--accent)}
+.tb-entry-story p,.tb-entry-empty p{max-width:32ch;color:var(--ink);font-size:clamp(16px,1.5vw,20px);line-height:1.48;margin:22px 0 0}
+.tb-auth-entry{
+  grid-area:1/2/3/3;align-self:center;min-width:0;padding:clamp(25px,3vw,42px);border:1px solid var(--edge);
+  border-radius:16px;background:var(--paper);
+}
+.tb-auth-entry h1{font:720 clamp(26px,2.2vw,34px)/1.15 var(--display);letter-spacing:-.035em;margin:0 0 8px;text-wrap:balance}
+.tb-auth-intro{font-size:15px;line-height:1.5}
+.tb-auth-entry form{display:grid;margin-top:26px;gap:16px}
+.tb-auth-entry label{gap:7px}
+.tb-auth-entry input:not([type=checkbox]){font-size:16px;min-height:46px}
+.tb-auth-submit{justify-content:space-between;padding-inline:16px;min-height:46px;color:var(--night);background:var(--action);font-size:15px;font-weight:720;margin-top:4px}
 button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
 .tb-auth-submit:disabled{cursor:default}
-.tb-judge-link{margin-top:20px;min-height:46px;gap:10px;padding:9px 13px;border:1px solid var(--edge);border-radius:8px;text-decoration:none;font-weight:650;background:var(--soft)}
-.tb-judge-link span{flex:1}
-.tb-judge-link:hover{border-color:var(--accent);background:var(--wash)}
-.tb-judge-kicker{color:var(--accent);display:flex;align-items:center;gap:7px;margin-bottom:7px;font:650 12px/1.4 var(--display)}
-.tb-judge-privacy{margin-top:9px;font-size:12px}
-.tb-judge-return{margin-top:20px;min-height:40px;width:fit-content;color:var(--muted);font-weight:650}
-.tb-judge-return:hover{color:var(--ink)}
-.tb-judge-return svg{width:14px}
+.tb-judge-link,.tb-judge-return{min-height:44px;gap:8px;width:fit-content;margin:16px 0 -4px;color:var(--muted);text-decoration:none;font-weight:620}
+.tb-judge-link:hover,.tb-judge-return:hover{color:var(--ink);text-decoration:underline}
+.tb-judge-link svg:last-child,.tb-judge-return svg{width:14px}
+.tb-judge-privacy{margin-top:13px;font-size:13px}
 .tb-judge-status:empty{display:none}
-.tb-auth-sheet .tb-auth-preview{position:relative;inset:auto;width:auto;margin:10px;background:var(--night);color:var(--ink);border:none;border-radius:16px;box-shadow:none;z-index:auto}
-.tb-auth-preview .alpine{flex:1;aspect-ratio:auto}
-.tb-auth-preview>div:last-child{padding:36px 42px}
-.tb-auth-preview h2{font-size:32px;letter-spacing:-.04em}
-.tb-auth-preview p{max-width:38ch;margin-top:8px;color:var(--muted);font-size:15px}
+.welcome.tb-entry-empty{display:grid;align-content:center;justify-items:start;padding:clamp(24px,9vw,140px);
+  background:linear-gradient(105deg,rgba(23,16,31,.83),rgba(23,16,31,.25))}
+.tb-entry-empty section{max-width:min(100%,52rem)}
+.tb-entry-empty h1{text-wrap:balance}
+.tb-entry-empty section .primary{width:fit-content;gap:20px;min-height:46px;margin-top:24px;padding-inline:18px}
 .welcome .tb-board-brand{position:absolute;top:15px;left:clamp(15px,1.8vw,34px)}
-@media(max-width:800px){.welcome .tb-board-brand{top:8px;left:10px}.welcome .tb-board-brand>span:last-child{display:none}}
+.welcome.tb-entry-empty .welcome-help{position:absolute;top:13px;right:18px}
 .tb-board-brand[data-arriving]{position:relative;z-index:29;pointer-events:none}
-@media(max-width:840px){
- .tb-auth-sheet{width:min(475px,100%);grid-template-columns:1fr;border-radius:15px}
- .tb-auth-sheet .tb-auth-preview{grid-row:1;margin:0;border-radius:15px 15px 0 0}
- .tb-auth-preview .alpine{flex:none;aspect-ratio:3}
- .tb-auth-preview>div:last-child{display:none}
- .tb-auth-entry{padding:24px}
- .tb-auth-brand{margin-bottom:22px}
- .tb-auth-entry form{margin-top:16px;gap:12px}
- .tb-judge-link,.tb-judge-return{margin-top:16px}
+@media(max-width:760px){
+ main.tb-auth{padding:clamp(16px,5vw,28px);background:linear-gradient(180deg,rgba(23,16,31,.28),rgba(23,16,31,.46))}
+ .tb-auth-sheet{width:min(430px,100%);min-height:0;grid-template-columns:1fr;grid-template-rows:auto auto auto;row-gap:18px}
+ .tb-entry-signature{grid-area:1/1}
+ .tb-auth-entry{grid-area:3/1;padding:clamp(18px,5vw,26px)}
+ .tb-entry-story{grid-area:2/1}
+ .tb-entry-story h2{font-size:clamp(33px,6.7vw,47px);line-height:1.12}
+ .tb-entry-story h2 br{display:none}
+ .tb-entry-story h2 span::before{content:' '}
+ .tb-entry-story p{display:none}
+ .tb-auth-entry form{margin-top:20px;gap:12px}
+ .tb-auth-entry h1{font-size:25px}
+ .welcome .tb-board-brand{top:10px;left:12px}
+ .tb-entry-empty h1{font-size:clamp(38px,8vw,54px)}
 }
-@media(max-height:630px) and (max-width:840px){.tb-auth-sheet .tb-auth-preview{display:none}}
+@media(max-width:760px) and (max-height:670px){
+ .tb-auth-sheet{row-gap:14px}
+ .tb-entry-story{display:none}
+ .tb-auth-entry{grid-area:2/1}
+}

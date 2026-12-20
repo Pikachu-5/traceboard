@@ -1,6 +1,8 @@
 # First-visit guide
 
-The welcome card opens below the map. Use **Next**, select a chapter, or click the cable car to move through three steps. The last step opens the repository picker. Opening the picker leaves your source on your device and keeps voice and model services idle.
+The welcome card opens below the loaded map and names the current repository. **Explore this repository** dismisses the guide and puts keyboard focus on the first Chat action when available. It does not send a message, call a model or reimport the repository.
+
+**Take the tour**, the chapter rail and the cable car open the optional three-step walkthrough. From its last step, return to the current board or choose **Open a repo** for the picker. Opening the picker does not upload source, start voice, or call a model.
 
 People can skip or press Escape from any automatic step. The **Help: quick
 tour** button in the toolbar always replays it without resetting or claiming

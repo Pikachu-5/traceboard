@@ -1,7 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Ticket} from 'lucide-react'
-import Alpine from './art/Alpine.jsx'
-import {BoardBrand} from './BoardBrand.jsx'
+import {ArrowLeft,ArrowRight} from 'lucide-react'
+import {InvitationLayout} from './EntryHome.jsx'
 import {judgeLimitMessage} from './judgeLimits.js'
 
 const limit=256
@@ -56,13 +55,9 @@ export default function JudgeAccess({takeInvite}){
     else if(invite)setCode(invite)
   },[takeInvite])
   useEffect(()=>{if(issue)input.current?.focus()},[issue])
-  return <main className="tb-auth">
-    <div className="tb-auth-sheet">
-      <section className="tb-auth-entry" aria-labelledby="tb-auth-title">
-        <BoardBrand signIn/>
-        <div className="tb-judge-kicker"><Ticket aria-hidden="true"/> Hackathon judging</div>
+  return <InvitationLayout>
         <h1 id="tb-auth-title">Judge access</h1>
-        <p className="tb-auth-intro" id="tb-judge-help">Use your private judge code to open the real Traceboard workspace. No account needed.</p>
+        <p className="tb-auth-intro" id="tb-judge-help">Use your private invitation code. No account needed.</p>
         <p className="tb-judge-privacy">For usage analytics, the organizer sees which features you use and when, under a random session ID. No prompts or code are included.</p>
         <form onSubmit={e=>{e.preventDefault();void redeem(code)}} aria-busy={busy}>
           <label htmlFor="tb-judge-code">Judge access code
@@ -77,11 +72,5 @@ export default function JudgeAccess({takeInvite}){
           </button>
         </form>
         <a className="tb-judge-return" href="/"><ArrowLeft aria-hidden="true"/> Back to workspace sign-in</a>
-      </section>
-      <aside className="tb-auth-preview">
-        <Alpine/>
-        <div><h2>Follow the code.</h2><p>Ask about the repository, inspect a cited line, and watch the assistant draw on the same canvas.</p></div>
-      </aside>
-    </div>
-  </main>
+  </InvitationLayout>
 }

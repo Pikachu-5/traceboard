@@ -1,10 +1,11 @@
 import React,{useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowLeft,ArrowRight,CircleHelp,PanelLeft,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,PanelLeft,X} from 'lucide-react'
 import {changes,validateAnchor} from './evidence.js'
 import {boardReducer,emptyCanvas,initBoard} from './board.js'
 import {layerName,leaf,readFolder,startProposal,supports} from './workspace.js'
 import Login from './Login.jsx'
+import {EntryEmpty} from './EntryHome.jsx'
 import JudgeAccess,{takeJudgeInvite} from './JudgeAccess.jsx'
 import {judgeLimitMessage,untilNextISTDay} from './judgeLimits.js'
 import OpenRepo from './OpenRepo.jsx'
@@ -27,7 +28,6 @@ import './diagram.css'
 import {CanvasHeading,NativeHeader,studioTools} from './NativeWorkspace.jsx'
 import {Winter} from './Winter.jsx'
 import NativeTurns from './NativeTurns.jsx'
-import {BoardBrand} from './BoardBrand.jsx'
 
 async function post(action,body={},signal) {
   const res=await fetch('/api/'+action,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -50,7 +50,6 @@ const identity=repo=>JSON.stringify([projectScope(repo),repo.digest||null,repo.r
 const initialView=({repo,entry})=>initBoard({
   ...emptyCanvas(),...(repo.nodes.length>6&&entry?.neighbors?.length?{layer:layerName(entry.id)}:{})
 })
-const brand=<BoardBrand/>
 
 function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continuity,setContinuity,shelf}) {
   const [left,setLeft]=useState(!!repo.ticket),[tab,setTab]=useState('')
@@ -427,8 +426,8 @@ function App() {
   if(auth)return <Login post={post} onSuccess={()=>{signIn(false);load('workspace')}}/>
   return <>
     {repo?<Workspace key={identity(repo)} {...{repo,load,openDialog,busy,dirtyRef,continuity,setContinuity,shelf}} openHelp={guide.replay} covered={modal||guide.open}/>:
-      <div className="welcome">{brand}{!busy&&<><button className="welcome-help" type="button" data-welcome-help aria-label="Help: quick tour" title="Help: quick tour" onClick={guide.replay}><CircleHelp aria-hidden="true"/></button><button className="primary" onClick={openDialog}>Open repo</button></>}</div>}
-    {guide.open&&<WelcomeGuide onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
+      <EntryEmpty busy={busy} onHelp={guide.replay} onOpen={openDialog}/>}
+    {guide.open&&<WelcomeGuide repoName={repo?.name} onDismiss={guide.dismiss} onOpenRepository={()=>{guide.dismiss();openDialog()}}/>}
     {modal?<OpenRepo {...{repo,load,cancel,busy,issue,post,dirtyRef}} close={()=>setModal(false)}/>:
       busy&&<div className="loading" role="status">{busy}<button onClick={cancel}>Cancel</button></div>}
   </>

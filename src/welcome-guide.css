@@ -23,6 +23,10 @@ dialog.welcome-guide::backdrop{background:none;backdrop-filter:none}
 .guide-buttons button{min-height:35px}
 .guide-foot .guide-skip{padding-left:0;color:var(--muted)}
 .guide-buttons .primary{padding-inline:17px}
+.welcome-guide .guide-body{min-width:0}
+.welcome-guide .guide-body strong{color:var(--ink);overflow-wrap:anywhere}
+.welcome-guide .guide-buttons button,.welcome-guide .guide-skip{min-height:42px}
+.welcome-guide .guide-skip svg{width:14px}
 @media(max-width:760px){
  dialog.welcome-guide[open]{grid-template-columns:138px 1fr;column-gap:14px;padding:10px 14px 10px 10px;row-gap:7px;width:calc(100% - 20px);bottom:10px}
  .guide-body p{font-size:13px}
@@ -52,6 +56,15 @@ dialog.welcome-guide::backdrop{background:none;backdrop-filter:none}
  #root:has(.welcome-guide[open]) .native-workbench{padding-bottom:235px}
 }
 @media(max-width:374px){.chapter-rail{display:none}}
+@media(max-width:500px){
+ .welcome-guide .guide-foot{flex-wrap:wrap;gap:8px}
+ .welcome-guide .guide-buttons{margin-left:auto;min-width:0;max-width:100%}
+ .welcome-guide .guide-buttons .primary{font-size:12px}
+}
+@media(max-width:374px){
+ .welcome-guide .guide-skip svg,.welcome-guide .guide-buttons .primary svg{display:none}
+ .welcome-guide .guide-skip{padding-right:0}
+}
 @media(max-height:580px){
  #root:has(.welcome-guide[open]) .native-workbench{padding-bottom:min(230px,41dvh)}
  dialog.welcome-guide[open]{bottom:8px}

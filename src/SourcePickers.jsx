@@ -1,31 +1,37 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {ImportCard} from './micro/ImportCards.jsx'
-import {CircleArrowUp,GitBranch} from 'lucide-react'
+import {ChevronRight,CircleArrowUp,GitBranch} from 'lucide-react'
 
 export function RemotePicker({repo,load}) {
   const [url,setUrl]=useState(repo?.url||'')
   const [scope,setScope]=useState(repo?.commit?repo.scope||'':'')
+  const [showScope,setShowScope]=useState(Boolean(repo?.commit&&repo.scope))
   const [privateApp,setPrivateApp]=useState(repo?.connector==='github-app')
   const provider=/^https:\/\/gitlab\.com\//i.test(url.trim())?'GitLab':
     /^https:\/\/bitbucket\.org\//i.test(url.trim())?'Bitbucket':'GitHub'
   const hasGrant=repo?.hosted && repo?.capabilities?.privateGitHub && provider==='GitHub'
   const installed=hasGrant && privateApp
   return <>
-    <p>Paste a public GitHub, GitLab.com or Bitbucket Cloud URL. Branches, commits, GitHub issues and pull requests work too. Traceboard never runs code on import.</p>
-    <form onSubmit={e=>{
+    <form className="repo-remote" onSubmit={e=>{
       e.preventDefault()
       load('github',{url:url.trim(),scope:scope.trim(),side:'head',access:installed?'installation':'public'})
     }}>
-      <label>Repository URL<input aria-label={provider+' URL'} required maxLength={500} value={url}
-        placeholder="https://github.com/owner/repo" onChange={e=>setUrl(e.target.value)}/></label>
-      <label>Limit to a subfolder (optional)<input aria-label={provider+' subfolder'} maxLength={350}
-        value={scope} placeholder="src" onChange={e=>setScope(e.target.value)}/></label>
+      <label>Repository URL<input aria-label={provider+' URL'} aria-describedby="repo-providers" inputMode="url" required maxLength={500} value={url}
+        placeholder="https://github.com/owner/repo" spellCheck={false} autoCapitalize="none" onChange={e=>setUrl(e.target.value)}/></label>
+      <p id="repo-providers">GitHub, GitLab.com, or Bitbucket Cloud.</p>
+      <button type="button" className="repo-scope-toggle" aria-expanded={showScope} aria-controls="repo-extra" onClick={()=>setShowScope(v=>!v)}>
+        <ChevronRight aria-hidden="true"/>{scope&&!showScope?'Subfolder: '+scope:'Import options'}</button>
+      <div id="repo-extra" hidden={!showScope}>
+        <label>Subfolder (optional)<input aria-label={provider+' subfolder'} maxLength={350}
+          value={scope} placeholder="e.g. src" onChange={e=>setScope(e.target.value)}/></label>
+        <p>You can also paste a branch or commit URL, or a GitHub issue or pull request.</p>
+      </div>
       {hasGrant && <>
         <label className="row"><input type="checkbox" checked={privateApp} onChange={e=>setPrivateApp(e.target.checked)}/>
           Use my authorized private GitHub App installation</label>
         {installed&&<p>Requires a server grant for your account and this exact repository. Read-only, session-only. Never paste credentials.</p>}
       </>}
-      <button className="primary" disabled={!url.trim()}><GitBranch/>{installed?'Import private source':'Import from '+provider}</button>
+      <button className="primary" disabled={!url.trim()}><GitBranch aria-hidden="true"/>{installed?'Import private source':!url.trim()?'Import repository':'Import from '+provider}</button>
     </form>
   </>
 }

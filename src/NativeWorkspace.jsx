@@ -12,7 +12,7 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
   return <header className="native-top top" aria-label="Workspace">
     <WarmTooltip/><BoardBrand/>
     <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label={judge?'Judge workspace options':'Open repo'} title={judge?'Judge workspace options':'Switch repository: '+repo.name}>
-      <Glyph name="repository"/><span>{repo.name}</span><ChevronDown aria-hidden="true"/>
+      <span>{repo.name}</span><ChevronDown aria-hidden="true"/>
     </button>
     {repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}
     <button className="studio-files" onClick={()=>browse(!left)} aria-pressed={left} title="Browse files (Ctrl+K)" aria-label="Browse files">
@@ -29,7 +29,7 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
 export function CanvasHeading({focus,inspect,entry,inspectEntry,canvasExpanded,toggleCanvas}) {
   return <header className="native-board-heading">
     <div className="studio-board-title"><h1>Repository map</h1>{entry?<button type="button" onClick={inspectEntry} className="studio-first-source" title={'Inspect '+entry.id+':'+entry.line}>
-        <Glyph name="start"/><span>Start at</span><code>{entry.id}:{entry.line}</code><ArrowUpRight aria-hidden="true"/>
+        <Glyph name="source"/><span>Open</span><code>{entry.id}:{entry.line}</code><ArrowUpRight aria-hidden="true"/>
       </button>:null}</div>
     <div className="studio-board-meta">
       {focus?<button type="button" className="native-focus" onClick={inspect} aria-label={'Inspect selected source '+focus.id+':'+focus.line} title={focus.id+':'+focus.line}>

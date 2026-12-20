@@ -1,0 +1,26 @@
+.ntv-report::backdrop{background:#130f1bcc;backdrop-filter:none}
+.ntv-report .ntv-report-body h2{margin:0 0 6px;letter-spacing:-.035em}
+.ntv-report .ntv-report-body fieldset{margin-top:22px}
+.ntv-report-body .handoff-budget{padding:4px 0 10px}
+.handoff-budget-label{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:3px 12px;font-variant-numeric:tabular-nums}
+.handoff-budget-label strong{font-weight:550;font-size:13px}
+.handoff-budget [role=meter]{height:3px;background:var(--line);margin-top:6px;border-radius:3px;overflow:hidden}
+.handoff-budget [role=meter]>span{display:block;height:100%;background:var(--accent)}
+.ntv-report-body summary{min-height:40px;align-items:center}
+.ntv-report-body summary small{flex:none;margin-left:auto;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.ntv-report-body .context-meter summary span{min-width:0;font:500 13px/1.55 var(--mono);overflow-wrap:anywhere}
+.ntv-report .context-meter pre{background:var(--sheet);padding:10px;max-height:24dvh;overflow:auto;overscroll-behavior:contain;font-size:12px}
+.ntv-report .ntv-report-item{padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.ntv-report .ntv-report-item button{display:inline-flex;min-height:36px;max-width:100%;margin:2px 6px 0 0;color:var(--accent);background:transparent;padding:4px 2px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.ntv-report .ntv-report-item button:hover{background:var(--soft)}
+.ntv-report .ntv-report-body .ntv-notice[role=status]{padding:8px 0;color:var(--muted);background:transparent;border:0;margin-top:2px}
+.ntv-report .ntv-report-confirm{margin-top:12px}
+.ntv-report .ntv-report-body h2:focus:not(:focus-visible){outline:0}
+@media(max-width:550px){
+ .ntv-report-body summary,.ntv-report .ntv-report-item button,.ntv-report>header button{min-height:44px}
+ .ntv-report>header button{min-width:44px;justify-content:center}
+}
+@media(forced-colors:active){
+ .handoff-budget [role=meter]{background:Canvas;border:1px solid CanvasText;height:6px}
+ .handoff-budget [role=meter]>span{background:Highlight;forced-color-adjust:none}
+}

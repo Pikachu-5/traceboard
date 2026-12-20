@@ -7,6 +7,7 @@ import {folderOf} from './workspace.js'
 import {inventoryFolder,reviewPage} from './inventory.js'
 import {Glyph,TraceMark} from './art/Icons.jsx'
 import Governance from './Governance.jsx'
+import './repo-entry.css'
 
 function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
   const [path,setPath]=useState(''), [excluded,setExcluded]=useState(new Set())
@@ -27,7 +28,7 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
   }
   return <>
     <header><b className="folder-name"><FolderOpen/>{preview.name}</b><button disabled={busy} onClick={clear}>Change folder</button></header>
-    <p>{preview.items.length} of {preview.total} files supported. {preview.reasons.map(([why,count])=>why+': '+count).join(' · ')}</p>
+    <p>{preview.items.length} of {preview.total} files supported. {preview.reasons.map(([why,count])=>why+': '+count).join(', ')}</p>
     <div className="fields">
       {groups.length<=200?<select aria-label="Folder scope" value={path} onChange={e=>{setPath(e.target.value);setPage(0)}}>
         <option value="">All folders</option>{groups.map(g=><option key={g}>{g}</option>)}
@@ -53,7 +54,7 @@ function Selection({preview,busy,hosted,hostingRegion,load,clear}) {
     </div>
     {!!declarations.length&&<div className="row"><small>Selected CODEOWNERS may contain names or email addresses.</small>
       <button onClick={()=>toggle(declarations,false)}>Exclude ownership files</button></div>}
-    <p className={tooLarge?'warning':''}>{selected.length} selected · {(size/1e6).toFixed(2)} MB. {tooLarge?'Choose fewer files (1,500 files and 8 MB max).':''}</p>
+    <p className={tooLarge?'warning':''}>{selected.length} selected ({(size/1e6).toFixed(2)} MB). {tooLarge?'Choose fewer files (1,500 files and 8 MB max).':''}</p>
     <p>{hosted?'Selected files will be uploaded to Traceboard in '+hostingRegion+'. Approved model requests are processed in the US.':'Selected files go to this local Traceboard server.'} Check for secrets before you continue. No repository code runs.</p>
     <button className="primary" disabled={busy||!selected.length||tooLarge} onClick={()=>load('folder',{preview,selected})}>
       <Check/>{hosted?'Upload and map selected files':'Map selected files'}
@@ -85,6 +86,7 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
   useEffect(()=>{
     const el=dialog.current
     el.showModal()
+    el.querySelector('h2')?.focus({preventScroll:true})
     return ()=>el.close()
   },[])
   async function snapshots(save=false) {
@@ -106,25 +108,27 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
     catch (e) {setError(e.message)}
   }
   if(repo?.capabilities?.judgeGuest)return <dialog className="modal repo-picker" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();close()}}>
-    <header><h2 id="open-title"><Glyph name="repository"/>Judge workspace</h2><button aria-label="Close" onClick={close}><X/></button></header>
-    <p>You’re exploring the actual Traceboard repository. Ask the assistant about the code, draw on the canvas, or generate a handoff. This session does not support repository uploads, private saves or sharing.</p>
+    <header><h2 id="open-title" tabIndex={-1}><Glyph name="repository"/>Judge workspace</h2><button aria-label="Close" onClick={close}><X/></button></header>
+    <p>You can ask about this code, draw on the canvas, or prepare a handoff. Judge sessions don’t allow uploads, private saves, or sharing.</p>
     <div className="row"><button className="primary" onClick={close}>Keep exploring</button><button onClick={signOut}>Exit judge access</button></div>
     {error&&<p role="alert">{error}</p>}
   </dialog>
   return <dialog className="modal repo-picker" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();busy?cancel():close()}}>
-    <header><h2 id="open-title"><Glyph name="repository"/>Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
+    <header><h2 id="open-title" tabIndex={-1}><Glyph name="repository"/>Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
     <fieldset disabled={!!busy||saving||!!scanStatus}>
       {preview?<Selection {...{preview,load,busy}} hosted={!!repo?.hosted} hostingRegion={repo?.hostingRegion} clear={()=>setPreview(null)}/>:<>
         <RemotePicker {...{repo,load}}/>
         {repo?.hosted&&repo.capabilities?.githubSync&&<SyncWatch {...{repo,load,post}}/>}
-        <div className="divider">Or open from your device</div>
+        <div className="repo-device">
+        <h3>From your device</h3>
         <div className="local-pickers">
           <input hidden ref={picker} type="file" aria-label="Local folder" webkitdirectory="" multiple onChange={e=>review(e.target)}/>
           <ImportCard onClick={()=>picker.current.click()}>Choose folder</ImportCard>
           {(repo||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&<ZipPicker {...{repo,load}}/>}
         </div>
-        <p>Review up to 1,500 files and 8 MB of text. For larger projects, choose a subfolder.</p>
-        <button className="repo-demo" onClick={()=>load('workspace')}><TraceMark/>Explore Traceboard</button>
+        <p>Up to 1,500 files and 8 MB of text. Source is never executed on import.</p>
+        </div>
+        <button className="repo-demo" onClick={()=>load('workspace')}><TraceMark/>Explore the Traceboard repository</button>
         {repo?.hosted&&<>
           <hr/>
           <h3>Private snapshots</h3>
@@ -137,7 +141,7 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
           </div>
           {repo.capabilities?.governance&&<Governance post={post} load={load} changed={()=>setHistory(null)}/>}
           {history?.length===0&&<p>No snapshots ready yet.</p>}
-          {history?.map(item=><button key={item.id} onClick={()=>load('restore',{id:item.id,time:item.time})}>{item.name} · {item.revision} · {item.time}</button>)}
+          {history?.map(item=><button className="repo-snapshot" key={item.id} onClick={()=>load('restore',{id:item.id,time:item.time})}><strong>{item.name}</strong><code>{item.revision}</code><span>{item.time}</span></button>)}
         </>}
       </>}
     </fieldset>

@@ -19,7 +19,7 @@ It’s winter break, the maintainer is away, and you’ve picked up your first i
 
 *The map is a reading aid, not a runtime trace. Its edges come from indexed source; a concept sketched by the AI is an explanation, not a new file or deployed service.*
 
-**Judges:** use the private invitation supplied separately, or choose **If you’re a judge, click here** on the [workspace sign-in page](https://d4i3q6neejv3w.cloudfront.net/demo). A judge pass opens the real board without an account. It includes cited answers, sketches and handoffs on the bundled source, not other people’s repos or saves. When the AI allowance runs out, you can still explore the code. The hosted event workspace is scheduled to close **December 30, 2026, at 13:50 UTC**; the local version below remains available.
+**Judges:** use the private invitation supplied separately, or choose **Enter with a judge code** on the [workspace sign-in page](https://d4i3q6neejv3w.cloudfront.net/demo). A judge pass opens the real board without an account. It includes cited answers, sketches and handoffs on the bundled source, not other people’s repos or saves. When the AI allowance runs out, you can still explore the code. The hosted event workspace is scheduled to close **December 30, 2026, at 13:50 UTC**; the local version below remains available.
 
 ## Which view should I use?
 

@@ -3,19 +3,16 @@ import {ArrowLeft,ArrowRight,FolderOpen,X} from 'lucide-react'
 import ChapterRail from './micro/ChapterRail.jsx'
 import TiltedCard from './micro/TiltedCard.jsx'
 import Alpine from './art/Alpine.jsx'
-import BlurText from './micro/BlurText.jsx'
 import './welcome-guide.css'
 
-const steps=[
-  {title:'Start with a repository',
-    text:'Map a folder, ZIP, or public repository. Traceboard reads the code without running it.'},
-  {title:'Find your first file',
-    text:'Use the first Chat shortcut to trace a path. Open a citation to read the exact line of code.'},
-  {title:'Keep working together',
-    text:'Draw an arrow to ask about a connection. Use Handoff to review sources and prepare notes for the next engineer.'}
-]
-
-export default function WelcomeGuide({onDismiss,onOpenRepository}) {
+export default function WelcomeGuide({repoName,onDismiss,onOpenRepository}) {
+  const steps=[
+    {title:'Find your first file',text:repoName?
+      <><strong>{repoName}</strong> is open. Ask where to start and follow the answer to the code.</>:
+      'Choose a repository or a folder. Traceboard reads the code without running it.'},
+    {title:'Follow a connection',text:'Select a file to read its source. Circle two files on the map to ask how they fit together.'},
+    {title:'Leave a handoff',text:'Use Handoff to review the source and prepare a note for the next engineer.'}
+  ]
   const [current,setCurrent]=useState(0)
   const dialog=useRef(null),heading=useRef(null),returnFocus=useRef(null),skipFocus=useRef(false)
   const step=steps[current],last=current===steps.length-1
@@ -35,6 +32,15 @@ export default function WelcomeGuide({onDismiss,onOpenRepository}) {
   function start(){
     skipFocus.current=true
     onOpenRepository()
+  }
+  function explore(){
+    if(!repoName){start();return}
+    skipFocus.current=true
+    onDismiss()
+    requestAnimationFrame(()=>{
+      const target=document.querySelector('[data-orientation-start]')||document.querySelector('textarea[aria-label="Message Traceboard"]')||document.querySelector('[data-welcome-help]')
+      target?.focus({preventScroll:true})
+    })
   }
   function trapTab(event){
     if(event.key!=='Tab')return
@@ -60,19 +66,21 @@ export default function WelcomeGuide({onDismiss,onOpenRepository}) {
     <div className="guide-body">
       <div className="guide-position" aria-live="polite">
         <ChapterRail steps={steps} current={current} onChange={setCurrent}/>
-        <span>Quick tour · Step {current+1} of {steps.length}</span>
+        <span>Step {current+1} of {steps.length}</span>
       </div>
-      <h2 id="welcome-guide-title" ref={heading} tabIndex={-1}><BlurText text={step.title}/></h2>
+      <h2 id="welcome-guide-title" ref={heading} tabIndex={-1}>{step.title}</h2>
       <p id="welcome-guide-copy" key={current}>{step.text}</p>
     </div>
     <footer className="guide-foot">
-      <button className="guide-skip" type="button" onClick={onDismiss}>Skip tour</button>
+      {last&&repoName?<button className="guide-skip" type="button" onClick={start}><FolderOpen aria-hidden="true"/> Open a repo</button>:
+        current===0?<button className="guide-skip" type="button" onClick={()=>setCurrent(1)}>Take the tour <ArrowRight aria-hidden="true"/></button>:
+        <button className="guide-skip" type="button" onClick={onDismiss}>Skip tour</button>}
       <div className="guide-buttons">
         {current>0&&<button className="secondary" type="button" onClick={()=>setCurrent(value=>value-1)}>
           <ArrowLeft aria-hidden="true"/><span>Back</span>
         </button>}
-        {last?<button className="primary" type="button" onClick={start}>
-          <FolderOpen aria-hidden="true"/> Open a repo
+        {current===0||last?<button className="primary" type="button" onClick={explore}>
+          {repoName?'Explore this repository':'Open a repo'} <ArrowRight aria-hidden="true"/>
         </button>:<button className="primary" type="button" onClick={()=>setCurrent(value=>value+1)}>
           Next <ArrowRight aria-hidden="true"/>
         </button>}

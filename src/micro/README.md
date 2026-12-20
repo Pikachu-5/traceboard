@@ -27,7 +27,7 @@ The [public React Bits registry](https://reactbits.dev/r/registry.json) had 241 
 | [Status Mark](https://www.reactbits.dev/micro/status-mark) | Import and chat display the actual request state. Completed, stopped and failed responses have distinct marks and accessible labels. |
 | [Source Stack](https://www.reactbits.dev/micro/source-stack) | Choose **Preview sources** under an answer. Page through cited lines and click a filename to open that location. |
 | [Rewrite Diff](https://www.reactbits.dev/micro/rewrite-diff) | Open a file, select **Edit a copy**, make changes and choose **Review individual edits**. Accept, reject or undo each decision. Only **Update working copy** changes the draft. The repository stays untouched. |
-| [Context Meter](https://www.reactbits.dev/micro/context-meter) | After exploring code, open **Handoff**. The dial measures selected source excerpts as UTF-8 JSON bytes against the app’s 15,500-byte source limit. Each file has its own segment. Report generation requires Bedrock. |
+| [Context Meter](https://www.reactbits.dev/micro/context-meter) | After exploring code, open **Handoff**. The bar measures selected excerpts as UTF-8 JSON bytes against the 15,500-byte limit. Expand a file to review or exclude it. Report generation requires Bedrock. |
 | [Signal Orb](https://www.reactbits.dev/micro/signal-orb) | Start a live voice session on a voice-enabled board. Session state drives an illustrative waveform. Mute pauses it. The orb makes no microphone requests of its own. |
 
 ## Adjust the workspace

@@ -63,7 +63,7 @@ function Link({edge:e,focus,select,steps,proposal,overlay}) {
 }
 
 function Box({node:n,focus,open,expand,selected,step,proposed,overlay}) {
-  const [fill,stroke]=n.color
+  const [,stroke]=n.color
   const hub=n.kind==='hub'
   const icon=n.count?'M1 4h7l2 2h9v11H1Z':n.role==='test'||n.group==='Tests'
     ?'M7 2h6M8 2v6L3 16q-1 2 2 2h10q3 0 2-2l-5-8V2M6 12h8'
@@ -78,24 +78,24 @@ function Box({node:n,focus,open,expand,selected,step,proposed,overlay}) {
   const dim=overlay?.dim.includes(n.id)
   const active=(n.id===focus&&!n.count&&!overlay?.focus)||current||emphasis
   const action=()=>n.count?expand(n.id):open(n.id)
-  const outline=proposed?'#97e0bc':active||selected||step?'#fff1b9':hub?stroke:'#7e667f'
+  const outline=proposed?'#97e0bc':active||selected||step?'#ffe2b0':hub?'#e8a277':'#806e82'
+  const details=n.count?n.count+(n.count===1?' file':' files'):n.lines.toLocaleString('en-US')+(n.lines===1?' line':' lines')
+  const metadata=n.count||hub||active||selected
+  const directory=n.id.split('/').slice(0,-1).join('/')
+  const hubDetail=hub&&directory?directory:details
   return <g transform={'translate('+n.x+' '+n.y+')'} role="button" tabIndex={0} aria-label={n.id} onClick={action}
     aria-keyshortcuts={n.count?undefined:'B A Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown'}
     onKeyDown={ev=>activate(ev,action)} className={'box'+(current?' ai-focus':'')+(emphasis?' ai-highlight':'')+(dim?' ai-dim':'')}>
-    <title>{n.id}{n.role?' ('+n.role+')':''}{n.pinned?'. Manually positioned':''}</title>
-    <rect y="3" width={n.width} height={n.height} rx="10" fill="#1f1028" opacity=".42"/>
-    <rect width={n.width} height={n.height} rx="10" fill={hub?fill:active||selected?'#533947':'#2b233a'} stroke={outline} strokeWidth={active||selected||step||proposed?3.5:1.3}/>
-    {hub&&<path d="M3 3Q5-4 17-5L43-5Q54-12 65-8T89-6Q107-14 116-6L169-5Q182-12 195-6L215-5Q225-5 228 2L219 2Q212 10 207 3L185 3Q172 7 161 3L110 3Q98 8 87 3H56Q45 17 39 3H27Q15 8 3 3Z" fill="#fff1e0"/>}
-    <g transform={'translate(12 '+(n.height/2-16)+')'}>
-      <rect width="32" height="32" rx="7" fill={hub?'#47283a':fill}/>
-      <path d={icon} transform="translate(6 6)" stroke={hub?'#fff':stroke} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.85"/>
+    <title>{n.id}{n.role?' ('+n.role+')':''}{'. '+details}{n.symbols?.length?', '+n.symbols.length+(n.symbols.length===1?' symbol':' symbols'):''}{n.pinned?'. Manually positioned':''}</title>
+    <rect y="2" width={n.width} height={n.height} rx="9" fill="#16111c" opacity=".32"/>
+    <rect width={n.width} height={n.height} rx="9" fill={hub?'#413139':active||selected?'#493641':'#2c2635'} stroke={outline} strokeWidth={active||selected||step||proposed?3:hub?2:1.25}/>
+    {hub&&<path d={'M2 13V'+(n.height-13)} stroke="#ffbc8b" strokeWidth="4" strokeLinecap="round"/>}
+    <g transform={'translate(17 '+(n.height/2-10)+')'}>
+      <path d={icon} stroke={hub?'#ffbc8b':stroke} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.8"/>
     </g>
     <g textAnchor="start">
-      <text x="54" y={n.height/2-3} fontWeight="720" fontSize={hub?18:16} textLength={fitTitle?n.width-66:undefined} lengthAdjust="spacingAndGlyphs" fill={hub?'#2e1c29':'#fff5ea'}>{title}</text>
-      <text x="54" y={n.height/2+16} fontSize="13" fill={hub?'#59333b':'#d0c1d0'}>
-        {n.count?n.count+(n.count===1?' file, ':' files, '):n.symbols.length?n.symbols.length+(n.symbols.length===1?' symbol in ':' symbols in '):''}
-        {n.lines.toLocaleString('en-US')} {n.lines===1?'line':'lines'}
-      </text>
+      <text x="47" y={n.height/2+(metadata?-3:5)} fontWeight={hub?710:620} fontSize={hub?18:16} textLength={fitTitle?n.width-61:undefined} lengthAdjust="spacingAndGlyphs" fill="#fff5ea">{title}</text>
+      {!!metadata&&<text x="47" y={n.height/2+17} fontSize="13" fill={hub?'#ffcfab':'#d2c9d3'}>{hubDetail.length>26?'…'+hubDetail.slice(-25):hubDetail}</text>}
     </g>
     {(step||proposed)&&<g className="step-pin">
       <rect x={n.width-16} y="-11" width="24" height="24" rx="6" fill={outline} stroke="white" strokeWidth="2"/>
@@ -520,9 +520,9 @@ export default function Diagram({
           <path d="M0 0 L10 5 L0 10z" fill={color}/>
         </marker>)}</defs>
       {groups.map(g=><g key={g.id} pointerEvents="none">
-        {!g.heading&&<rect x={g.x} y={g.y} width={g.width} height={g.height} rx="14" fill="#241d32" fillOpacity=".85" stroke="#977c94" strokeDasharray="5 3"/>}
+        {!g.heading&&<rect x={g.x} y={g.y} width={g.width} height={g.height} rx="14" fill="#241d32" fillOpacity=".85" stroke="#977c94" strokeWidth="1.25"/>}
         <title>{g.name}</title>
-        <text x={g.labelX} y={g.y+25} fontWeight="680" fontSize="15" fill="#fff2df" stroke="#2c2037" strokeWidth="4" paintOrder="stroke">
+        <text x={g.labelX} y={g.y+25} fontWeight="620" fontSize="15" fill="#ddd0dd" stroke="#261e2c" strokeWidth="3" paintOrder="stroke">
           {g.name.length>g.labelChars?g.name.slice(0,g.labelChars-1)+'…':g.name}
         </text>
       </g>)}
@@ -542,7 +542,7 @@ export default function Diagram({
     {(arrowStart||hint)&&<div className="hint" role="status">{arrowStart?'Arrow from '+leaf(arrowStart)+'. Tab to another file and press A, or Escape to cancel.':hint}</div>}
     <div className="map-bottom">
       <div className="scope">
-        <span title={pivot||scope||repo.name}>{pivot?'Near '+leaf(pivot):scope||'Overview'}</span>
+        <span title={pivot||scope||repo.name}>{pivot?focus||guide?'Near '+leaf(pivot):'Neighborhood':scope||'Overview'}</span>
         <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} and {links.length} {links.length===1?'link':'links'}{linkHint?'. Dashed links are inferred.':''}</small>
       </div>
       <div className="map-actions">

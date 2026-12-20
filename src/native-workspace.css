@@ -19,21 +19,26 @@
 .tree .tree-scroll nav details details{padding-left:4px;border-left:1px solid var(--line)}
 .tree .tree-scroll nav summary{padding-block:8px}
 @media(max-width:390px){.repo-picker .local-pickers button{font-size:12px;padding-inline:5px;gap:5px}}
-/* The scene is shared by the frame, map and bottom conversation. */
-.native-top{height:64px;flex:none;gap:5px;padding:0 clamp(16px,1.8vw,34px);z-index:12;border-bottom:1px solid #f6d0dc24;background:#20192bd9}
+/* The landscape stays distinctive at the edge of the workbench. Matte only the
+   artwork, never filter the map, source, ink, labels, or pointer layer. */
+.winter-scene:has(~ .native-workbench){background:#211b29}
+.winter-scene:has(~ .native-workbench) img{opacity:.26}
+.winter-scene:has(~ .native-workbench) .pixel-snow{opacity:.20}
+
+.native-top{height:64px;flex:none;gap:5px;padding:0 clamp(16px,1.8vw,34px);z-index:12;border-bottom:1px solid #f6d0dc1f;background:#201b27}
 .native-top button{white-space:nowrap;color:var(--muted)}
 .native-top button:hover:not(:disabled),.native-top button[aria-expanded=true]{color:var(--accent)}
 .native-top button>svg{width:18px;height:18px}
 .native-top>button,.winter-settings>button{min-height:37px;padding-inline:10px;justify-content:center}
-@media(min-width:786px){.native-top .logo{margin-inline-end:12px}}
+@media(min-width:786px){.native-top .logo{margin-inline-end:8px}}
 .native-top .native-repo{max-width:min(28vw,370px);font-weight:680;font-size:14px;color:var(--ink)}
-.native-repo>svg:first-child{color:var(--accent)}
+
 .native-repo>svg:last-child{width:14px;color:var(--muted)}
 .native-repo span,.native-focus span,.studio-first-source code,.tree nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .native-top .studio-files{margin-left:10px;color:var(--ink);gap:8px}
 .studio-files kbd{padding:2px 4px;font:11px/1.25 var(--mono);border-radius:4px;border:1px solid var(--edge);color:var(--muted)}
-.native-top .studio-handoff{background:var(--action);padding-inline:15px;margin-left:7px;gap:9px;color:var(--night);font-weight:720}
-.native-top .studio-handoff:hover:not(:disabled){background:#ffd09f;color:var(--night)}
+.native-top .studio-handoff{border:1px solid var(--edge);background:var(--soft);padding-inline:13px;margin-left:7px;gap:8px;color:var(--ink);font-weight:600}
+.native-top .studio-handoff:hover:not(:disabled){background:var(--wash);color:var(--accent);border-color:var(--accent)}
 
 .native-workbench{flex-direction:column;gap:0;isolation:isolate;overflow:hidden;--pad:clamp(14px,1.9vw,32px);padding:0 0 max(18px,env(safe-area-inset-bottom))}
 .native-stage{position:relative;container:stage / inline-size;display:flex;flex-direction:column;min-height:0;flex:1}
@@ -55,7 +60,7 @@
 .native-workbench .repo-views :is(button,select,.rv-glide,.rv-evidence,.rv-timeline){pointer-events:auto}
 .native-workbench .rv-row{min-height:38px;justify-content:center;gap:4px}
 .native-workbench .rv-modes{gap:3px}
-.native-workbench .rv-modes button{position:relative;padding:9px clamp(7px,.86cqw,17px);gap:7px;font-size:13px;font-weight:570;color:#e4d4de;background:none}
+.native-workbench .rv-modes button{position:relative;padding:9px clamp(7px,.86cqw,17px);gap:7px;font-size:13px;font-weight:570;color:var(--muted);background:none}
 .native-workbench .rv-modes button svg{width:16px;height:16px}
 .native-workbench .rv-modes button:hover:not(:disabled){color:var(--ink);background:#ffffff0c}
 .native-workbench .rv-modes button[aria-pressed=true]{color:var(--accent);font-weight:680}
@@ -71,13 +76,13 @@
 .native-workbench .diagram{width:calc(100% - 136px);align-self:center;outline-offset:-3px}
 .native-workbench .diagram .box>rect:nth-of-type(2){transition:stroke .18s}
 .native-workbench .map-head{display:contents}
-.studio-tool-shelf,.native-workbench .map-bottom>*{background:var(--floating);border:1px solid #725970b0;box-shadow:0 5px 16px #140b2438;border-radius:10px}
+.studio-tool-shelf,.native-workbench .map-bottom>*{background:var(--floating);border:1px solid #65576b;box-shadow:0 3px 10px #150f1c26;border-radius:10px}
 .studio-tool-shelf{position:absolute;overflow:hidden;left:var(--pad);top:calc(50% + 7px);transform:translateY(-50%);z-index:2;padding:5px;display:flex;align-items:center;max-height:calc(100% - 132px)}
 .studio-tool-shelf .tools{display:flex;flex-direction:column;align-items:center;max-height:100%;gap:2px;flex-wrap:nowrap;padding:0;overflow:auto;scrollbar-width:thin}
 .native-workbench .tools i{height:1px;width:70%;border:0;background:var(--edge);margin:5px 0;flex:none}
 .native-workbench .tools button,.studio-tool-more{flex:none;justify-content:center;padding:7px;min-height:33px;min-width:33px;color:#f0dfe8}
 .native-workbench .tools button:hover:not(:disabled){background:var(--wash)}
-.native-workbench .tools button[aria-pressed=true],.native-workbench .tools button[aria-pressed=true]:hover{background:var(--action);color:var(--night)}
+.native-workbench .tools button[aria-pressed=true],.native-workbench .tools button[aria-pressed=true]:hover{background:var(--wash);color:var(--accent);box-shadow:inset 0 0 0 1px #ac7c65}
 .studio-tool-more{display:none}
 .native-workbench .map-bottom{order:2;gap:6px;flex:none;flex-wrap:nowrap;margin:6px var(--pad) 0;pointer-events:none}
 .native-workbench .map-bottom>*{pointer-events:auto}
@@ -152,7 +157,7 @@
  .native-workbench .diagram{width:calc(100% - 108px)}
 }
 @media(width < 786px){
- .native-top .logo>span:last-child,.studio-files span,.native-top .native-repo>svg:first-child{display:none}
+ .native-top .logo>span:last-child,.studio-files span{display:none}
  .native-top .native-repo{max-width:min(39vw,270px)}
  .native-top>button,.winter-settings>button{padding-inline:8px}
  .native-workbench .repo-views{padding:6px 0}
@@ -259,6 +264,29 @@
 }
 @media(max-width:785px){
  .native-stage .inspector:has(.source-view[data-mode="peek"]){top:auto;bottom:0;max-height:calc(100% - 4px)}
+}
+@media(max-width:959px) and (min-height:600px){
+ /* A bottom sheet that overlaps the map hides the thing its citation describes.
+    Give the excerpt a real track. The remaining board keeps its own hit targets. */
+ .native-stage>.inspector:has(.source-view[data-mode="peek"]){position:relative;inset:auto;flex:0 1 auto;align-self:center;margin:6px var(--pad) 0;width:min(600px,calc(100% - 2 * var(--pad)));height:auto;max-height:min(46%,330px)}
+ .native-stage:has(.source-view[data-mode="peek"]) .board{min-height:98px}
+}
+@media(max-width:550px) and (min-height:600px) and (max-height:760px){
+ /* On a short portrait screen put tools and zoom on one line instead of
+    stealing another line of source. Expanding tools restores their full row. */
+ .native-stage>.inspector:has(.source-view[data-mode="peek"]){max-height:min(60%,310px)}
+ .native-stage:has(>.inspector .source-view[data-mode="peek"])>.board:has(.diagram):not(:has(.live-strip,.proposal-tag)){
+   display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ .native-stage:has(.source-view[data-mode="peek"]) .board>.repo-views{grid-area:1/1/2/-1}
+ .native-stage:has(.source-view[data-mode="peek"]) .board>.diagram{grid-area:2/1/3/-1;width:100%;height:100%}
+ .native-stage:has(.source-view[data-mode="peek"]) .board>.map-head{grid-area:3/1;margin:4px 0 0 var(--pad);max-width:100%}
+ .native-stage:has(.source-view[data-mode="peek"]) .studio-tool-shelf:not([data-expanded]) .tools button:not([aria-pressed=true]){display:none}
+ .native-stage:has(.source-view[data-mode="peek"]) .board>.map-bottom{grid-area:3/2;justify-self:end;margin-top:4px;margin-left:4px}
+ .native-stage:has(.source-view[data-mode="peek"]) .map-bottom .scope{display:none}
+ .native-stage:has(.source-view[data-mode="peek"]) .board:has(.studio-tool-shelf[data-expanded])>.map-head{grid-column:1/-1;justify-self:center;margin-left:0}
+ .native-stage:has(.source-view[data-mode="peek"]) .board:has(.studio-tool-shelf[data-expanded])>.map-bottom{grid-column:1/-1;grid-row:4}
+ .native-stage:has(.source-view[data-mode="peek"]) .board>:is(.guide,.guide-error){grid-column:1/-1;grid-row:5;justify-self:center}
+
 }
 @media(min-width:960px){
  .native-stage:has(.inspector:not([hidden])){--drawer:min(38vw,470px);padding-right:calc(var(--drawer) + var(--pad))}

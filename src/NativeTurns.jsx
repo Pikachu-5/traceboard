@@ -209,9 +209,11 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
     {icon:'flow',title:'trace',hint:'Trace a dependency',text:dependency},
     {icon:'impact',title:'impact',hint:'Explore change impact',text:impact}
   ]
+  const chosenQuestion=selected.length>1?'How do these files work together? Show me their connections in the code.':'What does '+subject+' do here? Show me the relevant code.'
   const routes=[
-    ...(anchor?[{icon:'start',label:'Show me where to start',short:'Start here',action:()=>stage(startQuestion,{focus:anchor,selection:anchor.neighbors,orientation:true})}]:[]),
-    {icon:'flow',label:'Trace a dependency',short:'Trace',action:()=>edit(dependency)},
+    ...(selected.length?[{icon:'source',label:selected.length>1?'Explain these files':'Explain this file',short:selected.length>1?'Explain files':'Explain file',primary:true,action:()=>stage(chosenQuestion)}]:
+      anchor?[{icon:'start',label:'Show me where to start',short:'Start here',primary:true,action:()=>stage(startQuestion,{focus:anchor,selection:anchor.neighbors,orientation:true})}]:[]),
+    {icon:'flow',label:'Trace a dependency',short:'Trace a link',action:()=>edit(dependency)},
     {icon:'impact',label:'Explore change impact',short:'Impact',action:()=>edit(impact)}
   ]
   const controls=<button type="button" className="chat-toggle" aria-expanded={expanded}
@@ -233,7 +235,6 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
       <small>Source links are checked. The interpretation is the model's.</small>
       <div>{availability==='unavailable'&&<button type="button" onClick={retry}>Check account memory</button>}{!!learning.facts.length&&<button type="button" onClick={()=>changeMemory({enabled:learning.enabled,facts:[]})}>Clear memory</button>}
       <button type="button" disabled={availability==='loading'||availability==='unavailable'} onClick={()=>changeMemory({enabled:!learning.enabled,facts:[]})}>{learning.enabled?'Turn off and clear':'Enable memory'}</button></div></section>}
-    {!turns.length&&expanded&&<AgentRelay routes={routes}/>}
     <div className="ntv-stream" hidden={!expanded||!turns.length} ref={scroller} onScroll={e=>{const el=e.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<60}}>
       {turns.map((t,idx)=><article key={t.id} className="ntv-turn" aria-label={'Turn '+(idx+1)}>
         <div className="ntv-question"><p title={t.ask===startQuestion?t.ask:undefined}>{t.ask===startQuestion?'Show me where to start':t.ask}</p><button type="button" title="Revise this message" aria-label={'Revise message '+(idx+1)} onClick={()=>edit(t.ask)}><CornerUpLeft aria-hidden="true"/></button></div>
@@ -248,6 +249,7 @@ export default function NativeTurns({repo,post,focus,sourceOpen=false,selection=
       </article>)}
     </div>
     <div className="ntv-foot">
+      {!turns.length&&expanded&&!sourceOpen&&<AgentRelay routes={routes}/>}
       {error&&<p role="alert" className="ntv-error">{error}</p>}
       {selected.length>0&&<div className="ntv-selection">
         <Glyph name="source"/><span title={selected.join(', ')}>{sourceOpen?(repo.files[file]?'Line '+focus.line+' selected':'File selected'):file?file+':'+focus.line:brief(selected[0])}</span>

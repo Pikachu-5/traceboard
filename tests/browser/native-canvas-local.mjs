@@ -51,7 +51,7 @@ test('local folder and follow-up share one working canvas',{timeout:90000},async
         const firstFile=dialog.getByRole('checkbox',{name:'src/checkout.js'})
         await firstFile.press('Space')
         assert.equal(await firstFile.isChecked(),false)
-        await dialog.getByText(/1 selected ·/).waitFor()
+        await dialog.getByText(/^1 selected \([\d.]+ MB\)/).waitFor()
         await firstFile.press('Space')
         assert.equal(await firstFile.isChecked(),true)
       }
