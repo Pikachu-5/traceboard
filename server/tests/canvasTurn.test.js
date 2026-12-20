@@ -75,6 +75,31 @@ test('only reviewed messages, selection keys, source and links reach the explici
   assert(!JSON.stringify(payload).includes('never send this text'))
 })
 
+test('single-key model highlights still require reviewed targets and become canonical selections',async t=>{
+  let actions=[{type:'highlight',id:'E1'},{type:'highlight',id:'E2',text:'Follow the import'}]
+  const sdk=mock(t,async()=>reply({...base,actions}))
+  const result=await ask({...body,linksConsent:true},repo)
+  assert.deepEqual(result.plan.actions,[
+    {type:'highlight',ids:['book.js']},
+    {type:'highlight',ids:['date.js'],text:'Follow the import'}
+  ])
+  actions=[{type:'dim',id:'E2'},{type:'highlight',ids:['E1','E2']}]
+  assert.deepEqual((await ask(body,repo)).plan.actions,[
+    {type:'dim',ids:['date.js']},{type:'highlight',ids:['book.js','date.js']}
+  ])
+  const invalid=[
+    {type:'highlight',id:'E3'},{type:'highlight',id:'book.js'},
+    {type:'highlight',id:['E1']},{type:'highlight',id:'E1',ids:['E2']},
+    {type:'dim',id:'E1',source:'E2'},{type:'trace',id:'E1'},
+    {type:'trace',ids:['E1','E2']}
+  ]
+  for(const bad of invalid) {
+    actions=[{type:'highlight',id:'E1'},bad]
+    await fails('INVALID_MODEL_OUTPUT',()=>ask(body,repo))
+  }
+  assert.equal(sdk.mock.callCount(),invalid.length+2)
+})
+
 test('invalid native output is atomic: no hidden fallback, rerun, diff, or ungrounded source navigation',async t=>{
   let output
   const sdk=mock(t,async()=>reply(output))
