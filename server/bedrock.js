@@ -75,7 +75,8 @@ async function converse(kind,system,content,maxTokens,signal,meter) {
   const abortSignal=signal?AbortSignal.any([timer,signal]):timer
   try {
     abortSignal.throwIfAborted()
-    meter?.begin(models[kind],system,content,maxTokens)
+    await meter?.begin(models[kind],system,content,maxTokens)
+    abortSignal.throwIfAborted()
     const result = await client.send(new ConverseCommand({
       modelId:models[kind],system:[{text:system}],messages:[{role:'user',content}],inferenceConfig:{maxTokens}
     }),{abortSignal})

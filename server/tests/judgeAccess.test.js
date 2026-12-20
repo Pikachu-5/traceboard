@@ -1,0 +1,165 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash,randomBytes} from 'node:crypto'
+import {QueryCommand,PutItemCommand} from '@aws-sdk/client-dynamodb'
+import {createJudgeAccess} from '../judgeAccess.js'
+import {request} from 'node:http'
+import {once} from 'node:events'
+import {BedrockRuntimeClient,ConverseCommand} from '@aws-sdk/client-bedrock-runtime'
+import {SQSClient} from '@aws-sdk/client-sqs'
+import {CognitoJwtVerifier} from 'aws-jwt-verify'
+import {WebSocket} from 'ws'
+const S=x=>({S:x}),N=x=>({N:String(x)})
+const codeIs=code=>e=>e.code===code
+const requestCookie=cookie=>({headers:{cookie}})
+function store({seats=2,calls=2,perSeat=1,now=Date.now}={}) {
+  const code=randomBytes(32).toString('base64url')
+  const end=new Date(now()+2*86_400_000).toISOString()
+  const state={fail:false,row:{
+    pk:S('judge-access#v1'),sk:S('pass'),version:N(0),expires:N(Math.floor(Date.parse(end)/1000)),
+    codeHash:S(createHash('sha256').update(code).digest('hex')),used:N(0),seats:{L:[]},
+    usageDay:S(new Date(now()+19_800_000).toISOString().slice(0,10)),
+    seatLimit:N(seats),callLimit:N(calls),perSeatLimit:N(perSeat)
+  }}
+  const send=async cmd=>{
+    assert.equal(cmd.input.TableName,'fixture')
+    if(state.fail)throw Error('unavailable')
+    if(cmd instanceof QueryCommand){
+      assert.equal(cmd.input.KeyConditionExpression,'pk = :p AND sk = :s')
+      assert.equal(cmd.input.Limit,1);assert(cmd.input.ConsistentRead)
+      return {Items:state.row?[structuredClone(state.row)]:[]}
+    }
+    assert(cmd instanceof PutItemCommand)
+    const e=cmd.input.ExpressionAttributeValues,r=state.row
+    assert.match(cmd.input.ConditionExpression,/#v = :v/)
+    assert.match(cmd.input.ConditionExpression,/#day = :day/)
+    if(!r||r.disabled||r.version.N!==e[':v'].N||r.codeHash.S!==e[':hash'].S||r.usageDay.S!==e[':day'].S||
+      r.expires.N!==e[':ttl'].N||Number(r.expires.N)<=Number(e[':now'].N)||
+      r.seatLimit.N!==e[':sl'].N||r.callLimit.N!==e[':cl'].N||r.perSeatLimit.N!==e[':ps'].N)
+      throw Object.assign(Error('conflict'),{name:'ConditionalCheckFailedException'})
+    state.row=structuredClone(cmd.input.Item)
+    state.afterWrite?.()
+    return {}
+  }
+  const client=()=>createJudgeAccess({table:'fixture',region:'us-east-1',expires:end,send,now,enabled:true})
+  return {code,state,client}
+}
+async function claim(f,access=f.client(),cookie) {
+  let header
+  const user=await access.redeem(requestCookie(cookie),{setHeader:(_,v)=>header=v},f.code)
+  assert.match(header,/; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=[1-9]/)
+  assert(!header.includes(f.code))
+  return {cookie:header.split(';')[0],created:user.created,id:user.id}
+}
+test('seats, idempotent re-entry, fail-closed access and logout survive process changes',async()=>{
+  const f=store(),a=f.client(),b=f.client()
+  await assert.rejects(a.redeem(requestCookie(),{},randomBytes(32).toString('base64url')),codeIs('JUDGE_INVITE'))
+  const [one,two]=await Promise.all([claim(f,a),claim(f,b)])
+  assert.notEqual(one.id,two.id)
+  assert.equal((await claim(f,b,one.cookie)).created,false)
+  assert.equal(f.state.row.version.N,'2')
+  await assert.rejects(claim(f),codeIs('JUDGE_SEATS'))
+  const g=await f.client().identify(requestCookie(one.cookie))
+  assert.equal(g.id,one.id)
+  assert(!JSON.stringify(f.state.row).includes(one.cookie.split('=')[1]))
+  f.state.fail=true
+  await assert.rejects(f.client().identify(requestCookie(one.cookie)),codeIs('JUDGE_BUSY'))
+  await assert.rejects(f.client().reserve(g),codeIs('JUDGE_BUSY'))
+  f.state.fail=false
+  await a.logout({setHeader:(_,v)=>assert.match(v,/Max-Age=0/)},g)
+  assert.equal(await f.client().identify(requestCookie(one.cookie)),null)
+  await assert.rejects(b.reserve(g),codeIs('JUDGE_INVITE'))
+  assert.equal((await f.client().identify(requestCookie(two.cookie))).id,two.id)
+  f.state.row.disabled={BOOL:true}
+  assert.equal(await f.client().identify(requestCookie(two.cookie)),null)
+  f.state.row=null
+  await assert.rejects(claim(f),codeIs('JUDGE_INVITE'))
+})
+test('cross-process reservations cap daily usage and per-seat lifetime; IST midnight rolls once',async()=>{
+  let t=Date.parse('2026-12-20T18:29:55Z')
+  const f=store({seats:3,calls:2,perSeat:2,now:()=>t})
+  const one=await claim(f),two=await claim(f),three=await claim(f)
+  const identity=async s=>f.client().identify(requestCookie(s.cookie))
+  const [a,b,c]=await Promise.all([one,two,three].map(identity))
+  const reserve=g=>f.client().reserve(g)
+  await Promise.all([reserve(a),reserve(b)])
+  await assert.rejects(reserve(c),codeIs('JUDGE_BUDGET'))
+  t=Date.parse('2026-12-20T18:30:01Z')
+  await reserve(a)
+  await assert.rejects(reserve(a),codeIs('JUDGE_SESSION_LIMIT'))
+  const race=await Promise.allSettled([reserve(b),reserve(c)])
+  assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(race.find(r=>r.status==='rejected').reason.code,'JUDGE_BUDGET')
+  assert.equal(f.state.row.usageDay.S,'2026-12-21')
+  assert.equal(f.state.row.used.N,'2')
+  assert.equal(f.state.row.seats.L.reduce((sum,x)=>sum+Number(x.M.used.N),0),4)
+  // A reservation straddling the next midnight must not dispatch on the wrong day.
+  t=Date.parse('2026-12-21T18:29:59Z')
+  const slow=store({now:()=>t})
+  const s=await claim(slow),g=await slow.client().identify(requestCookie(s.cookie))
+  slow.state.afterWrite=()=>{t=Date.parse('2026-12-21T18:30:00Z')}
+  await assert.rejects(slow.client().reserve(g),codeIs('JUDGE_BUSY'))
+})
+test('missing, expired, malformed or oversized allowances stay disabled',async()=>{
+  for(const [key,value] of [['expires',N(1)],['expires',N(9999999999)],['perSeatLimit',N(16)],['seatLimit',N(25)],['callLimit',N(51)],['usageDay',S('bad')]]) {
+    const f=store();f.state.row[key]=value
+    await assert.rejects(claim(f),codeIs('JUDGE_INVITE'))
+  }
+})
+test('hosted HTTP uses real workspace and metering routes, never owner APIs or model sockets',{timeout:20000},async t=>{
+  const host='fixture.cloudfront.net',end=new Date(Date.now()+2*86_400_000).toISOString()
+  Object.assign(process.env,{TRACEBOARD_HOSTED:'1',TRACEBOARD_BEDROCK:'1',TRACEBOARD_GOVERNANCE:'0',TRACEBOARD_PUBLIC_HOST:host,
+    TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_POLLY:'0',AWS_EC2_METADATA_DISABLED:'true',
+    POOL:'us-east-1_Test',CLIENT:'fixture',WORKFLOW:'fixture',TABLE:'fixture',BUCKET:'fixture',QUEUE:'fixture',EXPIRES:end})
+  t.mock.method(CognitoJwtVerifier,'create',()=>({verify:async token=>{if(token!=='fixture-owner')throw Error();return {sub:'09f661c4-eb68-468a-ad45-3e7e024abc43'}}}))
+  t.mock.method(SQSClient.prototype,'send',async(_,opts)=>{await once(opts.abortSignal,'abort');return {Messages:[]}})
+  const sdk=t.mock.method(BedrockRuntimeClient.prototype,'send',async cmd=>{
+    assert(cmd instanceof ConverseCommand)
+    return {stopReason:'end_turn',output:{message:{content:[{text:JSON.stringify({caption:'One marked box',index:0})}]}}}
+  })
+  const {createTraceboardServer}=await import('../index.js')
+  const {folder}=await import('../import.js')
+  const f=store({seats:2,calls:2,perSeat:1}),gate=f.client()
+  const server=createTraceboardServer({judgeAccess:gate,loadWorkspace:()=>folder({name:'Traceboard',files:{'main.js':'export const example=1'}})})
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  t.after(()=>new Promise(r=>server.close(r)))
+  const port=server.address().port,origin='https://'+host
+  async function post(path,body={},Cookie='',Origin=origin){
+    const res=await new Promise((resolve,reject)=>{
+      const req=request({hostname:'127.0.0.1',port,method:'POST',path:'/api/'+path,headers:{Host:host,Cookie,Origin,'Content-Type':'application/json'}},resolve)
+      req.once('error',reject);req.end(JSON.stringify(body))
+    })
+    let raw='';for await(const c of res)raw+=c
+    return {status:res.statusCode,data:raw?JSON.parse(raw):{},cookie:res.headers['set-cookie']?.[0]?.split(';')[0]}
+  }
+  assert.equal((await post('workspace')).status,401)
+  assert.equal((await post('judge/redeem?extra=1',{code:f.code})).status,403)
+  assert.equal((await post('judge/redeem',{code:f.code},'', 'https://other.invalid')).status,403)
+  assert.equal((await post('judge/redeem',{code:f.code},'__Host-trace=fixture-owner')).status,409)
+  assert.equal((await post('workspace',{},'__Host-trace=fixture-owner')).status,200)
+  const first=await post('judge/redeem',{code:f.code}),second=await post('judge/redeem',{code:f.code})
+  assert.equal(first.status,200);assert.equal(second.status,200);assert.notEqual(first.cookie,second.cookie)
+  const p=(path,body)=>post(path,body,first.cookie),w=(await p('workspace')).data
+  assert(w.files['main.js']);assert(w.capabilities.judgeGuest);assert.equal(w.capabilities.voice,false)
+  const pin={id:'main.js',snapshotId:w.snapshotId,revision:w.revision,line:1,question:'Where does this start?'}
+  assert.equal((await p('investigate',pin)).status,200)
+  assert.equal((await post('investigate',pin,second.cookie)).status,410)
+  for(const route of ['folder','github','archive','history','save','restore','walkthrough','governance','live','narrate','learning','sync','experiment/run','future-private-feature'])
+    assert.equal((await p(route,{})).data.code,'JUDGE_SCOPE',route)
+  for(const path of ['voice','collaboration']){
+    const ws=new WebSocket('ws://127.0.0.1:'+port+'/'+path,{origin,headers:{host,cookie:first.cookie}})
+    await new Promise((resolve,reject)=>{ws.once('error',resolve);ws.once('open',()=>{ws.terminate();reject(Error('Guest socket was admitted'))})})
+  }
+  const image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+xF1kAAAAASUVORK5CYII='
+  assert.equal((await p('sketch',{image,consent:false})).status,403)
+  assert.equal((await p('sketch',{image:'bad',consent:true})).status,422)
+  assert.equal(sdk.mock.callCount(),0);assert.equal(f.state.row.used.N,'0')
+  assert.equal((await p('sketch',{image,consent:true,count:1})).status,200)
+  assert.equal((await p('sketch',{image,consent:true,count:1})).status,200) // idempotent hit
+  assert.equal((await p('sketch',{image,consent:true,count:2})).data.code,'JUDGE_SESSION_LIMIT')
+  assert.equal((await post('sketch',{image,consent:true},second.cookie)).status,200)
+  assert.equal((await p('sketch',{image,consent:true,count:3})).data.code,'JUDGE_BUDGET')
+  assert.equal(sdk.mock.callCount(),2);assert.equal(f.state.row.used.N,'2')
+  assert.equal((await p('login',{logout:true})).status,200)
+  assert.equal((await p('workspace')).status,401)
+})

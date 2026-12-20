@@ -20,13 +20,14 @@ import {claimWelcome,welcomeGuide} from './welcome.js'
 import {createLearningStore} from './learningStore.js'
 import {featureEvent,recordActivityAfter} from './usageEvents.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
+import {createJudgeAccess,judgeRoute,judgeScope} from './judgeAccess.js'
 
-async function jsonBody(req) {
+async function jsonBody(req,limit=16_000_000) {
   requireValue(req.method === 'POST','Expected a JSON POST.',405,'METHOD')
   requireValue(/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''),'Expected application/json.',415,'CONTENT_TYPE')
   const parts=[]
   let size=0
-  const check = bytes => requireValue(bytes <= 16_000_000,'Request exceeds 16 MB. Choose a smaller selection.',413,'REQUEST_LIMIT')
+  const check = bytes => requireValue(bytes <= limit,limit===16_000_000?'Request exceeds 16 MB. Choose a smaller selection.':'Request is too large.',413,'REQUEST_LIMIT')
   check(Number(req.headers['content-length'] || 0))
   for await (const chunk of req) {
     check(size+=chunk.length)
@@ -42,7 +43,7 @@ function enforce(key,limit,message) {
   if (!permit(key,limit)) throw new ApiError(message,429,'RATE_LIMIT',true)
 }
 
-export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted}),learningStore=createLearningStore(),loadWorkspace=workspace}={}) {
+export function createTraceboardServer({cache=snapshotCache(),experiments=experimentService({hosted}),learningStore=createLearningStore(),loadWorkspace=workspace,judgeAccess=createJudgeAccess()}={}) {
   const worker = new AbortController()
   const models = createModelGate()
   const narrator=enabled&&process.env.TRACEBOARD_POLLY==='1'?createNarrator():null
@@ -79,10 +80,26 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
       res.once('close',() => { if (!res.writableFinished) controller.abort() })
       const {signal}=controller
       try {
-        const user=await actor(req)
+        // Never promote the guest cookie to a general Cognito principal. Voice,
+        // collaboration and all account APIs keep their normal identity check.
+        const signedIn=await actor(req)
+        if(path==='/api/judge/redeem') {
+          if(!hosted||governanceEnabled)throw new ApiError('Judge access is not enabled here.',403,'JUDGE_INVITE')
+          if(signedIn)throw new ApiError('Sign out of your workspace account or open the judge link in a private window.',409,'JUDGE_SIGNED_IN')
+          requireValue(req.url===path&&req.headers.origin==='https://'+req.headers.host,'Use the judge access page.',403,'JUDGE_INVITE')
+          enforce('judge:redeem',30,'Too many pass attempts. Wait one minute.')
+          const b=await jsonBody(req,512)
+          requireValue(Object.keys(b).length===1&&Object.hasOwn(b,'code'),'Enter the judge pass.',403,'JUDGE_INVITE')
+          const redemption=await judgeAccess.redeem(req,res,b.code,signal)
+          if(redemption.created)console.info(JSON.stringify({metric:'traceboard_activity_v1',event:'judge_redeemed',actor:redemption.id,at:new Date().toISOString()}))
+          res.end(JSON.stringify({success:true}));return
+        }
+        const guest=!signedIn&&hosted&&!governanceEnabled?await judgeAccess.identify(req):null
+        const user=signedIn||guest?.id
         if (hosted && path !== '/api/login' && !user) return res.writeHead(401).end(JSON.stringify({login:true}))
         enforce('api:'+user,100,'Wait a minute before retrying.')
         const body=await jsonBody(req)
+        if(guest&&!judgeRoute(path,body))throw judgeScope()
         const policy=hosted&&user&&governanceEnabled?await authorizeOperation(user,path,body,signal):undefined
         if (['/api/ask','/api/sketch','/api/patch'].includes(path)) {
           if (!enabled) throw unavailable('Bedrock is disabled on this server. Static investigation is still available.')
@@ -90,7 +107,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
         }
         const pin = () => cache.get(user,body)
         const remember = repo => cache.remember(user,repo)
-        let learningAvailable=!governanceEnabled&&learningStore.available(user)
+        let learningAvailable=!guest&&!governanceEnabled&&learningStore.available(user)
         let result
         switch (path) {
           case '/api/capabilities': result={}; break
@@ -131,9 +148,15 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           case '/api/sketch': {
             // Check ownership and immutable identity before even a cache hit.
             const repo=path==='/api/sketch'?null:pin()
-            result=await models.run(user,path,body,signal,async(aborted,meter)=>{
+            result=await models.run(user,path,body,signal,async(aborted,baseMeter)=>{
+              // Await the persistent reservation immediately before the one
+              // Converse send (SDK maxAttempts=1), not for cache hits or
+              // validation failures. No grant is refunded on uncertain sends.
+              const meter=guest?{...baseMeter,begin:async(...args)=>{
+                await judgeAccess.reserve(guest,aborted);baseMeter.begin(...args)
+              }}:baseMeter
               if(path!=='/api/ask')return repo?patch(body,repo,aborted,meter):sketch(body,aborted,meter)
-              if(governanceEnabled||!learningStore.supported(user,repo)||body.turnMode!=='canvas')return ask(body,repo,aborted,meter)
+              if(guest||governanceEnabled||!learningStore.supported(user,repo)||body.turnMode!=='canvas')return ask(body,repo,aborted,meter)
               // Capture the opt-in before generation, inside the metered gate.
               // A concurrent clear/disable rotates it; an idempotent replay
               // returns the response without performing a second append.
@@ -143,7 +166,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
               const learning=await learningStore.remember(user,repo,ticket,answer,bounded())
               return {...answer,learning}
             })
-            if(path==='/api/ask'&&narrator)narrator.remember(user,body.snapshotId,result)
+            if(!guest&&path==='/api/ask'&&narrator)narrator.remember(user,body.snapshotId,result)
             break
           }
           case '/api/experiment/review': result=await experiments.review(user,pin(),body,signal); break
@@ -167,7 +190,8 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           case '/api/login':
             if (hosted) {
               if (body.logout && user)closeActor(user)
-              result=await login(body,res)
+              if(guest){await judgeAccess.logout(res,guest,signal);result={}}
+              else result=await login(body,res)
             }
             break
           case '/api/history': if (hosted) result=await history(user,signal); break
@@ -188,7 +212,8 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
           ...(auditUnavailable?{auditUnavailable}:{}),
           capabilities:{...capabilities,...(narrator?{voices}:{}),welcomeGuide,runner:!!experiments.configured,
             fixtureRunner:!!experiments.canRunFixture?.(user),governance:!!governanceEnabled,
-            privateGitHub:!!(hosted&&user&&hasAppGrant(user)),githubSync:!!(hosted&&user&&sync.available?.(user)),learning:learningAvailable}}))
+            privateGitHub:!!(!guest&&hosted&&user&&hasAppGrant(user)),githubSync:!!(!guest&&hosted&&user&&sync.available?.(user)),learning:learningAvailable,
+            ...(guest?{judgeGuest:true,voice:false,voices:[],welcomeGuide:false,runner:false,fixtureRunner:false,governance:false}:{})}}))
       } catch (error) {
         if (signal.aborted || res.destroyed) return
         const safe=error instanceof ApiError ? error : new ApiError('The operation could not be completed. Retry or narrow the selection.',500,'INTERNAL',true)
@@ -199,7 +224,7 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
     }
     try {
       // The submitted demo URL opens the same authenticated workspace as /.
-      const html=path==='/' || path==='/demo' || path==='/demo/'
+      const html=path==='/' || path==='/demo' || path==='/demo/' || path==='/judge' || path==='/judge/'
       if (!['GET','HEAD'].includes(req.method) || !html && !/^\/assets\/[\w-]+\.(js|css)$/.test(path)) throw Error()
       const data=await readFile(html ? 'dist/index.html' : 'dist'+path)
       res.setHeader('Content-Type',html ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css')
