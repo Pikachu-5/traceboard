@@ -8,7 +8,7 @@ import {voiceContext} from '../server/voice.js'
 import {startEvents,sonicRelay} from '../server/sonicProtocol.js'
 import {evidence} from '../src/investigation.js'
 import {sketchView} from '../src/sketchView.js'
-import {firstAudioCue,voiceSession} from '../src/voiceSession.js'
+import {firstAudioCue,voiceQuestionQueue,voiceSession} from '../src/voiceSession.js'
 
 test('voice handshake pins the reviewed context, consent, history and account before billing',()=>{
   const cache=snapshotCache()
@@ -91,6 +91,40 @@ test('first playback releases the matching cue, with abort, interruption and no-
   const pending=aborted.wait(signal)
   controller.abort()
   assert.equal(await pending,false)
+})
+
+test('split user captions make one plan when audio starts and cancelled cues never dispatch',async()=>{
+  const sent=[]
+  const queue=voiceQuestionQueue(item=>sent.push(item.caption))
+  const first=firstAudioCue(),second=firstAudioCue()
+  queue.stage({caption:'Trace the function'},first.wait)
+  first.finish(false)
+  queue.stage({caption:queue.pending.caption+' call'},second.wait)
+  second.finish(true)
+  await Promise.resolve()
+  assert.deepEqual(sent,['Trace the function call'])
+  assert.equal(queue.pending,undefined)
+  for(const cancelled of [false,true]){
+    const cue=firstAudioCue()
+    queue.stage({caption:'Late request'},cue.wait)
+    if(cancelled)queue.cancel()
+    cue.finish(cancelled)
+    await Promise.resolve()
+  }
+  assert.deepEqual(sent,['Trace the function call'])
+})
+
+test('a silent voice turn releases one plan and ignores any late audio',async()=>{
+  const cue=firstAudioCue()
+  let dispatched=0
+  const ready=new Promise(resolve=>{
+    const queue=voiceQuestionQueue(()=>{dispatched++;resolve()},5)
+    queue.stage({caption:'Where is the total?'},cue.wait)
+  })
+  await ready
+  cue.finish(true)
+  await Promise.resolve()
+  assert.equal(dispatched,1)
 })
 
 test('voice stops a late microphone grant before creating a web socket',async t=>{

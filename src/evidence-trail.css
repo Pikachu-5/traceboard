@@ -33,5 +33,5 @@
 .review-rail .trace-options .lesson-voices { flex:1 1 170px; }
 .review-rail .trace-options button { margin:0; }
 .review-rail .trace-status { display:flex; align-items:center; gap:8px; margin:0; }
-.review-rail .trace-status[data-busy=true]::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:#7853a9; }
+.review-rail .trace-status .status-mark { flex:none; }
 .review-rail .trace-status:empty { display:none; }

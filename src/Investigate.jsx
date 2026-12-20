@@ -4,6 +4,7 @@ import {validateAnswer} from './investigation.js'
 import {matchingDecisions} from './agentContext.js'
 import {supports} from './workspace.js'
 import Voice from './Voice.jsx'
+import StatusMark from './micro/StatusMark.jsx'
 import EvidenceTrail from './EvidenceTrail.jsx'
 import './evidence-trail.css'
 
@@ -101,7 +102,7 @@ export default function Investigate({
     run(pendingVoice.model===true,pendingVoice)
   },[pendingVoice?.token])
   return <div className="panel-body trace-panel review-rail">
-    <p role="status" className="trace-status" data-busy={!!busy} aria-atomic="true">{busy?(busy==='model'?'Preparing a cited walkthrough with Bedrock…':'Tracing indexed source links…'):''}</p>
+    <p role="status" className="trace-status" aria-atomic="true">{busy&&<><StatusMark status="pending"/>{busy==='model'?'Preparing a cited walkthrough with Bedrock…':'Tracing indexed source links…'}</>}</p>
     {issue&&<div role="alert">{issue.message}
       {(/snapshot|expired|re-import/i.test(issue.message)||issue.status===410)&&<button onClick={refresh}>Reopen source</button>}
     </div>}

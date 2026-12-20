@@ -7,12 +7,36 @@ export function firstAudioCue(timeout=1200) {
   return {
     finish(continueTurn) { clearTimeout(timer); resolve(continueTurn) },
     wait(signal) {
+      if(!signal)return ready
       if(signal.aborted)return Promise.resolve(false)
       const abort=()=>{ clearTimeout(timer); resolve(false) }
       signal.addEventListener('abort',abort,{once:true})
       return ready.finally(()=>signal.removeEventListener('abort',abort))
     }
   }
+}
+
+// Sonic can finalize a trailing word as a second USER block before sending
+// any reply audio. Hold only the canvas request, never the audio or captions.
+// The first packet releases it immediately. A silent turn has a short bound.
+export function voiceQuestionQueue(submit,delay=600) {
+  let pending
+  function cancel() {
+    clearTimeout(pending?.timer)
+    pending=undefined
+  }
+  function stage(item,audioReady) {
+    cancel()
+    const turn=pending={item}
+    function finish(ready) {
+      if(pending!==turn)return
+      cancel()
+      if(ready)submit(item,audioReady)
+    }
+    turn.timer=setTimeout(()=>finish(true),delay)
+    audioReady().then(finish)
+  }
+  return {stage,cancel,get pending(){return pending?.item}}
 }
 
 // One explicit start owns one mic, one provider stream and one playback queue.

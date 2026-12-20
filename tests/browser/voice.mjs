@@ -21,7 +21,7 @@ const dir=await mkdtemp(join(tmpdir(),'traceboard-voice-'))
 const before=process.cwd()
 const frame=event=>({chunk:{bytes:Buffer.from(JSON.stringify({event}))}})
 let browser,server,page,nextTurn=1,starts=0,stops=0,modelPlans=0,sketchCalls=0
-const errors=[],unexpected=[],contexts=[],investigations=[]
+const errors=[],unexpected=[],contexts=[],investigations=[],planned=[]
 const btn=name=>page.getByRole('button',{name,exact:true})
 const voiceName='Show me the cart.'
 function* captions(i,role,text,generationStage='FINAL') {
@@ -39,7 +39,8 @@ BedrockRuntimeClient.prototype.send=async command=>{
       value={caption:'The mark needs a file.',index:-1}
     }else {
       assert.equal(command.input.modelId,models.text);modelPlans++
-      const {context}=JSON.parse(command.input.messages[0].content[0].text)
+      const {context,question}=JSON.parse(command.input.messages[0].content[0].text)
+      planned.push(question)
       assert.equal(context[0].id,'src/cart.js')
       value={steps:[{evidence:context[0].key,label:'static',caption:'Fixture: cart entry.'}]}
     }
@@ -60,7 +61,14 @@ BedrockRuntimeClient.prototype.send=async command=>{
       assert.equal(pcm.length,1024)
       if(nextTurn<=count)continue
       count=nextTurn
-      yield* captions(count,'USER',count===1?voiceName:'Where is the total?')
+      if(count===1)yield* captions(count,'USER',voiceName)
+      else {
+        yield* captions(count,'USER','Where is the')
+        // The live stream occasionally splits off the final word just
+        // before reply audio. No extra question should reach the planner.
+        await new Promise(resolve=>setTimeout(resolve,170))
+        yield* captions(count+'-tail','USER','total?')
+      }
       yield* captions(count,'ASSISTANT','Must not appear.','SPECULATIVE')
       const contentId='audio-'+count
       yield frame({contentStart:{contentId,type:'AUDIO',role:'ASSISTANT'}})
@@ -139,9 +147,13 @@ try {
   assert(await page.evaluate(()=>!window.voiceFixture.tracks[0].enabled))
   await btn('Unmute').click()
   assert.match(await signal.getAttribute('aria-label'),/^Voice /)
+  const followup=page.waitForResponse(r=>r.url()===origin+'/api/ask'&&r.ok())
   nextTurn=2
   await page.waitForFunction(()=>window.voiceFixture.played===2)
   await page.locator('.voice-log').getByText(/Where is the total/).waitFor()
+  await followup
+  assert.equal(planned.filter(q=>q==='Where is the total?').length,1)
+  assert(!planned.includes('Where is the')&&!planned.includes('total?'))
   await btn('Stop voice').click()
   await btn('Restart voice').waitFor()
   assert.equal(await signal.count(),0)

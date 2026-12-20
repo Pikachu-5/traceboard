@@ -2,7 +2,7 @@ import React,{useState,useEffect,useMemo,useRef} from 'react'
 import {Mic,MicOff,Square,VolumeX,RotateCcw,MessageSquarePlus} from 'lucide-react'
 import {leaf,supports} from './workspace.js'
 import {evidence,sensitive} from './investigation.js'
-import {voiceSession} from './voiceSession.js'
+import {voiceSession,voiceQuestionQueue} from './voiceSession.js'
 import worklet from './voiceCapture.js?url&no-inline'
 import SignalOrb from './micro/SignalOrb.jsx'
 import './voice.css'
@@ -70,39 +70,54 @@ export default function Voice({voiceStart,onStart,repo,id,line,active,selection,
     const anchor={id:focus,line:line||1}
     const hello={type:'voice.start',consent:true,context,history:[],snapshotId:repo.snapshotId,revision:repo.revision}
     let requests=0, last
+    const questions=voiceQuestionQueue(({caption,anchor:focused},audioReady)=>{
+      const here=callbacks.current
+      if(current.current!==voice||!here.active)return
+      if((here.focus||anchor.id)!==focused.id||(here.line||1)!==focused.line)return
+      const hasReview=reviewed(approved,focused.id,focused.line)
+      const paid=useModel&&requests<maxPlans&&hasReview
+      if(paid)requests++
+      if(useModel&&!paid)setStatus('Following the source index only. No additional model request.')
+      const ordered=paid?[...approved].sort((a,b)=>Number(b.id===focused.id)-Number(a.id===focused.id)):null
+      here.onVoiceTranscript?.(caption,{model:paid,context:paid?JSON.stringify(ordered):undefined,anchor:focused,audioReady})
+    })
     const voice=voiceSession({worklet,hello,onStatus:setStatus,onUsage:()=>{},
       onStop:reason=>{
+        questions.cancel()
         if(current.current!==voice)return
         current.current=null
         setLive(null);setMuted(false);setStatus(reason)
         if(last)callbacks.current.onVoiceInterrupt?.()
       },
       onInterrupt:()=>{
+        questions.cancel()
         if(last)save(last)
         callbacks.current.onVoiceInterrupt?.()
       },
       onCaption:(message,audioReady)=>{
         const here=callbacks.current
         if(current.current!==voice||!here.active)return
-        const {role,caption}=message
-        if(sensitive(caption)) {
+        const {role}=message
+        const focused=here.focus&&Object.hasOwn(repo.files,here.focus)?{id:here.focus,line:here.line||1}:anchor
+        const stop=/^(?:stop|pause|cancel|hold on|wait)[.!?]*$/i.test(message.caption)
+        const resume=here.checkpoint&&/^(?:resume|continue)(?: the)?(?: (?:previous )?(?:trace|walkthrough|explanation))?[.!?]*$/i.test(message.caption)
+        const previous=questions.pending
+        const join=role==='USER'&&!stop&&!resume&&previous&&previous.turn+1===message.turn&&
+          previous.anchor.id===focused.id&&previous.anchor.line===focused.line&&!/[.!?]$/.test(previous.caption)
+        const caption=join?previous.caption+' '+message.caption:message.caption
+        if(role==='USER')questions.cancel()
+        if(sensitive(message.caption)||sensitive(caption)) {
           setStatus('A possible secret was omitted. No trace started.')
           return
         }
-        const focused=here.focus&&Object.hasOwn(repo.files,here.focus)?{id:here.focus,line:here.line||1}:anchor
-        const item={...message,session,anchor:role==='USER'?focused:anchor}
-        remember(items=>[...items,item].slice(-16))
+        const item={...message,caption,session,anchor:role==='USER'?focused:anchor}
+        remember(items=>join&&items.at(-1)===previous?[...items.slice(0,-1),item]:[...items,item].slice(-16))
         if(role!=='USER')return
         if(caption.length>1000){setStatus('Long question. Edit its caption before tracing.');return}
-        if(/^(?:stop|pause|cancel|hold on|wait)[.!?]*$/i.test(caption))return voice.interrupt()
-        if(here.checkpoint && /^(?:resume|continue)(?: the)?(?: (?:previous )?(?:trace|walkthrough|explanation))?[.!?]*$/i.test(caption))return here.resumeTrace()
+        if(stop)return voice.interrupt()
+        if(resume)return here.resumeTrace()
         last=item
-        const hasReview=reviewed(approved,focused.id,focused.line)
-        const paid=useModel&&requests<maxPlans&&hasReview
-        if(paid)requests++
-        if(useModel&&!paid)setStatus('Following the source index only. No additional model request.')
-        const ordered=paid?[...approved].sort((a,b)=>Number(b.id===focused.id)-Number(a.id===focused.id)):null
-        here.onVoiceTranscript?.(caption,{model:paid,context:paid?JSON.stringify(ordered):undefined,anchor:focused,audioReady})
+        questions.stage(item,audioReady)
       }
     })
     current.current=voice

@@ -41,7 +41,11 @@ of ink images and patches have their own send controls.
    snapshot. No microphone audio is sent by just opening a repository.
 2. Ask “How does this request flow?” Sonic speaks from the starting context.
    Up to three spoken questions can also use Ergo to direct the canvas.
-   Further navigation uses the source index.
+   Further navigation uses the source index. If Sonic splits a question
+   across consecutive captions, the canvas waits up to 600 ms for the next
+   fragment on the same source line. The first reply audio ends that wait.
+   Captions and playback appear as they arrive. Stop and interrupt take
+   effect immediately.
 3. Speak over a response, press **Interrupt**, or pause the canvas. Queued
    audio and stale work are discarded. **Resume trace** reissues the saved
    question against the indexed anchor, without a paid model call. The
