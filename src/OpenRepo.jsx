@@ -105,6 +105,12 @@ export default function OpenRepo({repo,load,close,cancel,busy,issue,post,dirtyRe
     try {await post('login',{logout:true});location.reload()}
     catch (e) {setError(e.message)}
   }
+  if(repo?.capabilities?.judgeGuest)return <dialog className="modal repo-picker" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();close()}}>
+    <header><h2 id="open-title"><Glyph name="repository"/>Judge workspace</h2><button aria-label="Close" onClick={close}><X/></button></header>
+    <p>You’re exploring the actual Traceboard repository. Ask the assistant about the code, draw on the canvas, or generate a handoff. This session does not support repository uploads, private saves or sharing.</p>
+    <div className="row"><button className="primary" onClick={close}>Keep exploring</button><button onClick={signOut}>Exit judge access</button></div>
+    {error&&<p role="alert">{error}</p>}
+  </dialog>
   return <dialog className="modal repo-picker" ref={dialog} aria-labelledby="open-title" onCancel={e=>{e.preventDefault();busy?cancel():close()}}>
     <header><h2 id="open-title"><Glyph name="repository"/>Open repository</h2><button aria-label="Close" onClick={busy?cancel:close}><X/></button></header>
     <fieldset disabled={!!busy||saving||!!scanStatus}>

@@ -9,6 +9,16 @@ main.tb-auth{background:transparent;padding:clamp(14px,4vw,64px);overflow:auto;d
 .tb-auth-entry input:not([type=checkbox]){font-size:16px;min-height:45px}
 .tb-auth-submit{justify-content:space-between;padding-inline:18px;min-height:46px;color:var(--night);background:var(--action);font-size:15px}
 button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
+.tb-auth-submit:disabled{cursor:default}
+.tb-judge-link{margin-top:20px;min-height:46px;gap:10px;padding:9px 13px;border:1px solid var(--edge);border-radius:8px;text-decoration:none;font-weight:650;background:var(--soft)}
+.tb-judge-link span{flex:1}
+.tb-judge-link:hover{border-color:var(--accent);background:var(--wash)}
+.tb-judge-kicker{color:var(--accent);display:flex;align-items:center;gap:7px;margin-bottom:7px;font:650 12px/1.4 var(--display)}
+.tb-judge-privacy{margin-top:9px;font-size:12px}
+.tb-judge-return{margin-top:20px;min-height:40px;width:fit-content;color:var(--muted);font-weight:650}
+.tb-judge-return:hover{color:var(--ink)}
+.tb-judge-return svg{width:14px}
+.tb-judge-status:empty{display:none}
 .tb-auth-sheet .tb-auth-preview{position:relative;inset:auto;width:auto;margin:10px;background:var(--night);color:var(--ink);border:none;border-radius:16px;box-shadow:none;z-index:auto}
 .tb-auth-preview .alpine{flex:1;aspect-ratio:auto}
 .tb-auth-preview>div:last-child{padding:36px 42px}
@@ -25,5 +35,6 @@ button.tb-auth-submit:hover:not(:disabled){background:#ffcf9c}
  .tb-auth-entry{padding:24px}
  .tb-auth-brand{margin-bottom:22px}
  .tb-auth-entry form{margin-top:16px;gap:12px}
+ .tb-judge-link,.tb-judge-return{margin-top:16px}
 }
 @media(max-height:630px) and (max-width:840px){.tb-auth-sheet .tb-auth-preview{display:none}}

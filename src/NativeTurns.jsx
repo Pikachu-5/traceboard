@@ -30,6 +30,7 @@ function VoicePicker({voices,value,choose}){
 export default function NativeTurns({repo,post,focus,selection=emptySelection,edge,canvas,covered,cancelToken,incoming,voiceTurn,
   setGuideSpeaker,onOpenSource,onPlan,onResult,onReviewDiff,onVoice,onInterrupt,onClearSelection,handoffRequest=0}){
   const [expanded,setExpanded]=useState(true)
+  const judge=repo.capabilities?.judgeGuest===true
   const memoryRoot=useRef(null),memoryToggle=useRef(null)
   const [draft,setDraft]=useState(''),[turns,setTurns]=useState([])
   const [busy,setBusy]=useState(''),[error,setError]=useState('')
@@ -256,12 +257,13 @@ export default function NativeTurns({repo,post,focus,selection=emptySelection,ed
       <PromptBar {...{repo,field,commands,draft,controls}} setDraft={value=>{setDraft(value);setError('')}} submit={ask}
         cancel={()=>busy?stop(true):onClearSelection()} placeholder={selected.length?'Ask about '+(selected.length===1?brief(selected[0]):'these files')+'…':turns.length?'Ask a follow-up…':'Ask about the repo…'}>
         <div className="ntv-row"><div>
-          <button type="button" ref={memoryToggle} aria-label="Memory" title="Repository memory" className="ntv-learn-toggle" aria-expanded={showLearning} onClick={()=>setShowLearning(v=>!v)}><Glyph name="memory"/></button>{!ai&&<small title="AI is off. Answers use indexed source links."><Glyph name="repository"/>Source index</small>}{ai&&<VoicePicker voices={repo.capabilities?.voices} value={voice} choose={selectVoice}/>}{onVoice&&!localOnly&&supports(repo,'voice')&&<button disabled={covered} aria-label="Start voice" title="Start voice with the current source context" type="button" onClick={onVoice}><Mic size={16}/></button>}
+          {!judge&&<button type="button" ref={memoryToggle} aria-label="Memory" title="Repository memory" className="ntv-learn-toggle" aria-expanded={showLearning} onClick={()=>setShowLearning(v=>!v)}><Glyph name="memory"/></button>}{!ai&&<small title="AI is off. Answers use indexed source links."><Glyph name="repository"/>Source index</small>}{!judge&&ai&&<VoicePicker voices={repo.capabilities?.voices} value={voice} choose={selectVoice}/>}{!judge&&onVoice&&!localOnly&&supports(repo,'voice')&&<button disabled={covered} aria-label="Start voice" title="Start voice with the current source context" type="button" onClick={onVoice}><Mic size={16}/></button>}
           {busy&&<button className="ntv-stop" aria-label="Stop" title="Stop response" type="button" onClick={()=>stop(true)}><Square size={12}/>Stop</button>}
         </div>
           <button className="ntv-submit" aria-label="Send message" title={ai?'Send with relevant source excerpts':'Look up in source index'} disabled={!draft.trim()||!!covered} type="submit"><FoldSend status={turns.at(-1)?.status||'idle'}/></button></div>
       </PromptBar>
-      <div className="ntv-hint">{ai?'Bedrock uses relevant code excerpts.':'AI is off. Answers use indexed source links.'}</div>
+      {repo.judgeLimit?<p className="ntv-notice" role="status">{repo.judgeLimit} You can still ask the source index, inspect citations and draw.</p>:
+        <div className="ntv-hint">{ai?'Bedrock uses relevant code excerpts.':'AI is off. Answers use indexed source links.'}</div>}
       <span className="ntv-sr" role="status">{busy?'Working':turns.length?'Turn '+turns.length+': '+turns.at(-1).status:''}</span>
     </div>
     {reportOpen&&<GeneratedHandoff {...{repo,post,report}} initial={reportOpen} onReport={setReport} onSource={onOpenSource} onClose={()=>setReportOpen(null)}/>}

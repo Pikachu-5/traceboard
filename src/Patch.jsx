@@ -126,7 +126,7 @@ export default function Patch({repo,post,edit,setEdit,patch,setPatch,proposal,cu
     <p>{tests.length?'Suggested tests: '+tests.join(', '):'No tests selected.'}</p>
     {p?.scenario&&<p>{p.scenario}</p>}
     {p?.invariant&&<p>Expected: {p.invariant}</p>}
-    {edit&&diff&&matching&&<Experiment key={JSON.stringify([repo.snapshotId,patch.hash,p?.scenario,p?.invariant,p?.tests])}
+    {!repo.capabilities?.judgeGuest&&edit&&diff&&matching&&<Experiment key={JSON.stringify([repo.snapshotId,patch.hash,p?.scenario,p?.invariant,p?.tests])}
       {...{repo,id,patch,post,note}} after={preview.after} proposal={p}/>}
     {!edit&&<p>Imported patches are read-only. Review and edit the original source before testing.</p>}
     {edit&&diff&&<button className="secondary" onClick={rollbackDiff}><Download/>Export reverse diff</button>}

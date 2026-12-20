@@ -5,6 +5,8 @@ import {changes,validateAnchor} from './evidence.js'
 import {boardReducer,emptyCanvas,initBoard} from './board.js'
 import {layerName,leaf,readFolder,startProposal,supports} from './workspace.js'
 import Login from './Login.jsx'
+import JudgeAccess,{takeJudgeInvite} from './JudgeAccess.jsx'
+import {judgeLimitMessage,untilNextISTDay} from './judgeLimits.js'
 import OpenRepo from './OpenRepo.jsx'
 import Explorer from './Explorer.jsx'
 import Diagram from './Diagram.jsx'
@@ -32,7 +34,9 @@ async function post(action,body={},signal) {
   const data=await res.json().catch(()=>null)
   if(data?.login){window.dispatchEvent(new Event('login'));throw Error('Sign in to continue.')}
   if(!res.ok||!data||data.error) {
-    const error=Error(data?.error||'Unable to reach Traceboard. Check the server and retry.')
+    const cap=judgeLimitMessage(data?.code)
+    if(cap)window.dispatchEvent(new CustomEvent('traceboard:judge-limit',{detail:data.code}))
+    const error=Error(cap||data?.error||'Unable to reach Traceboard. Check the server and retry.')
     error.status=res.status;error.code=data?.code
     throw error
   }
@@ -271,7 +275,7 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
           inspectorTab={tab} onRestoreView={restoreAgentView} shelf={shelf} renderTools={studioTools} onInkTarget={inkContext}
           onSketch={(file,caption)=>{if(!Object.hasOwn(repo.files,file))return;select([file]);inkContext([file],null,caption||'Explain '+leaf(file))}}
           steps={overlay?result?.steps:null} proposal={compare?proposal:null}/>
-        <Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>
+        {!repo.capabilities?.judgeGuest&&<Continuity {...{repo,memory,question,open}} focus={id} preferences={continuity} change={setContinuity} showHistory={openHandoff}/>}
       </div>
       <aside hidden={!active} className="inspector" aria-label="Inspector">
         <header className="crumb">
@@ -315,7 +319,10 @@ function Workspace({repo,load,openDialog,openHelp,busy,dirtyRef,covered,continui
 }
 
 function App() {
-  const [repo,setRepo]=useState(null),[auth,signIn]=useState(false)
+  const [source,setRepo]=useState(null),[auth,signIn]=useState(false)
+  const [judgeLimit,setJudgeLimit]=useState('')
+  const repo=useMemo(()=>source?.capabilities?.judgeGuest&&judgeLimit?
+    {...source,judgeLimit:judgeLimitMessage(judgeLimit),capabilities:{...source.capabilities,text:false,patch:false,sketch:false}}:source,[source,judgeLimit])
   const [modal,setModal]=useState(false),[issue,setIssue]=useState(''),[busy,setBusy]=useState('')
   const dirtyRef=useRef(false),pending=useRef(null)
   const [continuity,setContinuity]=useState(quietContinuity),[shelf,setShelf]=useState([])
@@ -361,12 +368,19 @@ function App() {
     const login=()=>{
       pending.current?.abort();pending.current=null
       guide.reset()
-      setBusy('');setModal(false);setRepo(null);setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
+      setBusy('');setModal(false);setRepo(null);setJudgeLimit('');setShelf([]);setContinuity(quietContinuity());dirtyRef.current=false;signIn(true)
     }
+    const cap=e=>setJudgeLimit(e.detail)
     window.addEventListener('login',login)
+    window.addEventListener('traceboard:judge-limit',cap)
     load('workspace')
-    return ()=>{pending.current?.abort();window.removeEventListener('login',login)}
+    return ()=>{pending.current?.abort();window.removeEventListener('login',login);window.removeEventListener('traceboard:judge-limit',cap)}
   },[])
+  useEffect(()=>{
+    if(judgeLimit!=='JUDGE_BUDGET')return
+    const timer=setTimeout(()=>setJudgeLimit(code=>code==='JUDGE_BUDGET'?'':code),untilNextISTDay()+500)
+    return ()=>clearTimeout(timer)
+  },[judgeLimit])
   // Sign-in and workspace have disjoint hook trees, including a mid-session 401.
   if(auth)return <Login post={post} onSuccess={()=>{signIn(false);load('workspace')}}/>
   return <>
@@ -378,4 +392,6 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')).render(<Winter><App/></Winter>)
+const judgePath=location.pathname==='/judge'||location.pathname==='/judge/'
+const takeInvite=judgePath?takeJudgeInvite():null
+createRoot(document.getElementById('root')).render(<Winter>{judgePath?<JudgeAccess takeInvite={takeInvite}/>:<App/>}</Winter>)

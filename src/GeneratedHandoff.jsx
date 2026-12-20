@@ -38,7 +38,7 @@ export default function GeneratedHandoff({repo,post,initial,report,onReport,onCl
         {item.citations.map(c=><button type="button" key={c.id+':'+c.line} onClick={()=>{onClose();onSource?.(c.id,c.line)}}>{c.id}:{c.line}<ArrowUpRight size={12}/></button>)}</div>)}</section>)}
       <footer><button type="button" onClick={download}>Download handoff</button><small>This report stays in this tab until the next turn or reload. Download a copy to keep it. Nothing is shared automatically.</small></footer></>:
       <><small>{repo.name} / CURRENT REVISION</small><h2>Pick up where we left off.</h2><p className="ntv-report-intro">{ai?'Choose the source excerpts for a short, cited guide. You can review the draft before sharing it.':'Review the code you explored in this session. Generating a handoff requires Bedrock.'}</p>
-      {!ai&&<p className="ntv-notice" role="status">Bedrock is off. No report was generated.</p>}
+      {!ai&&<p className="ntv-notice" role="status">{repo.judgeLimit||'Bedrock is off.'} No report was generated.</p>}
       {!initial.packs.length?<p className="ntv-report-empty">Open a file or ask a question to collect source excerpts here.</p>:
         <fieldset disabled={loading}><legend>Sources for this handoff</legend>
         <ContextMeter available={initial.packs} included={review.packs} onChange={packs=>change({packs})}/>

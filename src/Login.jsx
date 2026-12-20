@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowRight} from 'lucide-react'
+import {ArrowRight,Ticket} from 'lucide-react'
 import Alpine from './art/Alpine.jsx'
 import BlurText from './micro/BlurText.jsx'
 import {BoardBrand,beginBrandArrival} from './BoardBrand.jsx'
@@ -34,6 +34,9 @@ export default function Login({post,onSuccess}){
           {issue&&<p role="alert" className="tb-auth-error">{issue}</p>}
           <button type="submit" disabled={busy} className="tb-auth-submit">{busy?(session?'Setting password…':'Signing in…'):(session?'Set password':'Sign in')}<ArrowRight aria-hidden="true"/></button>
         </form>
+        {!session&&<a className="tb-judge-link" href="/judge">
+          <Ticket aria-hidden="true"/><span>If you’re a judge, click here</span><ArrowRight aria-hidden="true"/>
+        </a>}
       </section>
       <aside className="tb-auth-preview">
         <Alpine/>

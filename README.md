@@ -13,7 +13,7 @@
 
 **Get your bearings on day one in an unfamiliar repository.** Traceboard gives you and the assistant one canvas for exploring a repository. Ask a question, point at a file, or draw on the map. The assistant can answer with citations or trace the path right on the board. You can redirect it without starting over.
 
-**Try the hosted workspace:** open `/demo` and sign in with your workspace invitation. It opens the same Traceboard workspace as `/`.
+**Try the hosted workspace:** open `/demo` and use a workspace invitation, or choose **If you’re a judge, click here** and use your private judge invitation. Both open the real Traceboard workspace. Guest sessions use the bundled Traceboard source; uploads, private saves and sharing are not available.
 
 Imagine picking up your first open-source issue over winter break. The maintainer is offline. Start by asking where to begin, follow the citations on the map, and leave a handoff that shows what you learned and where to pick up.
 

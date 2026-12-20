@@ -8,9 +8,10 @@ import {Glyph} from './art/Icons.jsx'
 import './native-workspace.css'
 
 export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,onHandoff,left,refresh}) {
+  const judge=repo.capabilities?.judgeGuest===true
   return <header className="native-top top" aria-label="Workspace">
     <WarmTooltip/><BoardBrand/><span className="native-divider" aria-hidden="true">/</span>
-    <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label="Open repo" title={'Switch repository: '+repo.name}>
+    <button className="native-repo" onClick={openDialog} disabled={!!busy} aria-label={judge?'Judge workspace options':'Open repo'} title={judge?'Judge workspace options':'Switch repository: '+repo.name}>
       <Glyph name="repository"/><span>{repo.name}</span><ChevronDown aria-hidden="true"/>
     </button>
     {repo.hosted&&repo.capabilities?.githubSync&&<WatchBadge {...{repo,post,covered}}/>}
@@ -18,9 +19,9 @@ export function NativeHeader({repo,busy,covered,post,openDialog,openHelp,browse,
       <Glyph name="folder"/><span>Files</span><kbd>Ctrl K</kbd>
     </button>
     <div className="spacer"/>
-    <button disabled={busy||covered} title="Re-index source" aria-label="Re-index source" onClick={refresh}><RefreshCw/></button>
+    {!judge&&<button disabled={busy||covered} title="Re-index source" aria-label="Re-index source" onClick={refresh}><RefreshCw/></button>}
     <WinterSettings/>
-    <button title="Quick tour" data-welcome-help aria-label="Help: quick tour" onClick={openHelp}><CircleHelp/></button>
+    {!judge&&<button title="Quick tour" data-welcome-help aria-label="Help: quick tour" onClick={openHelp}><CircleHelp/></button>}
     <button className="studio-handoff" onClick={onHandoff} aria-haspopup="dialog" aria-label="Handoff" title="Generate a handoff for the next engineer"><Glyph name="handoff"/><span>Handoff</span></button>
   </header>
 }

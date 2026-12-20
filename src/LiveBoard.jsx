@@ -49,7 +49,7 @@ function sample(d,p) {
 }
 
 export function useLiveBoard({repo,post,graph,mode,point,onUse,view,set,overview,cursor,open}) {
-  const enabled=!!(repo.hosted && repo.snapshotId && repo.digest && repo.access!=='installation' && repo.connector!=='github-app')
+  const enabled=!!(repo.hosted && !repo.capabilities?.judgeGuest && repo.snapshotId && repo.digest && repo.access!=='installation' && repo.connector!=='github-app')
   const [state,setState]=useState(initialLive),[tool,setTool]=useState('')
   const [notice,tell]=useState(''),gesture=useRef(null)
   const stream=useMemo(frames,[repo.snapshotId])
