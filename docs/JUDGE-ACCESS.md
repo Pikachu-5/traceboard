@@ -1,4 +1,12 @@
-# Private judge access
+# Judge access
+
+The public CloudFront judge portal creates a personal, single-use demo link in
+one click. There is no sign-up or shared code. An unclaimed public link expires
+after one hour or at the event cutoff, whichever is earlier. Use the same browser
+to return after claiming it. The owner's local dashboard marks links issued by
+the portal and shows anonymous activity; it does not identify a visitor by name.
+
+## Private fallback
 
 Open the private invitation and choose **Open workspace**, or select **Copy code**
 and paste it on the judge sign-in page. Opening the link alone leaves it unused.
@@ -7,7 +15,7 @@ in the same browser to continue. Signing out or clearing cookies ends that acces
 Anyone with the link or code can claim it first, so deliver it privately.
 
 The app clears the invitation fragment from the address bar and sends the code
-only in same-origin POST bodies. The public judge page cannot issue credentials.
+only in same-origin POST bodies. The judge claim page does not issue credentials by itself.
 The old shared code no longer admits new guests. Earlier sessions retain their
 limits and can be stopped separately.
 
@@ -22,8 +30,8 @@ judges. Normal account sign-in is unchanged.
 
 ## Operator setup
 
-Use the intended stack's existing DynamoDB workspace table. No new AWS service
-or expanded task role is required. Explicitly seed exactly one item at
+Use the intended stack's existing DynamoDB workspace table. No separate ledger
+or expanded application task role is required. Explicitly seed exactly one item at
 `pk=judge-access#v1`, `sk=pass`. The application will never create this item.
 Use a conditional create (`attribute_not_exists(pk)`) and never unconditionally
 overwrite a live control row. Retain the legacy `codeHash` field as a write
@@ -49,7 +57,7 @@ It expires after seven days or at event close, whichever comes first. Claiming
 removes the digest and adds the claim time and session ID in the same conditional
 write that allocates the seat. Every edit checks and increments `version`.
 
-**Pause links** sets `paused` to block new claims. **Resume links** removes
+**Pause links** sets `paused` to block public issuance and new claims. **Resume links** removes
 that field. **Stop** removes the invitation digest and revokes its linked
 seat. Active sessions can outlast their invitation's claim window. Setting
 `disabled=true` and incrementing `version` blocks the entire judge ledger.

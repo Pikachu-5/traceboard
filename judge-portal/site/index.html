@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#191422">
+  <title>Judge pass | Traceboard</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./portal.css">
+  <script defer src="./portal.js"></script>
+</head>
+<body>
+  <header><div class="wrap mast"><img src="./mark.svg" width="30" height="30" alt=""><span>Traceboard</span></div></header>
+  <main class="wrap">
+    <div class="sheet">
+      <section class="intro" aria-labelledby="intro-title">
+        <p class="caption">Winter Hacks / Judge access</p>
+        <h1 id="intro-title">Explore <br>Traceboard.</h1>
+        <p class="lead">Follow a path through the real repository. Ask the AI to explain it, sketch how it works, or leave a cited handoff for the next engineer.</p>
+        <div class="route" aria-hidden="true"><i></i><span></span><i></i><span></span><i></i></div>
+      </section>
+      <div class="pass">
+        <section aria-labelledby="form-title" id="input-pane">
+          <h2 id="form-title">Get your demo link</h2>
+          <p class="detail" id="instructions">Create a personal link to the live workspace. No account or invitation code needed.</p>
+          <form id="issue" action="#" method="post" autocomplete="off">
+            <p id="error" role="alert" class="error" hidden></p>
+            <button id="submit" type="submit" disabled>Create my demo link <span aria-hidden="true">→</span></button>
+          </form>
+          <noscript><p>Enable JavaScript to create a judge link.</p></noscript>
+        </section>
+        <section id="ready" hidden aria-labelledby="ready-title">
+          <h2 id="ready-title" tabindex="-1">Your link is ready.</h2>
+          <p class="detail">Open this one-time link in the browser you will use for judging. It expires after one hour if unused. Keep it private, and return in the same browser after you enter.</p>
+          <label for="result">Your personal link</label>
+          <input id="result" type="text" readonly spellcheck="false" autocomplete="off">
+          <div class="actions"><a id="open" class="button" rel="noreferrer">Open workspace <span aria-hidden="true">→</span></a><button id="copy" class="secondary" type="button">Copy link</button></div>
+        </section>
+        <section id="used" hidden aria-labelledby="used-title">
+          <h2 id="used-title" tabindex="-1">Your link was used.</h2>
+          <p class="detail">Return to Traceboard in the browser where you opened your personal link.</p>
+          <a class="button" href="https://d4i3q6neejv3w.cloudfront.net/demo" rel="noreferrer">Return to Traceboard <span aria-hidden="true">→</span></a>
+        </section>
+        <p id="status" aria-live="polite" role="status"></p>
+      </div>
+    </div>
+    <footer><span>Judge pass</span><p>15 AI requests per session, with a shared daily limit. You can still browse source when the allowance runs out. Voice, private imports and saves require an invited account.</p></footer>
+  </main>
+</body>
+</html>

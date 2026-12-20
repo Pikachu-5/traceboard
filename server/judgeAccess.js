@@ -55,7 +55,7 @@ function parse(row,seconds,appEnd) {
   if(seats.reduce((sum,s)=>sum+s.used,0)<used || new Set(seats.map(s=>s.id)).size!==seats.length ||
      new Set(seats.map(s=>s.hash)).size!==seats.length)throw denied()
   // A v1 pass is retired for new admissions. Existing guest cookies still
-  // work. Only the owner's local console can issue a new invitation.
+  // work. Operator-issued and public-portal invitations share these quotas.
   const invites=row.invites?.L??[]
   if(!Array.isArray(invites)||invites.length>128)throw denied()
   return {invites,row,until,version,calls,maxSeats,perSeat,used:day===priorDay?used:0,seats,day}
@@ -125,10 +125,47 @@ export function createJudgeAccess({table=process.env.TABLE,region=process.env.TR
        !Number.isFinite(number(invite.expires,Math.floor(now()/1000)+1,s.until)))throw denied()
     return invite
   }
+  // No identity or IP is collected. The browser supplies a locally random
+  // retry secret. Binding the returned bearer to both it and a server UUID
+  // lets a lost response be retried without storing any recoverable bearer.
+  async function issue(requestId,signal) {
+    if(typeof requestId!=='string'||!tokenRE.test(requestId))throw new ApiError('Invalid link request.',400,'BAD_REQUEST')
+    const requestKey=sha('portal-request:'+requestId)
+    const makeCode=id=>createHash('sha256').update('portal-invite:'+id+':'+requestId).digest('base64url')
+    const ttl=3600,publicReserve=4,maxPending=8,maxPerMinute=4
+    const issued=await change(s=>{
+      if(s.row.paused!==undefined)throw new ApiError('Judge links are paused.',403,'JUDGE_PAUSED')
+      const at=Math.floor(now()/1000)
+      const entries=s.invites.map(v=>v?.M),isPublic=v=>v?.source?.S==='portal'
+      const live=v=>v&&!v.claimed&&!v.revoked&&!v.seat&&hex(v.hash?.S)&&Number(v.expires?.N)>at
+      const mine=entries.find(v=>isPublic(v)&&same(v.requestKey?.S,requestKey)&&(v.claimed||v.revoked||live(v)))
+      if(mine){
+        if(mine.claimed||mine.seat)throw new ApiError('This link has already opened a workspace.',409,'JUDGE_LINK_USED')
+        if(mine.revoked)throw denied()
+        const code=makeCode(mine.id?.S)
+        if(!same(sha(code),mine.hash?.S))throw denied()
+        return {changed:false,code,expiresAt:new Date(Number(mine.expires.N)*1000).toISOString()}
+      }
+      const reserved=entries.filter(live),activePublic=entries.filter(v=>isPublic(v)&&(v.claimed||live(v))).length
+      if(s.seats.length+reserved.length>=s.maxSeats||activePublic>=s.maxSeats-publicReserve)throw full()
+      if(reserved.filter(isPublic).length>=maxPending)
+        throw new ApiError('All available judge links are currently reserved. Try again later.',429,'JUDGE_PENDING')
+      if(entries.filter(v=>isPublic(v)&&Number(v.created?.N)>at-60).length>=maxPerMinute)
+        throw new ApiError('Please wait one minute before creating another judge link.',429,'RATE_LIMIT',true)
+      // Keep private, claimed and revoked records for owner controls and
+      // analytics. Compact only unclaimed expired public rows under pressure.
+      const records=s.invites.length>=120?s.invites.filter(({M:v})=>!isPublic(v)||v.claimed||v.revoked||live(v)):s.invites
+      if(records.length>=124)throw full()
+      const id=randomUUID(),code=makeCode(id),until=Math.min(s.until,at+ttl)
+      records.push({M:{id:S(id),source:S('portal'),requestKey:S(requestKey),hash:S(sha(code)),created:N(at),expires:N(until),opens:N(0)}})
+      s.row.invites={L:records}
+      return {changed:true,code,expiresAt:new Date(until*1000).toISOString()}
+    },signal)
+    return {code:issued.code,expiresAt:issued.expiresAt}
+  }
   async function opened(code,signal) {
     if(!supported||typeof code!=='string'||!tokenRE.test(code))throw denied()
     const digest=sha(code)
-    pending(await current(),digest)
     await change(s=>{
       const invite=pending(s,digest)
       const views=number(invite.opens,0,9999)
@@ -141,8 +178,8 @@ export function createJudgeAccess({table=process.env.TABLE,region=process.env.TR
   async function redeem(req,res,code,signal) {
     if(!supported||typeof code!=='string'||!tokenRE.test(code))throw denied()
     const existing=readToken(req),prior=existing&&sha(existing),digest=sha(code),raw=randomBytes(32).toString('base64url')
-    // Failed pass guesses do not perform any writes; coalesce the lookup.
-    pending(await current(),digest)
+    // Use a consistent read so a different task can redeem a just-minted
+    // link immediately. Invalid guesses still perform no writes.
     const added=await change(s=>{
       const invite=pending(s,digest)
       if(prior&&find(s,prior))throw new ApiError('This browser already has judge access.',409,'JUDGE_ACTIVE')
@@ -178,5 +215,5 @@ export function createJudgeAccess({table=process.env.TABLE,region=process.env.TR
       seat.revoked=true;return {changed:true}
     },signal)
   }
-  return {identify,opened,redeem,reserve,logout}
+  return {identify,issue,opened,redeem,reserve,logout}
 }

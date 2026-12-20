@@ -135,10 +135,51 @@ test('missing, expired, malformed or oversized allowances stay disabled',async()
     await assert.rejects(claim(f),codeIs('JUDGE_INVITE'))
   }
 })
+test('public mint is anonymous, retry-safe across tasks, pauseable and expires without spending a seat',async()=>{
+  let ms=Date.now()
+  const f=store({seats:24,now:()=>ms}),requestId=randomBytes(32).toString('base64url')
+  const make=()=>f.client().issue(requestId)
+  await assert.rejects(f.client().issue('not-a-nonce'),codeIs('BAD_REQUEST'))
+  const [a,b]=await Promise.all([make(),make()]);assert.deepEqual(a,b)
+  const record=f.state.row.invites.L.at(-1).M
+  assert(record.id.S);assert.equal(record.source.S,'portal');assert.equal(record.opens.N,'0')
+  assert(!JSON.stringify(f.state.row).includes(a.code));assert(!JSON.stringify(f.state.row).includes(requestId))
+  assert.equal(f.state.row.seats.L.length,0);assert.equal(f.state.row.used.N,'0')
+  ms+=3_601_000
+  const c=await make();assert.notEqual(c.code,a.code)
+  await assert.rejects(claim({...f,code:a.code}),codeIs('JUDGE_INVITE'))
+  f.state.row.paused={BOOL:true}
+  await assert.rejects(make(),codeIs('JUDGE_PAUSED'))
+  await assert.rejects(claim({...f,code:c.code}),codeIs('JUDGE_INVITE'))
+  delete f.state.row.paused
+  const races=await Promise.allSettled([claim({...f,code:c.code}),claim({...f,code:c.code})])
+  assert.equal(races.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(races.find(r=>r.status==='rejected').reason.code,'JUDGE_INVITE')
+  await assert.rejects(make(),codeIs('JUDGE_LINK_USED'));assert.equal(f.state.row.seats.L.length,1)
+})
+test('persistent mint throttle, pending limit and private-seat reservation apply across tasks',async()=>{
+  let ms=Date.now()
+  const f=store({seats:24,now:()=>ms}),mint=()=>f.client().issue(randomBytes(32).toString('base64url'))
+  const pending=[]
+  for(let i=0;i<4;i++)pending.push(await mint())
+  await assert.rejects(mint(),codeIs('RATE_LIMIT'));ms+=61_000
+  for(let i=0;i<4;i++)pending.push(await mint())
+  ms+=61_000;await assert.rejects(mint(),codeIs('JUDGE_PENDING'))
+  for(const p of pending)await claim({...f,code:p.code})
+  // Five pre-issued private invitations still have room to redeem.
+  for(let i=8;i<19;i++){ms+=61_000;await claim({...f,code:(await mint()).code})}
+  await assert.rejects(mint(),codeIs('JUDGE_SEATS'))
+  for(const code of f.codes)await claim({...f,code})
+  assert.equal(f.state.row.seats.L.length,24);assert.equal(f.state.row.used.N,'0')
+  // Even without private invitations, anonymous claims cannot use the last four seats.
+  const g=store({seats:24,now:()=>ms});g.state.row.invites.L=[]
+  for(let i=0;i<20;i++){ms+=61_000;await claim({...g,code:(await g.client().issue(randomBytes(32).toString('base64url'))).code})}
+  await assert.rejects(g.client().issue(randomBytes(32).toString('base64url')),codeIs('JUDGE_SEATS'))
+})
 test('hosted HTTP uses real workspace and metering routes, never owner APIs or model sockets',{timeout:20000},async t=>{
-  const host='fixture.cloudfront.net',end=new Date(Date.now()+2*86_400_000).toISOString()
+  const host='fixture.cloudfront.net',portal='https://portalfixture.cloudfront.net',end=new Date(Date.now()+2*86_400_000).toISOString()
   Object.assign(process.env,{TRACEBOARD_HOSTED:'1',TRACEBOARD_BEDROCK:'1',TRACEBOARD_GOVERNANCE:'0',TRACEBOARD_PUBLIC_HOST:host,
-    TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_POLLY:'0',AWS_EC2_METADATA_DISABLED:'true',
+    TRACEBOARD_HOST_REGION:'us-east-1',TRACEBOARD_POLLY:'0',AWS_EC2_METADATA_DISABLED:'true',TRACEBOARD_JUDGE_PORTAL_ORIGIN:portal,
     POOL:'us-east-1_Test',CLIENT:'fixture',WORKFLOW:'fixture',TABLE:'fixture',BUCKET:'fixture',QUEUE:'fixture',EXPIRES:end})
   t.mock.method(CognitoJwtVerifier,'create',()=>({verify:async token=>{if(token!=='fixture-owner')throw Error();return {sub:'09f661c4-eb68-468a-ad45-3e7e024abc43'}}}))
   t.mock.method(SQSClient.prototype,'send',async(_,opts)=>{await once(opts.abortSignal,'abort');return {Messages:[]}})
@@ -148,18 +189,18 @@ test('hosted HTTP uses real workspace and metering routes, never owner APIs or m
   })
   const {createTraceboardServer}=await import('../index.js')
   const {folder}=await import('../import.js')
-  const f=store({seats:2,calls:2,perSeat:1}),gate=f.client()
+  const f=store({seats:24,calls:2,perSeat:1}),gate=f.client()
   const server=createTraceboardServer({judgeAccess:gate,loadWorkspace:()=>folder({name:'Traceboard',files:{'main.js':'export const example=1'}})})
   server.listen(0,'127.0.0.1');await once(server,'listening')
   t.after(()=>new Promise(r=>server.close(r)))
   const port=server.address().port,origin='https://'+host
-  async function post(path,body={},Cookie='',Origin=origin){
+  async function post(path,body={},Cookie='',Origin=origin,method='POST',headers={}){
     const res=await new Promise((resolve,reject)=>{
-      const req=request({hostname:'127.0.0.1',port,method:'POST',path:'/api/'+path,headers:{Host:host,Cookie,Origin,'Content-Type':'application/json'}},resolve)
-      req.once('error',reject);req.end(JSON.stringify(body))
+      const req=request({hostname:'127.0.0.1',port,method,path:'/api/'+path,headers:{Host:host,...(Cookie?{Cookie}:{}),Origin,'Content-Type':'application/json',...headers}},resolve)
+      req.once('error',reject);req.end(method==='OPTIONS'?undefined:JSON.stringify(body))
     })
     let raw='';for await(const c of res)raw+=c
-    return {status:res.statusCode,data:raw?JSON.parse(raw):{},cookie:res.headers['set-cookie']?.[0]?.split(';')[0]}
+    return {status:res.statusCode,data:raw?JSON.parse(raw):{},cookie:res.headers['set-cookie']?.[0]?.split(';')[0],headers:res.headers}
   }
   assert.equal((await post('workspace')).status,401)
   assert.equal((await post('judge/redeem?extra=1',{code:f.code})).status,403)
@@ -168,7 +209,30 @@ test('hosted HTTP uses real workspace and metering routes, never owner APIs or m
   assert.equal((await post('workspace',{},'__Host-trace=fixture-owner')).status,200)
   assert.equal((await post('judge/open',{code:f.code})).status,204)
   assert.equal(f.state.row.seats.L.length,0)
-  const first=await post('judge/redeem',{code:f.code}),second=await post('judge/redeem',{code:f.codes[1]})
+  const data={requestId:randomBytes(32).toString('base64url')}
+  const pre=await post('judge-link',{},'',portal,'OPTIONS',{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'})
+  assert.equal(pre.status,204);assert.equal(pre.headers['access-control-allow-origin'],portal)
+  assert.equal(pre.headers['access-control-allow-credentials'],undefined)
+  assert.equal((await post('judge-link',{},'',portal,'OPTIONS',{'Access-Control-Request-Method':'DELETE'})).status,403)
+  assert.equal((await post('judge-link',data,'',origin)).status,403)
+  assert.equal((await post('judge-link',data,'__Host-trace=fixture-owner',portal)).status,403)
+  assert.equal((await post('judge-link',data,'',portal,'POST',{Authorization:'Bearer fixture'})).status,403)
+  assert.equal((await post('judge-link?x',data,'',portal)).status,403)
+  assert.equal((await post('judge-link',data,'',portal,'POST',{Host:'other.cloudfront.net'})).status,403)
+  assert.equal((await post('judge-link',{},'',portal)).status,400)
+  assert.equal((await post('judge/redeem',{code:f.code},'',portal)).status,403)
+  assert.equal((await post('workspace',{},'',portal)).status,403)
+  const issued=await post('judge-link',data,'',portal)
+  assert.equal(issued.status,200);assert.equal(issued.headers['cache-control'],'no-store')
+  assert.equal(issued.headers['access-control-allow-origin'],portal);assert.equal(issued.cookie,undefined)
+  assert.deepEqual((await post('judge-link',data,'',portal)).data,issued.data)
+  const link=new URL(issued.data.url),personal=new URLSearchParams(link.hash.slice(1)).get('invite')
+  assert.equal(link.origin,origin);assert.equal(link.pathname,'/judge');assert.equal(link.search,'')
+  assert.notEqual(personal,f.code);assert.notEqual(personal,data.requestId)
+  assert.equal((await post('judge/open',{code:personal})).status,204)
+  const first=await post('judge/redeem',{code:f.code}),second=await post('judge/redeem',{code:personal})
+  assert.equal((await post('judge/redeem',{code:personal})).status,403)
+  assert.equal((await post('judge-link',data,'',portal)).data.code,'JUDGE_LINK_USED')
   assert.equal((await post('judge/redeem',{code:f.code})).status,403)
   assert.equal(first.status,200);assert.equal(second.status,200);assert.notEqual(first.cookie,second.cookie)
   const p=(path,body)=>post(path,body,first.cookie),w=(await p('workspace')).data
@@ -181,6 +245,8 @@ test('hosted HTTP uses real workspace and metering routes, never owner APIs or m
   for(const path of ['voice','collaboration']){
     const ws=new WebSocket('ws://127.0.0.1:'+port+'/'+path,{origin,headers:{host,cookie:first.cookie}})
     await new Promise((resolve,reject)=>{ws.once('error',resolve);ws.once('open',()=>{ws.terminate();reject(Error('Guest socket was admitted'))})})
+    const portalWs=new WebSocket('ws://127.0.0.1:'+port+'/'+path,{origin:portal,headers:{host:new URL(portal).host,cookie:'__Host-trace=fixture-owner'}})
+    await new Promise((resolve,reject)=>{portalWs.once('error',resolve);portalWs.once('open',()=>{portalWs.terminate();reject(Error('Portal host must not serve app sockets'))})})
   }
   const image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+xF1kAAAAASUVORK5CYII='
   assert.equal((await p('sketch',{image,consent:false})).status,403)

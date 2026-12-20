@@ -7,6 +7,12 @@
 !index.html
 !vite.config.js
 !Dockerfile
+!judge-portal/
+!judge-portal/site/
+!judge-portal/site/index.html
+!judge-portal/site/portal.css
+!judge-portal/site/portal.js
+!judge-portal/site/mark.svg
 # Keep local credentials and private fixtures out of nested source trees.
 **/.env*
 **/.aws

@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
-import {hosted,hostingRegion,actor,login,trusted,consume,save,restore,history,permit} from './cloud.js'
+import {hosted,hostingRegion,actor,login,trusted,trustedJudgePortal,consume,save,restore,history,permit} from './cloud.js'
 import {workspace,folder,prepareBundledWorkspace} from './import.js'
 import {remoteSource,archiveSource} from './connectors.js'
 import {githubSync} from './githubSync.js'
@@ -22,6 +22,7 @@ import {createLearningStore} from './learningStore.js'
 import {featureEvent,recordActivityAfter} from './usageEvents.js'
 import {ApiError,requireValue,unavailable} from './errors.js'
 import {createJudgeAccess,judgeRoute,judgeScope} from './judgeAccess.js'
+import {serveJudgePortal} from './judgePortalStatic.js'
 
 async function jsonBody(req,limit=16_000_000) {
   requireValue(req.method === 'POST','Expected a JSON POST.',405,'METHOD')
@@ -62,14 +63,26 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
     disconnectVoice(user)
   }
   const server=createServer(async(req,res) => {
+    if(await serveJudgePortal(req,res))return
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('X-Frame-Options','DENY')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Permissions-Policy','camera=(), geolocation=(), microphone=(self)')
     if (req.url === '/health') return res.end('ok')
-    if (!trusted(req,server.address()?.port)) return res.writeHead(403).end()
     const path=req.url.split('?')[0]
+    if(path==='/api/judge-link') {
+      res.setHeader('Vary','Origin, Access-Control-Request-Method, Access-Control-Request-Headers')
+      if(!trustedJudgePortal(req))return res.writeHead(403).end()
+      res.setHeader('Access-Control-Allow-Origin',req.headers.origin)
+      if(req.method==='OPTIONS'){
+        if(req.headers['access-control-request-method']!=='POST'||
+          req.headers['access-control-request-headers']?.trim().toLowerCase()!=='content-type')return res.writeHead(403).end()
+        res.setHeader('Access-Control-Allow-Methods','POST')
+        res.setHeader('Access-Control-Allow-Headers','Content-Type')
+        return res.writeHead(204).end()
+      }
+    } else if (!trusted(req,server.address()?.port)) return res.writeHead(403).end()
     if(path==='/hooks/github') {
       try { await sync.webhook(req,res) }
       catch { if(!res.destroyed&&!res.writableEnded)res.writeHead(400).end() }
@@ -81,6 +94,13 @@ export function createTraceboardServer({cache=snapshotCache(),experiments=experi
       res.once('close',() => { if (!res.writableFinished) controller.abort() })
       const {signal}=controller
       try {
+        if(path==='/api/judge-link') {
+          enforce('judge:issue',30,'Too many pass attempts. Wait one minute.')
+          const b=await jsonBody(req,512)
+          requireValue(Object.keys(b).length===1&&Object.hasOwn(b,'requestId'),'Invalid link request.',400,'BAD_REQUEST')
+          const grant=await judgeAccess.issue(b.requestId,signal)
+          return res.end(JSON.stringify({url:'https://'+req.headers.host+'/judge#invite='+grant.code,expiresAt:grant.expiresAt}))
+        }
         // Never promote the guest cookie to a general Cognito principal. Voice,
         // collaboration and all account APIs keep their normal identity check.
         const signedIn=await actor(req)

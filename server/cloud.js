@@ -34,6 +34,17 @@ export function trusted(req,port) {
   return hosted ? Date.now() < Date.parse(EXPIRES) && host===publicHost && /^[a-z0-9]+\.cloudfront\.net$/.test(host) && (!req.headers.origin || req.headers.origin === 'https://'+host) :
     ['127.0.0.1:'+port,'localhost:'+port].includes(host) && (!req.headers.origin || req.headers.origin === 'http://'+host)
 }
+// Only a standalone judge portal may POST the invitation exchange. Do not
+// expand trusted(): all other APIs and sockets remain strictly same-origin.
+export function trustedJudgePortal(req) {
+  const origin=process.env.TRACEBOARD_JUDGE_PORTAL_ORIGIN
+  return hosted&&!governanceEnabled&&Date.now()<Date.parse(EXPIRES)&&
+    req.url==='/api/judge-link'&&['OPTIONS','POST'].includes(req.method)&&
+    req.headers.host===publicHost&&/^[a-z0-9]+\.cloudfront\.net$/.test(publicHost)&&
+    typeof origin==='string'&&/^https:\/\/[a-z0-9]+\.cloudfront\.net$/.test(origin)&&
+    origin!=='https://'+publicHost&&req.headers.origin===origin&&
+    req.headers.cookie===undefined&&req.headers.authorization===undefined
+}
 export async function actor(req) {
   if (!hosted) return 'local'
   const token=req.headers.cookie?.match(/(?:^|; *)__Host-trace=([^;]+)/)?.[1]

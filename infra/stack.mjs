@@ -13,6 +13,7 @@ const stack=new Stack(app,'TraceboardDemo',{env:{region:hostingRegion},
   synthesizer:isolated?new CliCredentialsStackSynthesizer({
     fileAssetsBucketName:'traceboard-demo-assets-${AWS::AccountId}-${AWS::Region}'
   }):undefined})
+stack.templateOptions.metadata={...stack.templateOptions.metadata,AWSToolsMetrics:{...stack.templateOptions.metadata?.AWSToolsMetrics,AWSAgentToolkit:'aws-cloudformation@3'}}
 Tags.of(stack).add('Project','TraceboardDemo')
 const email=new CfnParameter(stack,'OwnerEmail',{type:'String',noEcho:true,allowedPattern:'[^ @]+@[^ @]+'}).valueAsString
 // Supply the regional AWS-managed origin-facing IPv4 list, never a CIDR.
@@ -66,6 +67,19 @@ const alb=new elb.ApplicationLoadBalancer(stack,'PrivateAlb',{vpc,internetFacing
 alb.connections.allowFrom(ec2.Peer.prefixList(cloudFrontList),ec2.Port.tcp(80),'Only CloudFront origin-facing addresses')
 const listener=alb.addListener('Internal',{port:80,open:false})
 const cdn=new cf.Distribution(stack,'Https',{defaultBehavior:{origin:origins.VpcOrigin.withApplicationLoadBalancer(alb,{protocolPolicy:cf.OriginProtocolPolicy.HTTP_ONLY,readTimeout:Duration.seconds(60)}),viewerProtocolPolicy:cf.ViewerProtocolPolicy.HTTPS_ONLY,allowedMethods:cf.AllowedMethods.ALLOW_ALL,cachePolicy:cf.CachePolicy.CACHING_DISABLED,originRequestPolicy:cf.OriginRequestPolicy.ALL_VIEWER}})
+// A distinct browser origin using the existing private load balancer/VPC origin.
+// The main host handles issuance. This host serves only four public static files.
+const appCdnConfig=stack.resolve(cdn.node.defaultChild.distributionConfig)
+const judgeCdn=new cf.CfnDistribution(stack,'JudgePortalDistribution',{distributionConfig:{
+  comment:'Traceboard judge portal: static GET/HEAD only',enabled:true,ipv6Enabled:true,httpVersion:'http2',priceClass:'PriceClass_100',
+  origins:appCdnConfig.origins,defaultCacheBehavior:{targetOriginId:appCdnConfig.defaultCacheBehavior.targetOriginId,
+    viewerProtocolPolicy:'https-only',compress:true,allowedMethods:['GET','HEAD'],cachedMethods:['GET','HEAD'],
+    cachePolicyId:cf.CachePolicy.CACHING_DISABLED.cachePolicyId,originRequestPolicyId:cf.OriginRequestPolicy.ALL_VIEWER.originRequestPolicyId}
+}})
+const judgePortalOrigin='https://'+judgeCdn.attrDomainName
+judgeCdn.cfnOptions.metadata={'com.aws.cloudformation.Context':{
+  why:'Publish only the judge portal static assets on a separate host.',must:'Reuse the existing private origin and stack expiry; read-only viewer methods.'
+}}
 // The application talks to provider APIs, GitHub, registry and logs over TLS.
 // VPC resolver traffic does not need a security-group rule.
 const webGroup=new ec2.SecurityGroup(stack,'AppNetwork',{vpc,allowAllOutbound:false})
@@ -73,7 +87,7 @@ webGroup.addEgressRule(ec2.Peer.anyIpv4(),ec2.Port.tcp(443),'HTTPS APIs and imag
 const task=new ecs.FargateTaskDefinition(stack,'WebTask',{cpu:512,memoryLimitMiB:1024})
 const logGroup=new logs.LogGroup(stack,'Logs',{retention:logs.RetentionDays.THREE_DAYS,removalPolicy})
 task.addContainer('Traceboard',{user:'1000:1000',readonlyRootFilesystem:true,image:ecs.ContainerImage.fromRegistry(image),logging:ecs.LogDrivers.awsLogs({streamPrefix:'web',logGroup}),portMappings:[{containerPort:4140}],environment:{
-  TRACEBOARD_PUBLIC_HOST:cdn.distributionDomainName,
+  TRACEBOARD_PUBLIC_HOST:cdn.distributionDomainName,TRACEBOARD_JUDGE_PORTAL_ORIGIN:judgePortalOrigin,
   TRACEBOARD_GOVERNANCE:governance,TRACEBOARD_WORKSPACE_ROLES:roles,
   TRACEBOARD_WORKSPACE_ROLE:fallbackRole,TRACEBOARD_RUN_APPROVER:runApprovers,
   TRACEBOARD_RUNNER:'0',TRACEBOARD_CODE_VISION_USD:'5',TRACEBOARD_VOICE_SESSIONS:'18',
@@ -155,4 +169,5 @@ for(const origin of nodes.filter(x=>x instanceof cf.CfnVpcOrigin)) {
 new CfnOutput(stack,'ExpiresAt',{value:expires+'Z'})
 new CfnOutput(stack,'OwnerPoolId',{value:pool.userPoolId})
 new CfnOutput(stack,'DemoUrl',{value:'https://'+cdn.distributionDomainName})
+new CfnOutput(stack,'JudgePortalOrigin',{value:judgePortalOrigin})
 app.synth()
