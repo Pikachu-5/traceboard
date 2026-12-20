@@ -45,4 +45,3 @@ test('only grounded short native lesson cues are re-used; explicit writing takes
   assert.equal(planMentorCue({...guide,cues:['<markup>']},0),null)
   assert.equal(planMentorCue({...guide,plan:{actions:[...guide.plan.actions,{...note,id:'store.js'}]}},0),null)
 })
-

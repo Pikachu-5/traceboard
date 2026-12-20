@@ -64,4 +64,3 @@ test('a native model turn sketches a database and writes on the board; undo pres
   assert.equal(await human.count(),inkCount)
   assert.deepEqual(errors,[])
 })
-
