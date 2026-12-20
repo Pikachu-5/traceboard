@@ -1,10 +1,15 @@
 # Private judge access
 
-The public judge button is not a credential. The private judge link contains a
-random, single-event pass in its URL fragment. Redeeming the pass authorizes a
-new independent browser seat. Reopening that link in the same browser reuses
-the active seat. A seat is not a verified name or email. Treat the link as a
-password and share it only with judges, never in a public README or video.
+Open the private invitation and choose **Open workspace**, or select **Copy code**
+and paste it on the judge sign-in page. Opening the link alone leaves it unused.
+The first successful claim starts a session in that browser. Return to the site
+in the same browser to continue. Signing out or clearing cookies ends that access.
+Anyone with the link or code can claim it first, so deliver it privately.
+
+The app clears the invitation fragment from the address bar and sends the code
+only in same-origin POST bodies. The public judge page cannot issue credentials.
+The old shared code no longer admits new guests. Earlier sessions retain their
+limits and can be stopped separately.
 
 Guests can explore the actual bundled Traceboard repository, inspect source
 and investigate, mark the canvas, and use approved Bedrock turns (including
@@ -21,14 +26,14 @@ Use the intended stack's existing DynamoDB workspace table. No new AWS service
 or expanded task role is required. Explicitly seed exactly one item at
 `pk=judge-access#v1`, `sk=pass`. The application will never create this item.
 Use a conditional create (`attribute_not_exists(pk)`) and never unconditionally
-overwrite a live control row. Generate 32 cryptographically random bytes
-offline, encode as unpadded base64url (43 characters) and store the lowercase
-SHA-256 hex digest of that **encoded ASCII string**, not the raw bytes.
-Do not log the pass, the link or the opaque per-browser cookie.
+overwrite a live control row. Retain the legacy `codeHash` field as a write
+condition. On a new installation use a random 64-character hex string.
+Never log an invitation, its raw code or a browser cookie.
 
 | Attribute | DynamoDB type | Initial value |
 | --- | --- | --- |
-| codeHash | S | 64-character digest |
+| codeHash | S | Legacy write guard |
+| invites | L | Empty list, also the default if absent |
 | expires | N | Absolute Unix epoch seconds, no later than app expiry |
 | version, used | N | 0, 0 |
 | usageDay | S | Today's date in India, YYYY-MM-DD |
@@ -37,14 +42,26 @@ Do not log the pass, the link or the opaque per-browser cookie.
 | perSeatLimit | N | 15 over the whole seat lifetime (or a smaller explicit limit) |
 | seats | L | Empty list |
 
-The app stores only pseudonymous seat identifiers, hashes of random session
-cookies, revocation bits and aggregate counters here. It does not store questions,
-repo content, model answers, names, IPs or emails in the ledger. The existing
-table TTL is cleanup only; the application independently enforces expiry. Set
-`disabled=true` and increment `version` atomically to revoke the event pass.
+The private owner console creates a fresh 32-byte random code and encodes it
+as unpadded base64url. Each invitation stores a UUID, the SHA-256 digest of
+the encoded code, creation and expiry times, open count and last open time.
+It expires after seven days or at event close, whichever comes first. Claiming
+removes the digest and adds the claim time and session ID in the same conditional
+write that allocates the seat. Every edit checks and increments `version`.
+
+**Pause links** sets `paused` to block new claims. **Resume links** removes
+that field. **Stop** removes the invitation digest and revokes its linked
+seat. Active sessions can outlast their invitation's claim window. Setting
+`disabled=true` and incrementing `version` blocks the entire judge ledger.
+The app independently enforces expiry even before DynamoDB removes an item.
 Revocation cannot cancel an already submitted provider call. Non-metered reads
 can use an authorization cache for up to 1.5 seconds; each admission and model
 reservation uses a fresh, strongly consistent read and conditional write.
+
+The hosted site counts successful page loads with a random three-day browser
+cookie. CloudWatch retains pseudonymous events for 72 hours. Counts can include
+bots and repeat visitors. The invitation ledger tracks opens separately until
+event expiry. It contains no names, IP addresses, prompts or repository contents.
 
 The daily allowance resets at midnight IST (18:30 UTC), while seat counts
 never reset at midnight or logout. A lost browser cookie or manual logout

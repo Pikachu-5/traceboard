@@ -1,42 +1,69 @@
-![Traceboard: a hand-drawn trail connects import.js to analyze.js, with the source line marked on a winter field map.](docs/traceboard-cover.svg)
+<h1 align="center">
+  <img src="docs/traceboard-winter.jpg" alt="Traceboard" width="100%">
+</h1>
 
-# Traceboard
+<p align="center">
+  <strong>A shared whiteboard for exploring unfamiliar codebases with AI.</strong><br>
+  Built for the WeMakeDevs Winter Hackathon on AWS.
+</p>
 
-**A shared whiteboard for your first day in an unfamiliar codebase.** Point at a file, ask how it works, and let the AI draw an explanation beside the code. Follow a citation to check it. When someone takes over, give them a handoff that points to the same lines.
+<p align="center">
+  <a href="https://d4i3q6neejv3w.cloudfront.net/demo">Open the demo</a> ·
+  <a href="#judge-access">Judge access</a> ·
+  <a href="#run-locally-without-aws">Run locally</a> ·
+  <a href="#six-ways-to-read-the-code">Canvas views</a> ·
+  <a href="#how-aws-fits">AWS architecture</a>
+</p>
 
-[Open the hosted workspace](https://d4i3q6neejv3w.cloudfront.net/demo) · [Run locally without AWS](#run-locally-without-aws) · [How AWS fits](#how-aws-fits)
+It’s winter break. The maintainer is offline, and you’ve just inherited a repo. **Where do you start?**
 
-## Where does this repo turn files into a map?
+Traceboard turns source files and their relationships into a map. Circle a file, ask a question, and the AI draws its explanation beside your selection. Follow a citation to check the code. When a teammate takes over, give them the lines you checked and the question you still need to answer.
 
-It’s winter break, the maintainer is away, and you’ve picked up your first issue. The repo you’ll explore in the hosted demo is **Traceboard itself**. Here’s a question you can answer before reading the whole server:
+## Judge access
 
-1. Choose **Show me where to start**. In Chat, ask: **“Where does Traceboard turn files into a map?”**
-2. Open [`server/import.js`](server/import.js#L67-L72) from the map or file picker. The line `const repo = analyze(name,files)` is the handoff from collected files to the graph builder. Circle that node and ask: **“Show me what calls this when the workspace opens.”** You can check the answer against [the local file walk](server/import.js#L77-L91) and [the hosted startup path](server/index.js#L247-L253).
-3. Follow a citation to read the source. The AI can trace an edge, draw a concept, or handwrite a note on the board. Redirect it mid-walkthrough; undoing its last canvas turn leaves your own ink in place.
-4. Open **Handoff** and review the excerpts. Bedrock writes a private draft for the next engineer. Open a citation before downloading it; nothing gets posted or committed for you.
+Open your private invitation and choose **Open workspace**, or copy the code into [Judge access](https://d4i3q6neejv3w.cloudfront.net/judge). Each invitation works once. Return in the same browser to keep exploring without an account.
 
-![Traceboard’s winter workspace: server/index.js is selected, with importing files on the left, its dependencies on the right and the chat composer below.](docs/traceboard.png)
+Your [judge pass](docs/JUDGE-ACCESS.md) opens Traceboard’s own repository with a limited allowance for AI answers, drawings and handoffs. You can keep browsing source after that allowance runs out. Voice, private imports and saves require an invited account.
 
-*The map is a reading aid, not a runtime trace. Its edges come from indexed source; a concept sketched by the AI is an explanation, not a new file or deployed service.*
+> [!NOTE]
+> **Why is the hosted demo invite-only?** I disabled public sign-up because the app makes paid Amazon Bedrock calls on my AWS account. Automated requests could drain my credits and leave judges without a working demo. AWS credentials stay on the server. Anyone can [run Traceboard locally](#run-locally-without-aws) without an account.
 
-**Judges:** use the private invitation supplied separately, or choose **Enter with a judge code** on the [workspace sign-in page](https://d4i3q6neejv3w.cloudfront.net/demo). A judge pass opens the real board without an account. It includes cited answers, sketches and handoffs on the bundled source, not other people’s repos or saves. When the AI allowance runs out, you can still explore the code. The hosted event workspace is scheduled to close **December 30, 2026, at 13:50 UTC**; the local version below remains available.
+## Can a failed save leave a file behind?
 
-## Which view should I use?
+Try the investigation from the demo. Traceboard is exploring its own source, so you can check every step here on GitHub too.
 
-| View | Question it helps answer |
+1. **Find the write.** Open **Dependencies**, circle `cloud.js`, then search **Files** for `PutObjectCommand`. Select the matching line in `server/cloud.js`.
+2. **Ask for a drawing.** “Sketch the S3 write and the workflow start in order. Cite both calls.”
+3. **Check the answer.** Open the citation. [Line 95](server/cloud.js#L95) waits for the upload to finish before [line 97](server/cloud.js#L97) starts the workflow.
+4. **Change the question.** “What if the upload succeeds but the workflow fails?” Open **Handoff**, review the source excerpts and generate a draft. Follow its citations before downloading it.
+
+![Hosted Traceboard canvas showing cloud.js circled in orange, the AI’s S3 write and workflow sketches, and a clickable source citation.](docs/save-path.png)
+
+The handoff points the next engineer to the [catch block](server/cloud.js#L106-L109). It removes a pending request from memory but leaves the S3 object in place. **Does anything else clean it up?** To find out, let the upload succeed in a test environment, force the workflow start to fail, then inspect the bucket.
+
+## Six ways to read the code
+
+| View | When to use it |
 | --- | --- |
-| **Architecture** | Where should I start? See files grouped by their likely role or location. |
-| **Flow** | Where does this request go next? Follow a path of source references from the selected file. |
-| **Dependencies** | What does this file rely on, and what references it? Inspect imports, references, and callers. Dashed links are inferred. |
-| **Sequence** | In what order should I read these files? Step through a chain of source references one link at a time. |
-| **Impact** | What might be affected if I change this file? See potential dependents within two hops. |
-| **Compare** | How would this proposal change the current design? Put the proposal next to the existing source without applying it. |
+| **Architecture** | Start with the big picture. See representative files grouped by likely role or folder, then focus on a file and its neighbors. |
+| **Flow** | Follow a path across files. Trace links from a starting point or see how two selections connect. |
+| **Dependencies** | Inspect one file’s immediate relationships. See what it imports and which files reference it. Dashed links are inferred. |
+| **Sequence** | Read a path one step at a time. Each step points to the source line behind the link. |
+| **Impact** | Before changing a file, check its direct dependents and the files one more hop away. |
+| **Compare** | Preview a proposed change alongside the current source. The original files stay untouched. |
 
-Flow and Sequence show relationships inferred from the index, not a recorded execution order. Impact can miss dynamic references.
+The [views](src/repoViews.js) use the same source index. Flow and Sequence describe a reading path. They can’t prove execution order, and Impact can miss references resolved at runtime.
+
+<details>
+<summary><strong>See the Architecture view</strong></summary>
+
+![Architecture view centered on server/index.js with incoming references on the left and outgoing imports on the right.](docs/traceboard.png)
+
+</details>
 
 ## Run locally without AWS
 
-From the repository root, with **Node.js 22.14+** and npm:
+From the repository root, use **Node.js 22.14 or newer** and npm.
 
 ```sh
 npm ci
@@ -44,22 +71,35 @@ npm run build
 npm start
 ```
 
-Open **[127.0.0.1:4140](http://127.0.0.1:4140)**. In a fresh shell with no Traceboard feature flags set, the server listens on loopback and opens its own source. The file map, source lookup, drawings and indexed investigation work without AWS credentials. A local index answer is labeled as such: it isn’t a model response, and it won’t generate a substitute AI handoff. On Windows, use `npm.cmd` if PowerShell blocks the npm script.
+Open [127.0.0.1:4140](http://127.0.0.1:4140). On Windows, use `npm.cmd` if PowerShell blocks the npm script.
 
-To try another codebase, open a folder, ZIP or supported public repository in the regular workspace. Importing code **doesn’t execute it**. Remove secrets before import: uploading a ZIP sends the archive to the server before unsupported files are filtered. See [supported imports and limits](docs/CONNECTORS.md).
+With the default settings, Traceboard listens on loopback and opens its own source. Choose **Show me where to start**, explore the map, inspect files and draw on the board. Local answers are labeled as coming from the source index. AI drawings, generated handoffs and live voice need the corresponding AWS services.
+
+To see how the map is built, follow the [file walk](server/import.js#L77-L91) to the [call to `analyze`](server/import.js#L67-L72). To try another codebase, choose a folder, ZIP or public GitHub, GitLab or Bitbucket repository. Traceboard indexes source without running it. Remove secrets before uploading a ZIP because the server receives the whole archive before filtering. [Import formats and limits](docs/CONNECTORS.md)
 
 ## How AWS fits
 
-| Part of the walkthrough | What runs on AWS |
+| What happens | Services and responsibilities |
 | --- | --- |
-| **Ask, draw, explain** | **Amazon Bedrock** runs Ergo for text and canvas actions, and Nova 2 Lite for reviewed sketches. The **Strands Agents SDK** coordinates a bounded investigation: one model turn, then local checks against the selected revision. [Model calls](server/bedrock.js) · [Strands graph](docs/STRANDS.md) |
-| **Speak or listen** | **Bedrock Nova 2.5 Sonic** streams a signed-in user’s microphone conversation and handles interruptions. **Amazon Polly** reads a selected explanation aloud. Neither feature is available on a judge pass. [Voice and narration](docs/VOICE.md) |
-| **Open a workspace** | **CloudFront** routes HTTPS through a private **Application Load Balancer** to **ECS on Fargate**, running an image from **ECR**. **Cognito** handles invited accounts. **DynamoDB** holds the separate judge sessions and request limits. [Hosting stack](infra/stack.mjs) · [Judge access](docs/JUDGE-ACCESS.md) |
-| **Save a revision** | **S3** stores the private snapshot. **Step Functions** puts its metadata on **SQS**; a worker indexes it in **DynamoDB**. Asking a question does not publish a snapshot. [Save and worker](server/cloud.js) |
-| **Operate the event site** | **CloudWatch** receives service logs and **AWS Budgets** sends cost alerts. At expiry, **EventBridge Scheduler** triggers **CloudFormation** stack deletion. Budget alerts are not a spending cap. [Deployment guide](infra/README.md) |
+| **Open the board** | **Amazon CloudFront** routes HTTPS requests through a private **Application Load Balancer** to **Amazon ECS on AWS Fargate**. The app image comes from **Amazon ECR**. [Hosting stack](infra/stack.mjs) |
+| **Sign in** | **Amazon Cognito** handles invited accounts. **Amazon DynamoDB** tracks separate judge sessions and enforces request limits through conditional updates. [Judge access](docs/JUDGE-ACCESS.md) |
+| **Ask a question** | The [Strands Agents SDK](docs/STRANDS.md) coordinates a single model call and local checks. **Ergo on Amazon Bedrock** plans the explanation and canvas actions. Traceboard checks citations against the indexed revision before drawing. [Model calls](server/bedrock.js) |
+| **Interpret a sketch** | **Amazon Nova 2 Lite** on Bedrock interprets a sketch you choose to send. Drawing on the board alone sends no model request. [Sketch handling](server/bedrock.js#L115-L130) |
+| **Talk or listen** | **Amazon Nova 2.5 Sonic** on Bedrock streams a two-way conversation you can interrupt. **Amazon Polly** reads written answers aloud. Turning on the mic stops Polly playback. [Voice controls](docs/VOICE.md) |
+| **Save a revision** | **Amazon S3** stores the private snapshot. **AWS Step Functions** sends its metadata to **Amazon SQS**. A worker indexes that metadata in **DynamoDB**. Asking a question doesn’t save a snapshot. [Save and worker](server/cloud.js) |
+| **Run the event site** | **AWS CDK** defines the **CloudFormation** stack. **IAM** roles scope service access. **CloudWatch** collects logs and **AWS Budgets** sends cost alerts. **EventBridge Scheduler** requests stack deletion at expiry. [Deployment guide](infra/README.md) |
 
-## Evidence and boundaries
+## Evidence and privacy
 
-- **Grounding:** citations and canvas actions must resolve against the indexed revision. Changes are reviewable suggestions, not edits to the original repo. [First-hour workflow and memory](docs/FIRST-HOUR.md)
-- **Private by default:** hosted memory is opt-in. A sketch or draft doesn’t silently send more source. Confirm the reviewed context before a paid turn. [Sharing, retention and permissions](docs/GOVERNANCE.md)
-- **Verification:** `npm test` checks the application and synthesizes the infrastructure locally. Browser tests exercise [native model turns](tests/browser/native-model-turns.mjs), [cited handoffs](tests/browser/intern-handoff.mjs) and [judge entry and limits](tests/browser/judge-entry.mjs). They use simulated model transport, not an AWS quality or billing benchmark. For a live deployment use the [AWS verification checklist](docs/LIVE-AWS-CHECKLIST.md).
+- **Demo analytics.** A three-day cookie helps count visiting browsers. The owner can see invitation opens, claims and feature usage. Activity logs omit prompts and source code.
+- **Source checks.** A sketch illustrates the answer. Use the linked source lines to verify it. Suggested changes are available for review without modifying the repository. [First-hour guide](docs/FIRST-HOUR.md)
+- **Control over context.** Hosted memory is opt-in. Review the selected context before approving a paid request. A handoff stays in the tab until you download it. [Sharing and retention](docs/GOVERNANCE.md)
+- **Verification.** Run `npm test` to synthesize the infrastructure locally and run the test suite. Separate browser checks cover [canvas actions](tests/browser/native-model-turns.mjs), [handoffs](tests/browser/intern-handoff.mjs) and [judge entry](tests/browser/judge-entry.mjs) with simulated model responses. Use the [live AWS checklist](docs/LIVE-AWS-CHECKLIST.md) to verify a deployment.
+
+## AI tools I used
+
+- **ChatGPT** helped me work through the product idea, write the requirements and design specifications, and plan the demo.
+- **OpenAI Codex** helped me implement the canvas and AWS integrations, write tests, debug deployments, and produce the demo video.
+- **Dot** helped me refine the workspace interface and the first-time onboarding flow.
+- **ChatGPT image generation** helped create the winter artwork, including the thumbnail and this README’s banner.
+- **Amazon Polly** generated the video narration and the prerecorded developer prompts. The app’s spoken replies came from the hosted Polly and Nova 2.5 Sonic sessions.
