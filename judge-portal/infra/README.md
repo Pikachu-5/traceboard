@@ -1,6 +1,6 @@
 # Judge portal delivery
 
-This is a separate, read-only HTTPS CloudFront distribution in the existing
+The separate-address mode uses a read-only HTTPS CloudFront distribution in the existing
 `TraceboardDemo` stack. It shares the existing private VPC origin and Fargate
 task, not the owner's laptop or analytics dashboard. No new S3 bucket, IAM role,
 state machine, scheduler, domain purchase, or long-running compute is needed.
@@ -32,3 +32,15 @@ Run `node --test judge-portal/infra/portal.test.mjs` from repository root.
 After deployment, verify both hosts and the actual personal-link flow, and read
 the live portal URL from the stack output. The base portal URL is safe to
 publish; a generated personal link is not.
+
+## Existing-address mode
+
+If AWS will not provision a second distribution, use the original app's address
+at `/judge-pass/`. Keep the exact live template and update only the image and
+the Traceboard container environment, setting
+`TRACEBOARD_JUDGE_PORTAL_SAME_HOST=1`. Leave
+`TRACEBOARD_JUDGE_PORTAL_ORIGIN` unset in this mode. No distribution, bucket,
+role or schedule is added. The change set must touch only the ECS task
+definition and its service. `/judge-pass` redirects to `/judge-pass/`; the
+same-origin issuance request sends no login cookies or authorization header.
+Publish only the base `/judge-pass/` URL.

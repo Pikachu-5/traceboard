@@ -21,12 +21,11 @@ Traceboard turns source files and their relationships into a map. Circle a file,
 
 ## Judge access
 
-Open your private invitation and choose **Open workspace**, or copy the code into [Judge access](https://d4i3q6neejv3w.cloudfront.net/judge). Each invitation works once. Return in the same browser to keep exploring without an account.
+**[Get a judge pass](https://d4i3q6neejv3w.cloudfront.net/judge-pass/)** and choose **Create my demo link**. The portal is public: no account or invitation code is required. Open your personal link in the browser you plan to use and return in that same browser. An unused link expires after one hour.
 
-Your [judge pass](docs/JUDGE-ACCESS.md) opens Traceboard’s own repository with a limited allowance for AI answers, drawings and handoffs. You can keep browsing source after that allowance runs out. Voice, private imports and saves require an invited account.
+You’ll explore Traceboard’s own repository and can ask for explanations, drawings and cited handoffs. Each judge session gets 15 AI requests, with 50 shared across guests per day (IST). Source browsing still works after the AI allowance runs out. Voice, private imports and saves require an invited account.
 
-> [!NOTE]
-> **Why is the hosted demo invite-only?** I disabled public sign-up because the app makes paid Amazon Bedrock calls on my AWS account. Automated requests could drain my credits and leave judges without a working demo. AWS credentials stay on the server. Anyone can [run Traceboard locally](#run-locally-without-aws) without an account.
+If an organizer sent you a private invitation, you can still open it directly or use the [judge code page](https://d4i3q6neejv3w.cloudfront.net/judge). The hosted demo is scheduled to close on **December 30, 2026 at 13:50 UTC**. Anyone can [run Traceboard locally](#run-locally-without-aws) without AWS or an account.
 
 ## Can a failed save leave a file behind?
 
