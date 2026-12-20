@@ -114,7 +114,7 @@ export function GuideOverlay({overlay,nodes}) {
     {overlay.circles.map(id=>{
       const n=lookup.get(id)
       return n&&<ellipse className="ai-circle" key={id} cx={n.x+n.width/2} cy={n.y+n.height/2}
-        rx={n.width*.54+8} ry={n.height/2+11} stroke="#7234c0" strokeWidth="3" fill="none" pathLength="1"/>
+        rx={n.width*.54+8} ry={n.height/2+11} stroke="#ffbe88" strokeWidth="3" fill="none" pathLength="1"/>
     })}
     {overlay.notes.map(({id,text})=>{
       const n=lookup.get(id)
@@ -123,8 +123,8 @@ export function GuideOverlay({overlay,nodes}) {
       const short=text.length>limit?text.slice(0,limit-1).toWellFormed()+'…':text
       return <g key={id} className="ai-note" transform={'translate('+(n.x-6)+' '+(n.y+n.height+6)+')'}>
         <title>{id}: {text}</title>
-        <rect width={width} height="21" rx="4" fill="#eee3ff" stroke="#8965b9"/>
-        <text x={width/2} y="14.5" fontSize="12" fontWeight="600" fill="#482076">{short}</text>
+        <rect width={width} height="21" rx="4" fill="#493a50" stroke="#ae91b4"/>
+        <text x={width/2} y="14.5" fontSize="12" fontWeight="600" fill="#fff3df">{short}</text>
       </g>
     })}
   </g>

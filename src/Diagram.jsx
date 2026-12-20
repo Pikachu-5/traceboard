@@ -17,7 +17,7 @@ function route(section) {
   const pts=[section.startPoint,...section.bendPoints||[],section.endPoint]
   let d='M'+pts[0].x+' '+pts[0].y
   function toward(p,q) {
-    const k=Math.min(.45,7/(Math.hypot(p.x-q.x,p.y-q.y)||1))
+    const k=Math.min(.48,16/(Math.hypot(p.x-q.x,p.y-q.y)||1))
     return (p.x+(q.x-p.x)*k)+' '+(p.y+(q.y-p.y)*k)
   }
   for(let i=1;i<pts.length-1;i++) {
@@ -39,7 +39,8 @@ function Link({edge:e,focus,select,steps,proposal,overlay}) {
   const index=overlay?traceIndex(overlay.trace,e):-1
   const traced=overlay?index>=0:steps.has(e.source)&&steps.has(e.target)
   const dim=overlay&&(overlay.dim.includes(e.source)||overlay.dim.includes(e.target))
-  const shade=proposed?(proposal.operation==='remove'?'#ae3343':'#146c53'):traced?'#5929c9':active?'#6a2dd1':'#38303f'
+  const shade=proposed?(proposal.operation==='remove'?'#ff867d':'#97e0bc'):traced?'#fff2b6':active?'#ffdfab':
+    e.rail==='in'?'#c2a3db':e.rail==='out'?'#ffb187':e.secondary?'#df9a9e':'#c7adc0'
   const l=e.labels[0],action=()=>select(e)
   const label=proposed?(proposal.operation==='remove'?'Remove?':'Insert step?'):e.text
   const width=proposed?86:l?.width
@@ -48,14 +49,14 @@ function Link({edge:e,focus,select,steps,proposal,overlay}) {
     <title>{e.anchor||e.source} · L{e.line} → {e.targetId||e.target}{proposed?' · Proposal only: '+(proposal.alternative||proposal.title):''}</title>
     {e.sections?.map((s,i)=><g key={s.id||i}>
       <path d={route(s)} fill="none" stroke="transparent" strokeWidth="17"/>
-      <path d={route(s)} fill="none" stroke={shade} strokeWidth={proposed||traced?3.5:active?3:1.7}
-        strokeDasharray={proposed?'9 4':e.kind==='inferred'?'6 4':undefined} markerEnd="url(#arrow)"/>
+      <path d={route(s)} fill="none" stroke={shade} strokeWidth={proposed||traced?3.5:active?3:e.rail?2.1:1.7}
+        strokeDasharray={proposed?'9 4':e.kind==='inferred'?'6 4':undefined} markerEnd={e.rail?'url(#rail-'+e.rail+')':'url(#arrow)'}/>
       {index>=0&&!proposed&&<path key={overlay.trace.join('|')} className="trace-ink" pathLength="1"
         d={route(s)} stroke={shade} strokeWidth="4" fill="none" pointerEvents="none"
         style={{animationDelay:index*150+'ms'}}/>}
     </g>)}
     {Number.isFinite(l?.x)&&<g transform={'translate('+(l.x+(l.width-width)/2)+' '+l.y+')'}>
-      <rect width={width} height={l.height} rx="4" fill={proposed?'#fff0bf':'#fbf8ff'}/>
+      <rect width={width} height={l.height} rx="4" fill={proposed?'#4f3e2e':'#2a2138'}/>
       <text x={width/2} y="13" fontSize="12" fontWeight="600" fill={shade}>{label}</text>
     </g>}
   </g>
@@ -63,30 +64,46 @@ function Link({edge:e,focus,select,steps,proposal,overlay}) {
 
 function Box({node:n,focus,open,expand,selected,step,proposed,overlay}) {
   const [fill,stroke]=n.color
+  const hub=n.kind==='hub'
+  const icon=n.count?'M1 4h7l2 2h9v11H1Z':n.role==='test'||n.group==='Tests'
+    ?'M7 2h6M8 2v6L3 16q-1 2 2 2h10q3 0 2-2l-5-8V2M6 12h8'
+    :'M7 5 2 10l5 5m6-10 5 5-5 5M12 3 8 17'
+  const limit=Math.max(10,Math.floor((n.width-64)/7.45))
+  const suffix=n.name.match(/(?:\.(?:test|spec))?\.[a-z0-9]{1,5}$/i)?.[0]||''
+  const end=suffix.length+4<limit?suffix:''
+  const title=n.name.length>limit?n.name.slice(0,limit-end.length-1).replace(/\.$/,'').toWellFormed()+'…'+end:n.name
+  const fitTitle=title.length*(hub?9.8:8.8)>n.width-66||/[MW@]{4}/.test(title)
   const current=overlay?.focus===n.id&&!n.count
   const emphasis=overlay?.highlight.includes(n.id)
   const dim=overlay?.dim.includes(n.id)
   const active=(n.id===focus&&!n.count&&!overlay?.focus)||current||emphasis
   const action=()=>n.count?expand(n.id):open(n.id)
-  const outline=proposed?'#146c53':active||selected||step?'#6621cd':stroke
+  const outline=proposed?'#97e0bc':active||selected||step?'#fff1b9':hub?stroke:'#7e667f'
   return <g transform={'translate('+n.x+' '+n.y+')'} role="button" tabIndex={0} aria-label={n.id} onClick={action}
     aria-keyshortcuts={n.count?undefined:'B A Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown'}
     onKeyDown={ev=>activate(ev,action)} className={'box'+(current?' ai-focus':'')+(emphasis?' ai-highlight':'')+(dim?' ai-dim':'')}>
     <title>{n.id}{n.role?' · '+n.role:''}{n.pinned?' · Manually positioned':''}</title>
-    <rect x="1" y="2" width={n.width} height={n.height} rx="5" fill={stroke}/>
-    <rect width={n.width} height={n.height} rx="5" fill={fill} stroke={outline} strokeWidth={active||selected||step||proposed?3.5:1.7}/>
-    <text x={n.width/2} y="24" fontWeight="650" fontSize="15">{n.name.length>26?n.name.slice(0,20)+'…'+n.name.slice(-5):n.name}</text>
-    <text x={n.width/2} y="42" fontSize="12" fill="#41384d">
-      {n.count?n.count+(n.count===1?' file · ':' files · '):n.symbols.length?n.symbols.length+(n.symbols.length===1?' symbol · ':' symbols · '):''}
-      {n.lines.toLocaleString('en-US')} {n.lines===1?'line':'lines'}
-    </text>
+    <rect y="3" width={n.width} height={n.height} rx="10" fill="#1f1028" opacity=".42"/>
+    <rect width={n.width} height={n.height} rx="10" fill={hub?fill:active||selected?'#533947':'#2b233a'} stroke={outline} strokeWidth={active||selected||step||proposed?3.5:1.3}/>
+    {hub&&<path d="M3 3Q5-4 17-5L43-5Q54-12 65-8T89-6Q107-14 116-6L169-5Q182-12 195-6L215-5Q225-5 228 2L219 2Q212 10 207 3L185 3Q172 7 161 3L110 3Q98 8 87 3H56Q45 17 39 3H27Q15 8 3 3Z" fill="#fff1e0"/>}
+    <g transform={'translate(12 '+(n.height/2-16)+')'}>
+      <rect width="32" height="32" rx="7" fill={hub?'#47283a':fill}/>
+      <path d={icon} transform="translate(6 6)" stroke={hub?'#fff':stroke} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.85"/>
+    </g>
+    <g textAnchor="start">
+      <text x="54" y={n.height/2-3} fontWeight="720" fontSize={hub?18:16} textLength={fitTitle?n.width-66:undefined} lengthAdjust="spacingAndGlyphs" fill={hub?'#2e1c29':'#fff5ea'}>{title}</text>
+      <text x="54" y={n.height/2+16} fontSize="13" fill={hub?'#59333b':'#d0c1d0'}>
+        {n.count?n.count+(n.count===1?' file · ':' files · '):n.symbols.length?n.symbols.length+(n.symbols.length===1?' symbol · ':' symbols · '):''}
+        {n.lines.toLocaleString('en-US')} {n.lines===1?'line':'lines'}
+      </text>
+    </g>
     {(step||proposed)&&<g className="step-pin">
-      <circle cx={n.width-4} cy="1" r="12" fill={outline} stroke="white" strokeWidth="2"/>
-      <text x={n.width-4} y="5" fontSize="13" fontWeight="700" fill="white">{step||'?'}</text>
+      <rect x={n.width-16} y="-11" width="24" height="24" rx="6" fill={outline} stroke="white" strokeWidth="2"/>
+      <text x={n.width-4} y="5" fontSize="13" fontWeight="700" fill="#21192b">{step||'?'}</text>
     </g>}
     {current&&<rect x="-5" y="-5" width={n.width+10} height={n.height+10} rx="9" fill="none"
-      stroke="#6223c0" strokeWidth="2" pointerEvents="none"/>}
-    {n.pinned&&<circle cx="9" cy="9" r="3" fill={outline}/>}
+      stroke="#ffc497" strokeWidth="2" pointerEvents="none"/>}
+    {n.pinned&&<path d="M6 6h9l-9 9Z" fill={outline}/>}
   </g>
 }
 
@@ -110,7 +127,7 @@ function ChooseConnection({choices,onChoose}) {
 
 function Mark({mark:m}) {
   const [x,y]=m.points[0],[tx,ty]=m.points.at(-1),lasso=m.type==='lasso'
-  const attrs={stroke:lasso?'#6033c2':'#c14620',strokeWidth:3.5,strokeLinecap:'round',strokeLinejoin:'round',fill:'none',pointerEvents:'none'}
+  const attrs={stroke:lasso?'#ffc497':'#ff7756',strokeWidth:3.5,strokeLinecap:'round',strokeLinejoin:'round',fill:'none',pointerEvents:'none'}
   if (m.type==='label')return <text x={x} y={y} fill="#812712" fontSize="17" stroke="#fff8f0" strokeWidth="5" paintOrder="stroke" fontWeight="650" pointerEvents="none">{m.text}</text>
   if (m.type==='box')return <rect {...attrs} x={Math.min(x,tx)} y={Math.min(y,ty)} width={Math.abs(tx-x)} height={Math.abs(ty-y)} rx="6"/>
   return <polyline {...attrs} points={m.points.join(' ')} strokeDasharray={lasso?'6 5':undefined} markerEnd={m.type==='arrow'?'url(#inkarrow)':undefined}/>
@@ -172,9 +189,37 @@ export default function Diagram({
   const {id:site,line,operation,targetId,revision,commit}=alternative||{}
   const routeProposal=useMemo(()=>site?{id:site,line,operation,targetId,revision,commit}:null,
     [site,line,operation,targetId,revision,commit])
-  const layoutKey=useMemo(()=>({repo,layer,mode,targets,focusId,visualSteps,routeProposal}),
-    [repo,layer,mode,targets,focusId,visualSteps,routeProposal])
-  const graph=useMemo(()=>raw&&place(raw,pin?[...pins,pin]:pins),[raw,pins,pin])
+  const portraitQuery='(max-width:660px) and (orientation:portrait)'
+  // Shared ink uses graph coordinates across devices. A hosted revision must
+  // start with the same geometry on a phone and a desktop. Local unmarked
+  // boards can reflow until a drawing or a walkthrough needs stable positions.
+  const [compact,setCompact]=useState(()=>!repo.hosted&&matchMedia(portraitQuery).matches)
+  const locked=!!(canvas.pins.length||canvas.marks.length||board.past.length||board.future.length||guide||repo.hosted)
+  useEffect(()=>{
+    if(locked)return
+    const media=matchMedia(portraitQuery)
+    function adapt(){
+      if(drag.current||media.matches===compact)return
+      cameras.current.clear()
+      setCompact(media.matches)
+      dispatch({type:'camera',camera:initialCamera(mode)})
+    }
+    adapt()
+    media.addEventListener('change',adapt)
+    return ()=>media.removeEventListener('change',adapt)
+  },[locked,compact,mode,dispatch])
+  const layoutKey=useMemo(()=>({repo,layer,mode,targets,focusId,visualSteps,routeProposal,compact}),
+    [repo,layer,mode,targets,focusId,visualSteps,routeProposal,compact])
+  const [showCross,setShowCross]=useState(false)
+  const extra=raw?.links.filter(e=>e.secondary).length||0
+  const graph=useMemo(()=>{
+    if(!raw)return null
+    const skipped=extra&&!showCross?raw.links.filter(e=>e.secondary&&
+      !(targets?.includes(e.source)&&targets.includes(e.target))):[]
+    const visible=skipped.length?{...raw,links:raw.links.filter(e=>!skipped.includes(e)),
+      presentation:{...raw.presentation,hiddenLinks:raw.presentation.hiddenLinks+skipped.length}}:raw
+    return place(visible,pin?[...pins,pin]:pins)
+  },[raw,pins,pin,extra,showCross,targets])
   const insights=useInsights(repo,graph,insightRuns)
   const ready=graph?.layoutKey===layoutKey
   const live=useLiveBoard({repo,post,mode,point,view,set,cursor,open,
@@ -251,7 +296,7 @@ export default function Diagram({
   useEffect(()=>{
     let live=true
     resetGesture();setError('');setHint('');showSketch(false);setChoices(null);startArrow(null)
-    layoutView(repo,pivot,scope,{view:mode,proposal:routeProposal,steps:visualSteps||[],focusId,targets:targets||[]}).then(next=>{
+    layoutView(repo,pivot,scope,{view:mode,compact,proposal:routeProposal,steps:visualSteps||[],focusId,targets:targets||[]}).then(next=>{
       if(live)setRaw({...next,layer,layoutKey})
     }).catch(()=>{if(live)setError('Layout unavailable. Return to the overview or choose a different file.')})
     return ()=>{live=false}
@@ -275,10 +320,11 @@ export default function Diagram({
     return ()=>window.removeEventListener('keydown',keys)
   },[dispatch])
   const guideBar=<CanvasGuide {...{tour,ready}}/>
-  if(error)return <>{guideBar}<div className="waiting"><p role="alert">{error}</p>
+  const views=<RepoViews key="views" {...{repo,open,plan,proposal}} graph={ready?graph:null} runs={insightRuns} view={mode} onView={setMode}/>
+  if(error)return <>{views}{guideBar}<div className="waiting"><p role="alert">{error}</p>
     <button onClick={()=>{tour.free();dispatch({type:'layer',layer:layerName(),camera:initialCamera()})}}>Overview</button>
   </div></>
-  if(!ready)return <>{guideBar}<p className="waiting" role="status">Arranging dependencies…</p></>
+  if(!ready)return <>{views}{guideBar}<p className="waiting" role="status">Arranging dependencies…</p></>
   const {width:w,height:h,nodes,links,groups}=graph
   const grouped=!!nodes[0]?.count
   function point(e) {
@@ -384,6 +430,10 @@ export default function Diagram({
     copy.querySelectorAll('.trace-ink, .tb-heat').forEach(n=>n.remove())
     copy.setAttribute('viewBox',[x,y,width,height].join(' '))
     copy.setAttribute('width',String(Math.ceil(width)));copy.setAttribute('height',String(Math.ceil(height)))
+    // Export the readable paper colour, leaving the decorative scene behind.
+    const background=document.createElementNS('http://www.w3.org/2000/svg','rect')
+    for(const [name,value] of Object.entries({x,y,width,height,fill:'#21192e'}))background.setAttribute(name,String(value))
+    copy.prepend(background)
     copy.removeAttribute('class')
     copy.removeAttribute('tabindex')
     copy.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'))
@@ -437,34 +487,27 @@ export default function Diagram({
     if(e.key==='0')fit()
   }
   const tools=<div className="tools" role="group" aria-label="Drawing tools">
-        {toolset.map(([name,title,Icon])=><button key={name} title={title+(name==='box'?' (B on a file)':name==='arrow'?' (A on each endpoint)':'')} aria-label={title} aria-pressed={tool===name} onClick={()=>{startArrow(null);live.reset();choose(name);showSketch(false)}}><Icon/></button>)}
+        {toolset.map(([name,title,Icon])=><button key={name} data-tool={name} data-tip={title+(name==='box'?' (B on a file)':name==='arrow'?' (A on each endpoint)':'')} aria-label={title} aria-pressed={tool===name} onClick={()=>{startArrow(null);live.reset();choose(name);showSketch(false)}}><Icon/></button>)}
         <i/>
-        <button title="Undo" aria-label="Undo" disabled={!board.past.length} onClick={()=>dispatch({type:'undo'})}><Undo2/></button>
-        <button title="Redo" aria-label="Redo" disabled={!board.future.length} onClick={()=>dispatch({type:'redo'})}><Redo2/></button>
-        <button title="Clear drawings and positions on this layer" aria-label="Reset layer" disabled={!ink.length&&!pins.length} onClick={()=>dispatch({type:'reset'})}><Trash2/></button>
-        <button title="Export visible layer as SVG" aria-label="Export SVG" onClick={exportSvg}><Download/></button>
+        <button data-tip="Undo" aria-label="Undo" disabled={!board.past.length} onClick={()=>dispatch({type:'undo'})}><Undo2/></button>
+        <button data-tip="Redo" aria-label="Redo" disabled={!board.future.length} onClick={()=>dispatch({type:'redo'})}><Redo2/></button>
+        <button data-tip="Clear drawings and positions on this layer" aria-label="Reset layer" disabled={!ink.length&&!pins.length} onClick={()=>dispatch({type:'reset'})}><Trash2/></button>
+        <button data-tip="Export visible layer as SVG" aria-label="Export SVG" onClick={exportSvg}><Download/></button>
       </div>
   const linkHint=links.some(e=>e.kind==='inferred')
   return <>
     <div className="map-head">
       {renderTools?renderTools(tools):tools}
-      <div className="map-actions">
-        <LiveJoin live={live}/>
-        <InsightToggle state={insights}/>
-        {(scope||pivot)&&<button onClick={()=>expand(null)}><CornerUpLeft/>Overview</button>}
-        {focus&&pivot!==focus&&<button onClick={()=>go(focus)}><Waypoints/>Nearby files</button>}
-        {ink.length>0&&!grouped&&supports(repo,'sketch')&&<button onClick={()=>showSketch(!sketch)}><WandSparkles/>Interpret ink</button>}
-      </div>
     </div>
     <InsightPanel state={insights} {...{repo,open,shelf}} runs={insightRuns}/>
     <LiveStatus live={live}/>
-    <RepoViews {...{repo,graph,open,plan,proposal}} runs={insightRuns} view={mode} onView={setMode}/>
+    {views}
     {guideBar}
     {tool==='label'&&<input autoFocus className="label-entry" aria-label="Map label" maxLength={100} value={label} onChange={e=>setLabel(e.target.value)} placeholder="Type a label, then click the map"/>}
     {sketch&&ink.length>0&&<Sketch {...{repo,graph,post,open,onSketch}} marks={ink} close={()=>showSketch(false)}/>}
     <svg className={'diagram '+(live.tool?'shared-ink':tool)} ref={ref} viewBox={[view.x,view.y,w/view.k,h/view.k].join(' ')} tabIndex={0} role="group"
       aria-label="Repository map. Use arrows to pan, plus or minus to zoom, zero to fit. Shift and arrows move a focused file. B draws a box. Press A on each endpoint to draw an arrow." onKeyDown={keymap}
-      fontFamily="Segoe UI, sans-serif" textAnchor="middle" fill="#272033" style={{background:'#f1e8ff',touchAction:'none'}}
+      fontFamily="DM Sans, Segoe UI, sans-serif" textAnchor="middle" fill="#fff3df" style={{touchAction:'none'}}
       onWheel={e=>zoom(Math.exp(-e.deltaY*.0015),point(e))} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onPointerLeave={live.leave} onLostPointerCapture={live.cancel}
       onClickCapture={e=>{
@@ -472,14 +515,14 @@ export default function Diagram({
         if(e.detail!==0&&(moved.current||!['inspect','hand'].includes(tool)))e.stopPropagation()
         else if(e.target===ref.current||onInkTarget&&!e.target.closest('[role=button]'))setSelection([])
       }}>
-      <defs>{[['arrow','#38303f'],['inkarrow','#c14620'],['proposed-arrow','#11624d']].map(([id,color])=>
+      <defs>{[['arrow','#c7adc0'],['rail-in','#c2a3db'],['rail-out','#ffb187'],['inkarrow','#ff7756'],['proposed-arrow','#91dfc4']].map(([id,color])=>
         <marker key={id} id={id} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10z" fill={color}/>
         </marker>)}</defs>
       {groups.map(g=><g key={g.id} pointerEvents="none">
-        <rect x={g.x} y={g.y} width={g.width} height={g.height} rx="9" fill="#fffdfb" fillOpacity=".85" stroke="#ded4ea"/>
+        {!g.heading&&<rect x={g.x} y={g.y} width={g.width} height={g.height} rx="14" fill="#241d32" fillOpacity=".85" stroke="#977c94" strokeDasharray="5 3"/>}
         <title>{g.name}</title>
-        <text x={g.labelX} y={g.y+25} fontWeight="600" fontSize="15">
+        <text x={g.labelX} y={g.y+25} fontWeight="680" fontSize="15" fill="#fff2df" stroke="#2c2037" strokeWidth="4" paintOrder="stroke">
           {g.name.length>g.labelChars?g.name.slice(0,g.labelChars-1)+'…':g.name}
         </text>
       </g>)}
@@ -502,13 +545,23 @@ export default function Diagram({
         <span title={pivot||scope||repo.name}>{pivot?'Near '+leaf(pivot):scope||'Overview'}</span>
         <small>{nodes.length}{graph.total>nodes.length?' of '+graph.total:''} {grouped?'folders':'files'} · {links.length} {links.length===1?'link':'links'}{linkHint?' · Dashed = inferred':''}</small>
       </div>
+      <div className="map-actions">
+        <LiveJoin live={live}/>
+        <InsightToggle state={insights}/>
+        {!!extra&&!targets?.length&&<button type="button" aria-pressed={showCross} aria-label="Cross-links" data-tip="Show references between neighboring files" onClick={()=>setShowCross(value=>!value)}>
+          <Waypoints/>{showCross?'Hide cross-links':extra+' cross-links'}
+        </button>}
+        {(scope||pivot)&&<button aria-label="Overview" data-tip="Return to the repository overview" onClick={()=>expand(null)}><CornerUpLeft/>Overview</button>}
+        {focus&&pivot!==focus&&<button aria-label="Nearby files" data-tip="Focus on nearby files" onClick={()=>go(focus)}><Waypoints/>Nearby files</button>}
+        {ink.length>0&&!grouped&&supports(repo,'sketch')&&<button onClick={()=>showSketch(!sketch)}><WandSparkles/>Interpret ink</button>}
+      </div>
       {proposal&&<button className="proposal-tag" title={proposal.alternative||proposal.title} onClick={plan}>
         {proposal.operation==='remove'?'Remove link':proposal.operation==='insert'?'Insert step':'Proposed edit'} · {leaf(proposal.id)}
       </button>}
       <div className="tools zoom">
-        <button title="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>
-        <button title="Fit diagram" aria-label="Fit diagram" onClick={fit}><Maximize/>{Math.round(view.k*100)}%</button>
-        <button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.25)}><Plus/></button>
+        <button data-tip="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.8)}><Minus/></button>
+        <button data-tip="Fit diagram" aria-label="Fit diagram" onClick={fit}><Maximize/>{Math.round(view.k*100)}%</button>
+        <button data-tip="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.25)}><Plus/></button>
       </div>
     </div>
   </>

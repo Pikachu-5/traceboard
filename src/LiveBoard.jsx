@@ -5,7 +5,7 @@ import './liveBoard.css'
 import WalkthroughAccess from './WalkthroughAccess.jsx'
 import {identity} from './evidence.js'
 
-const colors={owner:'#036d72',guest:'#c13e25'}
+const colors={owner:'#99dfca',guest:'#ff9978'}
 const roles={owner:'Owner',guest:'Guest'}
 const issues={conflict:'Someone changed this stroke. The server version is still on the map.',
   full:'The shared board is full. Erase a stroke you own or use a new grant.',
@@ -289,7 +289,7 @@ export function LiveOverlay({live,scale}) {
     {remote && <g transform={'translate('+remote.join(' ')+') scale('+(1/scale)+')'} fill={colors[s.peer.role]}>
       <path d="M0 0 L5 20 L10 13 L18 11 Z" stroke="#fff" strokeWidth="1.5"/>
       <rect x="10" y="16" width={width} height="23" rx="6"/>
-      <text x="18" y="32" textAnchor="start" fontSize="12" fontWeight="600" fill="#fff">{name}</text>
+      <text x="18" y="32" textAnchor="start" fontSize="12" fontWeight="600" fill="#23182b">{name}</text>
     </g>}
   </g>
 }

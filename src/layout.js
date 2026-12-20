@@ -2,7 +2,7 @@
 let engine
 const overviewLimit=24
 const colors=[
- ['#d5ecff','#4575a0'],['#ffedb9','#ad7931'],['#d2f4e7','#398372'],['#ffdcdf','#a55563'],['#e6ddff','#7656a7'],['#ffe2c9','#ad6738']
+ ['#483a56','#dfbceb'],['#584134','#ffca84'],['#274449','#9bdcc7'],['#503544','#ff9ea4'],['#3d395b','#c8bbfd'],['#53363c','#ffae81']
 ]
 export function overview(repo){
   const groups=new Map(),mapped=new Map()
@@ -66,7 +66,7 @@ export async function layout(repo,focus,scope,projection={}){
     const palette={entrypoint:1,test:2,configuration:3,manifest:4,documentation:5,source:0}
     const color=projection.colors?.get(n.id)??(n.count?nodes.indexOf(n):palette[n.role]??Number(group.id.slice(1)))
     lookup.set(id,{...n,name,color:colors[color%colors.length]})
-    group.children.push({id,width:Math.max(150,Math.min(name.length,26)*8.6+42),height:56})
+    group.children.push({id,width:Math.max(196,Math.min(name.length,26)*8.6+62),height:66})
   }
   const edges=repo.edges.filter(e=>chosen.has(e.source)&&chosen.has(e.target)&&(!focus||e.source===focus||e.target===focus)).slice(0,65).map((e,i)=>{
     const id='e'+i

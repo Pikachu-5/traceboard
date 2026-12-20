@@ -1,3 +1,4 @@
+import {neighborhoodLayout} from './neighborhood.js'
 import {layout} from './layout.js'
 import {repositoryProfile,repositoryGroups} from './repositoryProfile.js'
 import {canvasViews} from './canvasActions.js'
@@ -169,7 +170,9 @@ export function projectView(repo,{view='architecture',pivot,scope,focusId,target
     const representatives = new Map()
     for (const id of ranked) if (!representatives.has(groups.get(id))) representatives.set(groups.get(id),id)
     const cap = related?12:14
-    ids = unique([...explicit,...representatives.values(),...ranked]).slice(0,Math.max(cap,explicit.length))
+    const initial = unique([pivot,...representatives.values(),...ranked].filter(Boolean)).slice(0,cap)
+    ids = explicit.every(id=>initial.includes(id))?initial:
+      unique([...explicit,...representatives.values(),...ranked]).slice(0,Math.max(cap,explicit.length))
     total = unique([...explicit,...ranked]).length
     const palette = new Map()
     for (const id of ids) {
@@ -248,7 +251,7 @@ export function projectView(repo,{view='architecture',pivot,scope,focusId,target
 function sequenceLayout(p) {
   const width=390, height=56, spacing=124
   const nodes=p.nodes.map((n,i)=>({...n,name:(i+1)+'. '+leaf(n.id),x:68,y:24+i*spacing,width:254,height,
-    color:i%2 ? ['#d5ecff','#4575a0'] : ['#e6ddff','#7656a7']}))
+    color:i%2 ? ['#553943','#ffbe90'] : ['#473951','#d8bdeb']}))
   const byId=new Map(nodes.map(n=>[n.id,n]))
   const links=p.edges.map((e,i)=>{
     const s=byId.get(e.source), t=byId.get(e.target), down=s.y<t.y
@@ -263,6 +266,7 @@ function sequenceLayout(p) {
 export async function layoutView(repo,pivot,scope,options={}) {
   const p = projectView(repo,{...options,pivot,scope})
   if (p.legacy) return {...await layout(repo,pivot,scope),presentation:p.presentation}
-  const graph = p.presentation.view==='sequence' ? sequenceLayout(p) : await layout(p,null,null,p)
+  if(options.compact&&p.presentation.view==='flow')p.direction='DOWN'
+  const graph = p.presentation.view==='sequence' ? sequenceLayout(p) : neighborhoodLayout(p,pivot,options.compact) ?? await layout(p,null,null,p)
   return {...graph,total:p.total,presentation:p.presentation}
 }

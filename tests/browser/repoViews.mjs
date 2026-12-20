@@ -46,8 +46,12 @@ const shot=async name=>{
 const ready=async mode=>{
   const native=page.locator('select.rv-picker')
   await native.waitFor({state:'attached'})
+  const glide=page.locator('.rv-glide').getByRole('combobox',{name:'Visualization'})
   if (await native.isVisible()) await native.selectOption(mode)
-  else await modes.getByRole('button',{name:mode[0].toUpperCase()+mode.slice(1),exact:true}).click()
+  else if(await glide.isVisible()){
+    await glide.click()
+    await page.getByRole('option',{name:mode[0].toUpperCase()+mode.slice(1),exact:true}).click()
+  }else await modes.getByRole('button',{name:mode[0].toUpperCase()+mode.slice(1),exact:true}).click()
   await page.locator('.rv-modes button[aria-pressed="true"]').filter({hasText:new RegExp('^'+mode+'$','i')}).waitFor({state:'attached'})
   await page.locator('svg.diagram .box').first().waitFor()
 }

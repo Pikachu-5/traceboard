@@ -3,6 +3,8 @@ import {ChevronDown,CornerDownRight,Layers,NotebookPen,X} from 'lucide-react'
 import {canvasViews} from './canvasActions.js'
 import {leaf} from './workspace.js'
 import TraceTimeline from './TraceTimeline.jsx'
+import GlideSelect from './micro/GlideSelect.jsx'
+import {Glyph} from './art/Icons.jsx'
 import './repoViews.css'
 
 const name = view => view[0].toUpperCase()+view.slice(1)
@@ -74,9 +76,12 @@ export default function RepoViews({repo,graph,view='architecture',onView,open,pl
   return <section className="repo-views" aria-label="Map views">
     <div className="rv-row">
       <div className="rv-modes" role="group" aria-label="Visualization">
-        {canvasViews.map(mode=><button type="button" key={mode} aria-pressed={view===mode}
-          title={hints[mode]} onClick={()=>onView(mode)}>{name(mode)}</button>)}
+        {canvasViews.map(mode=><button type="button" key={mode} aria-label={name(mode)} aria-pressed={view===mode}
+          title={hints[mode]} onClick={()=>onView(mode)}><Glyph name={mode}/><span>{name(mode)}</span></button>)}
       </div>
+      <GlideSelect className="rv-glide" value={view} ariaLabel="Visualization" size="sm"
+        options={canvasViews.map(mode=>({value:mode,label:name(mode)}))} onChange={onView}
+        triggerContent={<><Glyph name={view}/>{name(view)}</>}/>
       <select className="rv-picker" aria-label="Visualization" value={view} onChange={e=>onView(e.target.value)}>
         {canvasViews.map(mode=><option value={mode} key={mode}>{name(mode)}</option>)}
       </select>

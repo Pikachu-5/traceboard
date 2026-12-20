@@ -212,7 +212,11 @@ export function useTourTiming(tour,graph,ready,controls) {
     if (!guide?.action||!following||!ready||guide.immediate||guide.frozen) return
     const targets=actionTargets(guide.action)
     if (!targets.length||guide.action.type==='dim') return
-    const next=frameTargets(graph,targets,guide.action.type==='connect'?245:144)
+    // A hub highlight introduces the surrounding files. Zoom in to trace the
+    // connection, then show the whole neighborhood on the closing highlight.
+    const overview=guide.action.type==='highlight'&&graph.nodes.some(n=>n.kind==='hub'&&targets.includes(n.id))
+      &&!graph.nodes.some(n=>n.pinned)
+    const next=overview?initialCamera():frameTargets(graph,targets,guide.action.type==='connect'?245:144)
     if (next) controls.fly(next)
   },[guide?.action,following,ready,graph?.layoutKey])
 }
